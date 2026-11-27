@@ -1,0 +1,258 @@
+/**
+ * Types mirroring the FastAPI backend (hotel-rm-app/api.py + models/*).
+ */
+
+export interface Hotel {
+  code: string;
+  name: string;
+  city: string;
+  capacity: number;
+  warmup_end: string;
+}
+
+export interface DashboardKpis {
+  revenue: number;
+  adr: number;
+  occupancy_pct: number;
+  cancellation_pct: number;
+  capacity: number;
+  nights: number;
+}
+
+export interface MonthlyRow {
+  month: string;
+  revenue: number | null;
+  adr: number | null;
+}
+
+export interface SegmentRow {
+  segment: string;
+  revenue: number | null;
+}
+
+export interface OccupancyRow {
+  date: string;
+  rooms: number;
+  capacity: number;
+}
+
+export interface DashboardData {
+  kpis: DashboardKpis;
+  monthly: MonthlyRow[];
+  segments: SegmentRow[];
+  occupancy: OccupancyRow[];
+}
+
+export type OlapLevel = "month" | "year" | "season";
+
+export interface OlapRow {
+  period: string;
+  revenue: number;
+  kept_nights: number;
+  adr: number;
+}
+
+export interface OlapResponse {
+  rows: OlapRow[];
+  available_segments: string[];
+}
+
+export interface ForecastPoint {
+  date: string;
+  rooms: number;
+}
+
+export interface M1Result {
+  model_id: "M1";
+  hotel: string;
+  method: string;
+  horizon: number;
+  forecast: ForecastPoint[];
+  total_rooms: number;
+}
+
+export interface M1Params {
+  hotel: string;
+  horizon: number;
+  method: string;
+}
+
+export interface M2Result {
+  model_id: "M2";
+  hotel: string;
+  arrival_date: string;
+  nights: number;
+  rooms: number;
+  p_L: number;
+  p_H: number;
+  mu: number;
+  sigma: number;
+  capacity: number;
+  y_star: number;
+  unprotected_capacity: number;
+  accept: boolean;
+  delta_revenue: number;
+  breakeven_rate: number;
+  transient_share: number;
+  season: string;
+}
+
+export interface M2Params {
+  hotel: string;
+  arrival_date: string;
+  nights: number;
+  rooms: number;
+  rate: number;
+  p_H?: number;
+}
+
+export interface M3Offer {
+  arrival: string;
+  nights: number;
+  rooms: number;
+  room_type: string;
+  rate: number;
+}
+
+export interface M3OfferResult {
+  offer: M3Offer;
+  accepted: boolean;
+  revenue: number;
+}
+
+export interface M3BidPrice {
+  date: string;
+  room_type: string;
+  bid_price: number;
+}
+
+export interface M3Result {
+  model_id: "M3";
+  hotel: string;
+  window: [string, string];
+  optimal_revenue: number;
+  offers: M3OfferResult[];
+  accepted_ids: number[];
+  bid_prices: M3BidPrice[];
+}
+
+export interface M3Params {
+  hotel: string;
+  start_date: string;
+  end_date: string;
+  offers: M3Offer[];
+}
+
+export interface M4Result {
+  model_id: "M4";
+  hotel: string;
+  season: string;
+  cutoff_days: number;
+  showup_probability: number;
+  showup_override_used: boolean;
+  on_books: number;
+  kept: number;
+  capacity: number;
+  adr: number;
+  walk_cost: number;
+  critical_ratio: number;
+  B_star: number;
+  overbooking_level: number;
+  expected_profit: number;
+  p_walk_at_least_one: number;
+  expected_walks: number;
+  mc: {
+    reps: number;
+    profit_mean: number;
+    profit_ci95: [number, number];
+    walk_prob: number;
+    walk_mean: number;
+  };
+}
+
+export interface M4Params {
+  hotel: string;
+  season: string;
+  cutoff?: number;
+  showup_override?: number;
+  walk_cost_multiple?: number;
+}
+
+export interface M5TornadoRow {
+  parameter: string;
+  low: number | null;
+  high: number | null;
+  base: number;
+}
+
+export interface M5SensitivityPoint {
+  pct: number;
+  adr: number | null;
+  in_bracket: boolean;
+}
+
+export interface M5Sensitivity {
+  elasticity: M5SensitivityPoint[];
+  occupancy: M5SensitivityPoint[];
+  baseline_adr: M5SensitivityPoint[];
+  target: M5SensitivityPoint[];
+}
+
+export interface M5Result {
+  model_id: "M5";
+  hotel: string;
+  season: string;
+  elasticity: number;
+  baseline: { occ_0: number; ADR_0: number; RevPAR_0: number };
+  target_revpar: number;
+  target_uplift: number;
+  required_adr: number;
+  adr_increase_pct: number;
+  occupancy_at_required_adr: number;
+  tornado: M5TornadoRow[];
+  sensitivity: M5Sensitivity;
+}
+
+export interface M5Params {
+  hotel: string;
+  season: string;
+  elasticity?: number;
+  target_uplift?: number;
+}
+
+export interface BacktestMetric {
+  method: string;
+  MAE: number;
+  RMSE: number;
+  WAPE: number;
+  sigma_pooled: number;
+}
+
+export interface BacktestResponse {
+  hotel?: string;
+  n_cutoffs?: number;
+  metrics?: BacktestMetric[];
+  winner?: string;
+}
+
+export interface RunRecord {
+  run_id: number | null;
+  model_id: string;
+  scenario_name: string | null;
+  run_at: string;
+  params: Record<string, unknown>;
+  headline_kpi: number | null;
+  result_keys: string[];
+}
+
+export interface ModelCatalogEntry {
+  model_id: string;
+  name: string;
+  purpose: string;
+  model_group: string;
+  classification: string;
+  assumptions: string;
+  limitations: string;
+  method: string;
+  version: string;
+}

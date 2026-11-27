@@ -1,0 +1,140 @@
+/**
+ * Typed client for the Hotel RM DSS FastAPI backend (default: localhost:8000).
+ * Override with NEXT_PUBLIC_API_BASE_URL if the backend lives elsewhere.
+ */
+import type {
+  BacktestResponse,
+  DashboardData,
+  Hotel,
+  M1Params,
+  M1Result,
+  M2Params,
+  M2Result,
+  M3Params,
+  M3Result,
+  M4Params,
+  M4Result,
+  M5Params,
+  M5Result,
+  ModelCatalogEntry,
+  OlapLevel,
+  OlapResponse,
+  RunRecord,
+} from "@/lib/types";
+
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+
+export class ApiError extends Error {
+  readonly status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      cache: "no-store",
+      ...init,
+      headers: { "Content-Type": "application/json", ...init?.headers },
+    });
+  } catch {
+    throw new ApiError(
+      `Cannot reach the API at ${API_BASE}. Make sure the FastAPI backend is running.`,
+    );
+  }
+
+  if (!response.ok) {
+    let detail = "";
+    try {
+      const body: unknown = await response.json();
+      if (body && typeof body === "object" && "detail" in body) {
+        detail = String((body as { detail: unknown }).detail);
+      }
+    } catch {
+      // response body was not JSON; fall through to generic message
+    }
+    throw new ApiError(
+      detail || `Request failed (${response.status} ${response.statusText}).`,
+      response.status,
+    );
+  }
+
+  return (await response.json()) as T;
+}
+
+export function fetchHealth(): Promise<{ status: string; models: number }> {
+  return request<{ status: string; models: number }>("/api/health");
+}
+
+export function fetchHotels(): Promise<Hotel[]> {
+  return request<Hotel[]>("/api/hotels");
+}
+
+export function fetchDashboard(hotel: string): Promise<DashboardData> {
+  return request<DashboardData>(`/api/dashboard/${encodeURIComponent(hotel)}`);
+}
+
+export function fetchOlap(
+  hotel: string,
+  level: OlapLevel,
+  segment?: string | null,
+): Promise<OlapResponse> {
+  const qs = new URLSearchParams({ level });
+  if (segment) qs.set("segment", segment);
+  return request<OlapResponse>(
+    `/api/olap/${encodeURIComponent(hotel)}?${qs.toString()}`,
+  );
+}
+
+export function fetchBacktest(hotel: string): Promise<BacktestResponse> {
+  return request<BacktestResponse>(`/api/backtest/${encodeURIComponent(hotel)}`);
+}
+
+export function fetchRuns(
+  modelId?: string,
+  limit = 50,
+): Promise<RunRecord[]> {
+  const qs = new URLSearchParams({ limit: String(limit) });
+  if (modelId) qs.set("model_id", modelId);
+  return request<RunRecord[]>(`/api/runs?${qs.toString()}`);
+}
+
+export function fetchModelCatalog(): Promise<ModelCatalogEntry[]> {
+  return request<ModelCatalogEntry[]>("/api/models");
+}
+
+async function runModel<TParams, TResult>(
+  modelId: string,
+  params: TParams,
+): Promise<TResult> {
+  return request<TResult>(`/api/run/${modelId}`, {
+    method: "POST",
+    body: JSON.stringify({ params }),
+  });
+}
+
+export function runM1(params: M1Params): Promise<M1Result> {
+  return runModel<M1Params, M1Result>("M1", params);
+}
+
+export function runM2(params: M2Params): Promise<M2Result> {
+  return runModel<M2Params, M2Result>("M2", params);
+}
+
+export function runM3(params: M3Params): Promise<M3Result> {
+  return runModel<M3Params, M3Result>("M3", params);
+}
+
+export function runM4(params: M4Params): Promise<M4Result> {
+  return runModel<M4Params, M4Result>("M4", params);
+}
+
+export function runM5(params: M5Params): Promise<M5Result> {
+  return runModel<M5Params, M5Result>("M5", params);
+}

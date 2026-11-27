@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hotel RM DSS — Web Frontend
 
-## Getting Started
+Next.js frontend for the Hotel Revenue Management Decision Support System.
+It talks to the FastAPI backend in `../hotel-rm-app` (5 models: M1 demand
+forecasting, M2 Littlewood group decision, M3 LP allocation, M4 overbooking,
+M5 pricing by goal seeking).
 
-First, run the development server:
+## Getting started
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Start the backend (from the `hotel-rm-app` directory):
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+   ```bash
+   uvicorn api:app --port 8000
+   ```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+   The backend allows CORS from `http://localhost:3000`, so run the frontend
+   dev server on port 3000.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+2. Install and run the frontend:
 
-## Learn More
+   ```bash
+   npm install
+   npm run dev
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+   Open http://localhost:3000.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The API base URL defaults to `http://localhost:8000`; override it with
+`NEXT_PUBLIC_API_BASE_URL` in `.env.local` if needed.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Pages
 
-## Deploy on Vercel
+| Route      | Purpose                                                                 |
+| ---------- | ----------------------------------------------------------------------- |
+| `/`        | Revenue overview: KPIs, monthly revenue/ADR, segment mix, occupancy scatter, OLAP drill (year/month/season × segment) |
+| `/forecast`| M1 demand forecast: horizon (7–56d), method selector, forecast chart, rolling-backtest comparison |
+| `/what-if`  | M2 group accept/reject, M3 offer allocation with bid prices, M4 overbooking limit, M5 required-ADR pricing with tornado sensitivity |
+| `/history` | Run log of every model execution with a side-by-side comparison of 2+ selected runs |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Stack
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Next.js (App Router, TypeScript, src dir)
+- Tailwind CSS v4 + shadcn/ui components (Base UI primitives)
+- recharts for visualisation, next-themes for dark/light mode (dark by default)
+- lucide-react icons, Inter typeface
