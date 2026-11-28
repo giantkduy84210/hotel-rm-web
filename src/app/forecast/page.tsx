@@ -50,7 +50,9 @@ export default function ForecastPage() {
   const { hotel, setHotel, hydrated } = useSelectedHotel();
 
   const [hotels, setHotels] = useState<Hotel[]>([]);
-  const [horizon, setHorizon] = useState(28);
+  // Free-form horizon: presets write it, the days input edits it, runs clamp it.
+  const [horizonInput, setHorizonInput] = useState("28");
+  const horizon = Math.max(1, Math.min(56, Math.round(Number(horizonInput) || 28)));
   const [method, setMethod] = useState("auto");
 
   const [run, setRun] = useState<M1Result | null>(null);
@@ -140,25 +142,55 @@ export default function ForecastPage() {
         }
       />
 
-      {/* ── Controls: one strip, results flow below ─────────────── */}
+      {/* ── Controls: horizon row, then method row ──────────────── */}
       <Card>
-        <CardContent className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-end">
-          <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">
-              Forecast horizon · {horizon} days
-            </Label>
-            <ToggleGroup
-              ariaLabel="Forecast horizon"
-              options={HORIZONS.map((h) => ({ value: h.value, label: h.label }))}
-              value={String(horizon)}
-              onChange={(v) => setHorizon(Number(v))}
-              className="w-fit"
-            />
+        <CardContent className="space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">
+                Forecast horizon
+              </Label>
+              <div className="flex flex-wrap items-center gap-3">
+                <ToggleGroup
+                  ariaLabel="Forecast horizon"
+                  options={HORIZONS.map((h) => ({ value: h.value, label: h.label }))}
+                  value={String(horizon)}
+                  onChange={(v) => setHorizonInput(v)}
+                  className="w-fit"
+                />
+                <span className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={1}
+                    max={56}
+                    value={horizonInput}
+                    onChange={(e) => setHorizonInput(e.target.value)}
+                    aria-label="Forecast horizon in days"
+                    className="h-9 w-[72px] rounded-lg border border-input bg-background px-2.5 text-center text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
+                  />
+                  <span className="text-xs text-muted-foreground">days</span>
+                </span>
+              </div>
+            </div>
+
+            <Button
+              size="lg"
+              className="w-full sm:w-auto"
+              onClick={runForecast}
+              disabled={running || !hydrated}
+            >
+              {running ? (
+                <RefreshCw className="size-4 animate-spin" />
+              ) : (
+                <Play className="size-4" />
+              )}
+              {running ? "Forecasting…" : "Run forecast"}
+            </Button>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 border-t pt-4">
             <Label className="text-xs text-muted-foreground">Method</Label>
-            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               {METHODS.map((m) => {
                 const active = method === m.value;
                 return (
@@ -193,27 +225,7 @@ export default function ForecastPage() {
             </div>
           </div>
 
-          <div className="flex lg:pb-0.5">
-            <Button
-              size="lg"
-              className="w-full lg:w-auto"
-              onClick={runForecast}
-              disabled={running || !hydrated}
-            >
-              {running ? (
-                <RefreshCw className="size-4 animate-spin" />
-              ) : (
-                <Play className="size-4" />
-              )}
-              {running ? "Forecasting…" : "Run forecast"}
-            </Button>
-          </div>
-
-          {runError ? (
-            <div className="lg:col-span-3">
-              <ErrorNote message={runError} />
-            </div>
-          ) : null}
+          {runError ? <ErrorNote message={runError} /> : null}
         </CardContent>
       </Card>
 
