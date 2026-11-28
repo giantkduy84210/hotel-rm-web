@@ -20,9 +20,22 @@ import {
 } from "@/components/charts/chart-tooltip";
 
 interface TornadoRow extends M5TornadoRow {
+  label: string;
   offset: number;
   lowSpan: number;
   highSpan: number;
+}
+
+/* Plain-words labels for the backend's parameter names. */
+const PARAMETER_LABELS: Record<string, string> = {
+  "elasticity e": "Guest price sensitivity",
+  "occupancy occ_0": "Today's occupancy",
+  "baseline ADR_0": "Today's average rate",
+  target: "Revenue target",
+};
+
+function parameterLabel(parameter: string): string {
+  return PARAMETER_LABELS[parameter] ?? parameter;
 }
 
 function TornadoTooltip({ active, payload }: RechartsTooltipProps) {
@@ -31,16 +44,16 @@ function TornadoTooltip({ active, payload }: RechartsTooltipProps) {
   if (!row) return null;
   return (
     <ChartTooltip
-      title={row.parameter}
+      title={row.label}
       items={[
         { label: "Base", value: formatEuro(row.base, { decimals: 2 }) },
         {
           label: "At −20%",
-          value: row.low != null ? formatEuro(row.low, { decimals: 2 }) : "no root",
+          value: row.low != null ? formatEuro(row.low, { decimals: 2 }) : "not reachable",
         },
         {
           label: "At +20%",
-          value: row.high != null ? formatEuro(row.high, { decimals: 2 }) : "no root",
+          value: row.high != null ? formatEuro(row.high, { decimals: 2 }) : "not reachable",
         },
       ]}
     />
@@ -69,6 +82,7 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
       const high = r.high ?? r.base;
       return {
         ...r,
+        label: parameterLabel(r.parameter),
         offset: low - lo,
         lowSpan: r.base - low,
         highSpan: high - r.base,
@@ -113,7 +127,7 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
           />
           <YAxis
             type="category"
-            dataKey="parameter"
+            dataKey="label"
             width={124}
             tick={{ fill: chart.axis, fontSize: 10.5 }}
             tickLine={false}

@@ -50,9 +50,9 @@ export function M4BookingChart({
   const chart = useChartTheme();
 
   const data: Row[] = [
-    { name: "Physical capacity (C)", value: capacity, kind: "capacity" },
-    { name: "Booking limit (B*)", value: bStar, kind: "limit" },
-    { name: `Expected arrivals (B* x p)`, value: expectedArrivals, kind: "arrivals" },
+    { name: "Rooms in hotel", value: capacity, kind: "capacity" },
+    { name: "Bookings to accept", value: bStar, kind: "limit" },
+    { name: "Expected arrivals", value: expectedArrivals, kind: "arrivals" },
   ];
 
   const colorOf = (kind: Row["kind"]) =>

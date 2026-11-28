@@ -55,17 +55,18 @@ function DistTooltip({
   if (!point) return null;
   return (
     <ChartTooltip
-      title={`Transient demand = ${formatNumber(point.x, 1)} rooms`}
+      title={`Individual-guest demand = ${formatNumber(point.x, 1)} rooms`}
       items={[
-        { label: "P(D > x)", value: formatPercent(normalSf(point.x, mu, sigma) * 100) },
+        { label: "Chance demand is higher", value: formatPercent(normalSf(point.x, mu, sigma) * 100) },
       ]}
     />
   );
 }
 
 /**
- * Transient demand distribution N(mu, sigma) — one primary blue curve, the
- * Littlewood markers as reference lines: μ dashed gray, y* amber, C brick.
+ * Individual-guest demand distribution N(mu, sigma) — one primary blue curve,
+ * with the decision markers as reference lines: expected demand dashed gray,
+ * rooms kept for individual guests amber, rooms in hotel brick.
  */
 export function M2DistributionChart({ result }: { result: M2Result }) {
   const chart = useChartTheme();
@@ -110,14 +111,14 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
             x={result.mu}
             stroke={chart.neutral}
             strokeDasharray="2 3"
-            label={{ value: `μ = ${result.mu}`, position: "insideTopLeft", fill: chart.neutral, fontSize: 10 }}
+            label={{ value: `Expected demand ${formatNumber(result.mu, 1)}`, position: "insideTopLeft", fill: chart.neutral, fontSize: 10 }}
           />
           <ReferenceLine
             x={result.y_star}
             stroke={chart.accent}
             strokeDasharray="5 4"
             label={{
-              value: `y* = ${result.y_star}`,
+              value: `Kept for individual guests ${formatNumber(result.y_star, 1)}`,
               position: "insideTopRight",
               fill: chart.accent,
               fontSize: 10,
@@ -127,7 +128,7 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
             x={result.capacity}
             stroke={chart.negative}
             label={{
-              value: `C = ${result.capacity}`,
+              value: `Rooms in hotel ${formatNumber(result.capacity)}`,
               position: "insideBottomRight",
               fill: chart.negative,
               fontSize: 10,

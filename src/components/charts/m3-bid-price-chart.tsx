@@ -57,8 +57,8 @@ export function M3BidPriceChart({ bidPrices }: { bidPrices: M3BidPrice[] }) {
   if (data.length === 0) {
     return (
       <p className="py-12 text-center text-[13px] text-muted-foreground">
-        No binding capacity constraints in this window — every bid price is zero,
-        so spare capacity remains after accepting the optimal offer set.
+        Plenty of spare capacity in this window — there is no minimum rate to
+        beat, so take any offer worth having.
       </p>
     );
   }

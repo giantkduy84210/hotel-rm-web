@@ -105,25 +105,25 @@ function ProfitTooltip({
     if (row) {
       return (
         <ChartTooltip
-          title={`Booking limit B = ${formatNumber(row.b)}`}
+          title={`Accepting ${formatNumber(row.b)} bookings`}
           items={[
             {
               label: "Expected profit",
               value: formatEuro(row.profit, { decimals: 0 }),
             },
             {
-              label: "Overbooking (B − C)",
+              label: "Extra bookings over capacity",
               value:
                 row.overbooking > 0
                   ? `+${formatNumber(row.overbooking)} rooms`
                   : "none",
             },
             {
-              label: "P(at least one walk)",
+              label: "Chance of walking a guest",
               value: formatPercent(row.pWalk * 100, 2),
             },
             {
-              label: "Expected walks",
+              label: "Walked guests to expect",
               value: formatNumber(row.eWalks, 2),
             },
           ]}
@@ -190,7 +190,7 @@ export function M4ProfitCurve({
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
             label={{
-              value: "Booking limit B (bookings accepted)",
+              value: "Bookings accepted",
               position: "insideBottom",
               offset: -4,
               fill: chart.axis,
@@ -214,7 +214,7 @@ export function M4ProfitCurve({
             stroke={chart.accent}
             strokeDasharray="5 4"
             label={{
-              value: `Capacity ${formatNumber(capacity)}`,
+              value: `Rooms in hotel ${formatNumber(capacity)}`,
               position: "insideTopLeft",
               fill: chart.accent,
               fontSize: 10,
@@ -237,7 +237,7 @@ export function M4ProfitCurve({
             stroke={chart.surface}
             strokeWidth={2}
             label={{
-              value: `B* = ${formatNumber(bStar)}`,
+              value: `Best: ${formatNumber(bStar)}`,
               position: "top",
               fill: chart.accent,
               fontSize: 11,

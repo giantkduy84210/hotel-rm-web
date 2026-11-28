@@ -24,10 +24,10 @@ const SERIES: {
   key: keyof M5Sensitivity;
   label: string;
 }[] = [
-  { key: "elasticity", label: "Elasticity e" },
-  { key: "occupancy", label: "Baseline occupancy" },
-  { key: "baseline_adr", label: "Baseline ADR" },
-  { key: "target", label: "Target RevPAR" },
+  { key: "elasticity", label: "Guest price sensitivity" },
+  { key: "occupancy", label: "Today's occupancy" },
+  { key: "baseline_adr", label: "Today's average rate" },
+  { key: "target", label: "Revenue target" },
 ];
 
 const LEVELS = [-20, -10, -5, 0, 5, 10, 20];
@@ -48,7 +48,7 @@ function SensitivityTooltip({
   if (items.length === 0) return null;
   return (
     <ChartTooltip
-      title={`Parameter level ${Number(label) > 0 ? "+" : ""}${label}%`}
+      title={`Assumptions at ${Number(label) > 0 ? "+" : ""}${label}%`}
       items={items}
     />
   );
