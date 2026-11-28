@@ -135,8 +135,8 @@ function ProfitTooltip({
 }
 
 /**
- * Expected profit pi(B) around B* — one viridian curve, capacity as a
- * dashed brass hairline, the optimum pinned with a brass reference dot.
+ * Expected profit pi(B) around B* — one primary blue curve, capacity as a
+ * dashed amber line, the optimum pinned with an amber reference dot.
  * Mirrors the backend formula exactly.
  */
 export function M4ProfitCurve({
@@ -211,12 +211,12 @@ export function M4ProfitCurve({
           />
           <ReferenceLine
             x={capacity}
-            stroke={chart.brass}
+            stroke={chart.accent}
             strokeDasharray="5 4"
             label={{
               value: `Capacity ${formatNumber(capacity)}`,
               position: "insideTopLeft",
-              fill: chart.brass,
+              fill: chart.accent,
               fontSize: 10,
             }}
           />
@@ -224,22 +224,22 @@ export function M4ProfitCurve({
             type="monotone"
             dataKey="profit"
             name="Expected profit"
-            stroke={chart.viridian}
+            stroke={chart.primary}
             strokeWidth={2.25}
             dot={false}
-            activeDot={{ r: 4, fill: chart.brass, stroke: chart.paper, strokeWidth: 1.5 }}
+            activeDot={{ r: 4, fill: chart.accent, stroke: chart.surface, strokeWidth: 1.5 }}
           />
           <ReferenceDot
             x={bStar}
             y={profitAtBStar}
             r={5.5}
-            fill={chart.brass}
-            stroke={chart.paper}
+            fill={chart.accent}
+            stroke={chart.surface}
             strokeWidth={2}
             label={{
               value: `B* = ${formatNumber(bStar)}`,
               position: "top",
-              fill: chart.brass,
+              fill: chart.accent,
               fontSize: 11,
               fontWeight: 600,
             }}

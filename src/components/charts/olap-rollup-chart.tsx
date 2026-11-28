@@ -44,7 +44,7 @@ function RollupTooltip({
   );
 }
 
-/** Roll-up — one flat viridian bar per period at the selected level. */
+/** Roll-up — one flat primary blue bar per period at the selected level. */
 export function OlapRollupChart({
   data,
   measure,
@@ -86,7 +86,7 @@ export function OlapRollupChart({
           <Bar
             dataKey="value"
             name={olapMeasureLabel(measure)}
-            fill={chart.viridian}
+            fill={chart.primary}
             radius={[1, 1, 0, 0]}
             maxBarSize={26}
           />

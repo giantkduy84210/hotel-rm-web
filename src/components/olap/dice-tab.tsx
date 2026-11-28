@@ -8,12 +8,18 @@ import { SEASONS } from "@/lib/seasons";
 import { useChartTheme } from "@/lib/charts";
 import { formatEuro, formatMonth, formatNumber } from "@/lib/format";
 import { ErrorNote } from "@/components/error-note";
-import { SectionHeading, BlockTitle } from "@/components/section-heading";
 import { ChartSkeleton, TableSkeleton } from "@/components/loading";
 import { OlapCubeChart } from "@/components/charts/olap-cube-chart";
 import { OlapDiceChart } from "@/components/charts/olap-dice-chart";
 import { MultiToggleGroup } from "@/components/olap/toggle-group";
 import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardAction,
+} from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -179,11 +185,12 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
     return map;
   }, [dice]);
 
-  /* Heat colors: a single-hue ramp from paper to viridian (light) or
-     surface to pale viridian (dark); cells with no revenue stay paper
-     so "no data" reads as blank. */
-  const heatFrom = dark ? [29, 27, 22] : [251, 250, 247];
-  const heatTo = dark ? [127, 176, 166] : [30, 58, 52];
+  /* Heat colors: a single-hue blue ramp from the card surface to the
+     primary blue; cells with no revenue stay blank. */
+  const heatFrom = dark ? [17, 26, 46] : [255, 255, 255];
+  const heatTo = dark
+    ? [108, 155, 255]
+    : [74, 125, 255];
 
   const heatStyle = (revenue: number): CSSProperties => {
     if (maxRevenue <= 0 || revenue <= 0) return {};
@@ -204,346 +211,346 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
   const selectedYear = year ?? dice?.year ?? null;
 
   return (
-    <div className="space-y-12">
-      <SectionHeading
-        number="04"
-        title="Dice — hotel × season × year"
-        description="A sub-cube selected on three dimensions at once — then cut open by room type and month. Build the sub-cube across both properties, or focus the cross-tab on one hotel, season and year"
-      />
-
+    <div className="space-y-4">
       {/* ── Sub-cube ──────────────────────────────────────────── */}
-      <section className="space-y-6">
-        <BlockTitle>Sub-cube — hotel × season × year</BlockTitle>
-        <p className="text-[13px] text-ink-secondary">
-          Kept room-nights grouped by hotel and faceted by year; toggle any
-          value on or off to shrink or grow the sub-cube.
-        </p>
+      <Card>
+        <CardHeader>
+          <CardTitle>Sub-cube — hotel × season × year</CardTitle>
+          <CardAction>
+            <span className="text-xs text-muted-foreground">
+              Room-nights (kept bookings)
+            </span>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {cubeError ? <ErrorNote message={cubeError} /> : null}
 
-        {cubeError ? <ErrorNote message={cubeError} /> : null}
+          <div className="grid gap-5 sm:grid-cols-3">
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">Hotels</Label>
+              <MultiToggleGroup
+                ariaLabel="Hotels"
+                options={hotelOptions.map((h) => ({ value: h, label: h }))}
+                values={activeHotels}
+                onChange={setSelHotels}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">Seasons</Label>
+              <MultiToggleGroup
+                ariaLabel="Seasons"
+                options={seasonOptions.map((s) => ({ value: s, label: s }))}
+                values={activeSeasons}
+                onChange={setSelSeasons}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">Years</Label>
+              <MultiToggleGroup
+                ariaLabel="Years"
+                options={yearOptions.map((y) => ({
+                  value: y,
+                  label: String(y),
+                }))}
+                values={activeYears}
+                onChange={setSelYears}
+              />
+            </div>
+          </div>
 
-        <div className="grid gap-5 border-y border-hairline py-6 sm:grid-cols-3">
-          <div className="space-y-2">
-            <Label className="micro-label">Hotels</Label>
-            <MultiToggleGroup
-              ariaLabel="Hotels"
-              options={hotelOptions.map((h) => ({ value: h, label: h }))}
-              values={activeHotels}
-              onChange={setSelHotels}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label className="micro-label">Seasons</Label>
-            <MultiToggleGroup
-              ariaLabel="Seasons"
-              options={seasonOptions.map((s) => ({ value: s, label: s }))}
-              values={activeSeasons}
-              onChange={setSelSeasons}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label className="micro-label">Years</Label>
-            <MultiToggleGroup
-              ariaLabel="Years"
-              options={yearOptions.map((y) => ({
-                value: y,
-                label: String(y),
-              }))}
-              values={activeYears}
-              onChange={setSelYears}
-            />
-          </div>
-        </div>
-
-        {cubeLoading ? (
-          <ChartSkeleton height={300} />
-        ) : cubeComplete ? (
-          <>
-            <div className="flex flex-wrap items-center gap-4">
-              {activeHotels.map((h, i) => (
-                <span
-                  key={h}
-                  className="flex items-center gap-1.5 text-[12px] text-ink-secondary"
-                >
+          {cubeLoading ? (
+            <ChartSkeleton height={300} />
+          ) : cubeComplete ? (
+            <>
+              <div className="flex flex-wrap items-center gap-4">
+                {activeHotels.map((h, i) => (
                   <span
-                    className="size-2.5 rounded-[1px]"
-                    style={{
-                      backgroundColor:
-                        chart.series[i % chart.series.length],
-                    }}
-                  />
-                  {h}
-                </span>
-              ))}
-              <span className="ml-auto font-mono text-[11px] text-ink-muted">
-                Room-nights (kept bookings)
-              </span>
-            </div>
-            <OlapCubeChart
-              rows={filteredCube}
-              hotels={activeHotels}
-              years={activeYears}
-            />
-            <p className="text-[13px] font-medium text-ink">
-              Result cube — room-nights by hotel × season × year
-            </p>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Hotel</TableHead>
-                  <TableHead>Season</TableHead>
-                  {[...activeYears]
-                    .sort((a, b) => a - b)
-                    .map((y) => (
-                      <TableHead key={y} className="text-right">
-                        {y}
-                      </TableHead>
-                    ))}
-                  <TableHead className="text-right">Total</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pivotRows.map((row) => (
-                  <TableRow key={`${row.hotel}-${row.season}`}>
-                    <TableCell className="font-medium">{row.hotel}</TableCell>
-                    <TableCell>{row.season}</TableCell>
-                    {[...activeYears]
-                      .sort((a, b) => a - b)
-                      .map((y) => (
-                        <TableCell
-                          key={y}
-                          className="text-right font-mono tabular-nums"
-                        >
-                          {formatNumber(row.values[y] ?? 0)}
-                        </TableCell>
-                      ))}
-                    <TableCell className="text-right font-mono font-medium tabular-nums">
-                      {formatNumber(row.total)}
-                    </TableCell>
-                  </TableRow>
+                    key={h}
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                  >
+                    <span
+                      className="size-2.5 rounded-full"
+                      style={{
+                        backgroundColor:
+                          chart.series[i % chart.series.length],
+                      }}
+                    />
+                    {h}
+                  </span>
                 ))}
-              </TableBody>
-              <TableFooter>
-                <TableRow>
-                  <TableCell colSpan={2}>All selected</TableCell>
-                  {[...activeYears]
-                    .sort((a, b) => a - b)
-                    .map((y) => (
-                      <TableCell key={y} className="text-right font-mono tabular-nums">
-                        {formatNumber(
-                          pivotRows.reduce(
-                            (acc, r) => acc + (r.values[y] ?? 0),
-                            0,
-                          ),
-                        )}
-                      </TableCell>
-                    ))}
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {formatNumber(
-                      pivotRows.reduce((acc, r) => acc + r.total, 0),
-                    )}
-                  </TableCell>
-                </TableRow>
-              </TableFooter>
-            </Table>
-          </>
-        ) : (
-          <p className="border border-dashed border-hairline-strong px-4 py-10 text-center text-[13px] text-ink-secondary">
-            Select at least one value on each dimension to build the sub-cube.
-          </p>
-        )}
-      </section>
-
-      {/* ── Cross-tab ─────────────────────────────────────────── */}
-      <section className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <BlockTitle>Cross-tab — room type × month (revenue)</BlockTitle>
-            <p className="mt-1 text-[13px] text-ink-secondary">
-              {selectedSeason && selectedYear
-                ? `${hotel} in ${selectedSeason} season ${selectedYear}: revenue by reserved room type across the season's months, with kept room-nights under each figure.`
-                : "Pick a season and a year to build the cross-tab."}
+              </div>
+              <OlapCubeChart
+                rows={filteredCube}
+                hotels={activeHotels}
+                years={activeYears}
+              />
+            </>
+          ) : (
+            <p className="rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+              Select at least one value on each dimension.
             </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Label htmlFor="dice-season" className="micro-label">
-                Season
-              </Label>
-              <Select
-                value={selectedSeason ?? undefined}
-                onValueChange={(v) => setSeason(v ?? null)}
-              >
-                <SelectTrigger
-                  id="dice-season"
-                  className="h-8 w-[120px] font-medium"
-                  aria-label="Season"
-                >
-                  <SelectValue placeholder="Season" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(dice?.available_seasons ?? []).map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-2">
-              <Label htmlFor="dice-year" className="micro-label">
-                Year
-              </Label>
-              <Select
-                value={
-                  selectedYear != null ? String(selectedYear) : undefined
-                }
-                onValueChange={(v) => setYear(v ? Number(v) : null)}
-              >
-                <SelectTrigger
-                  id="dice-year"
-                  className="h-8 w-[100px] font-medium"
-                  aria-label="Year"
-                >
-                  <SelectValue placeholder="Year" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(dice?.available_years ?? []).map((y) => (
-                    <SelectItem key={y} value={String(y)}>
-                      {y}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </div>
-
-        {diceError ? <ErrorNote message={diceError} /> : null}
-
-        {diceLoading ? (
-          <>
-            <ChartSkeleton height={340} />
-            <TableSkeleton rows={8} />
-          </>
-        ) : dice && dice.months.length > 0 ? (
-          <>
-            <OlapDiceChart
-              cells={dice.cells}
-              months={dice.months}
-              roomTypes={dice.room_types}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13px] font-medium text-ink">
-                Revenue cross-tab — the deeper the viridian, the higher the
-                revenue
-              </p>
-              <span className="flex items-center gap-2 font-mono text-[11px] text-ink-secondary">
-                <span>€0</span>
-                <span
-                  className="h-2.5 w-32 rounded-[2px]"
-                  style={{
-                    background: `linear-gradient(to right, rgb(${heatFrom.join(",")}), rgb(${heatTo.join(",")}))`,
-                  }}
-                />
-                <span>{formatEuro(maxRevenue)}</span>
-              </span>
-            </div>
-            <div className="overflow-x-auto">
+          )}
+        </CardContent>
+        {cubeComplete && !cubeLoading ? (
+          <CardContent>
+            <div className="rounded-lg border">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Room type</TableHead>
-                    {dice.months.map((m) => (
-                      <TableHead key={m} className="text-right">
-                        {formatMonth(m)}
-                      </TableHead>
-                    ))}
+                    <TableHead>Hotel</TableHead>
+                    <TableHead>Season</TableHead>
+                    {[...activeYears]
+                      .sort((a, b) => a - b)
+                      .map((y) => (
+                        <TableHead key={y} className="text-right">
+                          {y}
+                        </TableHead>
+                      ))}
                     <TableHead className="text-right">Total</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {dice.room_types.map((roomType) => (
-                    <TableRow key={roomType}>
-                      <TableCell className="font-medium">
-                        Type {roomType}
-                      </TableCell>
-                      {dice.months.map((m) => {
-                        const cell = cellMap.get(`${roomType}|${m}`);
-                        if (!cell) {
-                          return (
-                            <TableCell
-                              key={m}
-                              className="text-right font-mono text-ink-muted"
-                            >
-                              —
-                            </TableCell>
-                          );
-                        }
-                        const white = whiteText(cell.revenue);
-                        return (
+                  {pivotRows.map((row) => (
+                    <TableRow key={`${row.hotel}-${row.season}`}>
+                      <TableCell className="font-medium">{row.hotel}</TableCell>
+                      <TableCell>{row.season}</TableCell>
+                      {[...activeYears]
+                        .sort((a, b) => a - b)
+                        .map((y) => (
                           <TableCell
-                            key={m}
-                            style={heatStyle(cell.revenue)}
-                            className="text-right align-top font-mono tabular-nums"
-                            title={`Type ${roomType} · ${formatMonth(m)} · ${formatNumber(cell.room_nights)} kept room-nights · ${formatEuro(cell.revenue)}`}
+                            key={y}
+                            className="text-right tabular-nums"
                           >
-                            <span
-                              className={cn(
-                                "font-medium",
-                                white &&
-                                  (dark
-                                    ? "text-[#16150f]"
-                                    : "text-[#fbfaf7]"),
-                              )}
-                            >
-                              {formatEuro(cell.revenue)}
-                            </span>
-                            <span
-                              className={cn(
-                                "block text-[10px] leading-tight",
-                                white
-                                  ? dark
-                                    ? "text-[#16150f]/70"
-                                    : "text-[#fbfaf7]/75"
-                                  : "text-ink-secondary",
-                              )}
-                            >
-                              {formatNumber(cell.room_nights)} nights
-                            </span>
+                            {formatNumber(row.values[y] ?? 0)}
                           </TableCell>
-                        );
-                      })}
-                      <TableCell className="text-right font-mono font-medium tabular-nums">
-                        {formatEuro(dice.row_totals[roomType] ?? 0)}
+                        ))}
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {formatNumber(row.total)}
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
                 <TableFooter>
                   <TableRow>
-                    <TableCell>Total</TableCell>
-                    {dice.months.map((m) => (
-                      <TableCell
-                        key={m}
-                        className="text-right font-mono font-medium tabular-nums"
-                      >
-                        {formatEuro(dice.col_totals[m] ?? 0)}
-                      </TableCell>
-                    ))}
-                    <TableCell className="text-right font-mono font-semibold tabular-nums">
-                      {formatEuro(dice.grand_total)}
+                    <TableCell colSpan={2}>All selected</TableCell>
+                    {[...activeYears]
+                      .sort((a, b) => a - b)
+                      .map((y) => (
+                        <TableCell key={y} className="text-right tabular-nums">
+                          {formatNumber(
+                            pivotRows.reduce(
+                              (acc, r) => acc + (r.values[y] ?? 0),
+                              0,
+                            ),
+                          )}
+                        </TableCell>
+                      ))}
+                    <TableCell className="text-right tabular-nums">
+                      {formatNumber(
+                        pivotRows.reduce((acc, r) => acc + r.total, 0),
+                      )}
                     </TableCell>
                   </TableRow>
                 </TableFooter>
               </Table>
             </div>
-          </>
-        ) : (
-          <p className="py-12 text-center text-[13px] text-ink-secondary">
-            No data for this hotel × season × year combination.
-          </p>
-        )}
-      </section>
+          </CardContent>
+        ) : null}
+      </Card>
+
+      {/* ── Cross-tab ─────────────────────────────────────────── */}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            Cross-tab — room type × month (revenue)
+            {selectedSeason && selectedYear ? (
+              <span className="ml-2 text-[13px] font-normal text-muted-foreground">
+                {hotel} · {selectedSeason} {selectedYear}
+              </span>
+            ) : null}
+          </CardTitle>
+          <CardAction>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2">
+                <Label htmlFor="dice-season" className="text-xs text-muted-foreground">
+                  Season
+                </Label>
+                <Select
+                  value={selectedSeason ?? undefined}
+                  onValueChange={(v) => setSeason(v ?? null)}
+                >
+                  <SelectTrigger
+                    id="dice-season"
+                    className="h-8 w-[120px] font-medium"
+                    aria-label="Season"
+                  >
+                    <SelectValue placeholder="Season" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(dice?.available_seasons ?? []).map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="dice-year" className="text-xs text-muted-foreground">
+                  Year
+                </Label>
+                <Select
+                  value={
+                    selectedYear != null ? String(selectedYear) : undefined
+                  }
+                  onValueChange={(v) => setYear(v ? Number(v) : null)}
+                >
+                  <SelectTrigger
+                    id="dice-year"
+                    className="h-8 w-[100px] font-medium"
+                    aria-label="Year"
+                  >
+                    <SelectValue placeholder="Year" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(dice?.available_years ?? []).map((y) => (
+                      <SelectItem key={y} value={String(y)}>
+                        {y}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          {diceError ? <ErrorNote message={diceError} /> : null}
+
+          {diceLoading ? (
+            <>
+              <ChartSkeleton height={340} />
+              <TableSkeleton rows={8} />
+            </>
+          ) : dice && dice.months.length > 0 ? (
+            <>
+              <OlapDiceChart
+                cells={dice.cells}
+                months={dice.months}
+                roomTypes={dice.room_types}
+              />
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  The deeper the blue, the higher the revenue
+                </p>
+                <span className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
+                  <span>€0</span>
+                  <span
+                    className="h-2.5 w-32 rounded-full"
+                    style={{
+                      background: `linear-gradient(to right, rgb(${heatFrom.join(",")}), rgb(${heatTo.join(",")}))`,
+                    }}
+                  />
+                  <span>{formatEuro(maxRevenue)}</span>
+                </span>
+              </div>
+              <div className="mt-4 overflow-x-auto rounded-lg border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Room type</TableHead>
+                      {dice.months.map((m) => (
+                        <TableHead key={m} className="text-right">
+                          {formatMonth(m)}
+                        </TableHead>
+                      ))}
+                      <TableHead className="text-right">Total</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {dice.room_types.map((roomType) => (
+                      <TableRow key={roomType}>
+                        <TableCell className="font-medium">
+                          Type {roomType}
+                        </TableCell>
+                        {dice.months.map((m) => {
+                          const cell = cellMap.get(`${roomType}|${m}`);
+                          if (!cell) {
+                            return (
+                              <TableCell
+                                key={m}
+                                className="text-right text-muted-foreground/60"
+                              >
+                                —
+                              </TableCell>
+                            );
+                          }
+                          const white = whiteText(cell.revenue);
+                          return (
+                            <TableCell
+                              key={m}
+                              style={heatStyle(cell.revenue)}
+                              className="text-right align-top tabular-nums"
+                              title={`Type ${roomType} · ${formatMonth(m)} · ${formatNumber(cell.room_nights)} kept room-nights · ${formatEuro(cell.revenue)}`}
+                            >
+                              <span
+                                className={cn(
+                                  "font-medium",
+                                  white &&
+                                    (dark
+                                      ? "text-[#0b1120]"
+                                      : "text-white"),
+                                )}
+                              >
+                                {formatEuro(cell.revenue)}
+                              </span>
+                              <span
+                                className={cn(
+                                  "block text-[10px] leading-tight",
+                                  white
+                                    ? dark
+                                      ? "text-[#0b1120]/70"
+                                      : "text-white/75"
+                                    : "text-muted-foreground",
+                                )}
+                              >
+                                {formatNumber(cell.room_nights)} nights
+                              </span>
+                            </TableCell>
+                          );
+                        })}
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {formatEuro(dice.row_totals[roomType] ?? 0)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow>
+                      <TableCell>Total</TableCell>
+                      {dice.months.map((m) => (
+                        <TableCell
+                          key={m}
+                          className="text-right font-medium tabular-nums"
+                        >
+                          {formatEuro(dice.col_totals[m] ?? 0)}
+                        </TableCell>
+                      ))}
+                      <TableCell className="text-right font-semibold tabular-nums">
+                        {formatEuro(dice.grand_total)}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              </div>
+            </>
+          ) : (
+            <p className="py-12 text-center text-sm text-muted-foreground">
+              No data for this hotel × season × year combination.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

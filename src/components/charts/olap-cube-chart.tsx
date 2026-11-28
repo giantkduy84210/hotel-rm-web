@@ -50,7 +50,7 @@ function CubeTooltip({
 
 /**
  * Dice sub-cube — room-nights by season, grouped by hotel, one small
- * multiple per year. Hairline-framed panels, year set in mono.
+ * multiple per year. Bordered panels, one per year.
  */
 export function OlapCubeChart({
   rows,
@@ -82,8 +82,8 @@ export function OlapCubeChart({
           return record;
         });
         return (
-          <div key={year} className="border border-hairline p-3">
-            <p className="micro-label mb-2 text-center">{year}</p>
+          <div key={year} className="rounded-lg border p-3">
+            <p className="text-xs font-medium text-muted-foreground mb-2 text-center">{year}</p>
             <div className="h-[220px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart

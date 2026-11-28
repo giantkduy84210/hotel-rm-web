@@ -34,7 +34,7 @@ function MonthlyTooltip({ active, payload }: RechartsTooltipProps) {
   );
 }
 
-/** Monthly revenue bars (viridian) with the ADR line (brass) above them. */
+/** Monthly revenue bars (primary blue) with the ADR line (amber) above them. */
 export function MonthlyRevenueChart({ data }: { data: MonthlyRow[] }) {
   const chart = useChartTheme();
 
@@ -81,14 +81,14 @@ export function MonthlyRevenueChart({ data }: { data: MonthlyRow[] }) {
             wrapperStyle={{
               fontSize: 11,
               paddingTop: 8,
-              fontFamily: "var(--font-plex-mono), monospace",
+              fontFamily: "var(--font-inter), sans-serif",
             }}
           />
           <Bar
             yAxisId="revenue"
             dataKey="revenue"
             name="Revenue"
-            fill={chart.viridian}
+            fill={chart.primary}
             radius={[1, 1, 0, 0]}
             maxBarSize={22}
           />
@@ -97,10 +97,10 @@ export function MonthlyRevenueChart({ data }: { data: MonthlyRow[] }) {
             type="monotone"
             dataKey="adr"
             name="ADR"
-            stroke={chart.brass}
+            stroke={chart.accent}
             strokeWidth={1.75}
             dot={false}
-            activeDot={{ r: 3, fill: chart.brass, stroke: chart.paper, strokeWidth: 1.5 }}
+            activeDot={{ r: 3, fill: chart.accent, stroke: chart.surface, strokeWidth: 1.5 }}
           />
         </ComposedChart>
       </ResponsiveContainer>

@@ -2,17 +2,16 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
-/* Night Audit alert — a quiet paper note with a full hairline border.
-   No left-bar accents, no filled washes. */
+/* Alert — a quiet bordered note; destructive gets a soft red wash. */
 
 const alertVariants = cva(
-  "group/alert relative grid w-full gap-0.5 rounded-md border px-3 py-2.5 text-left text-[13px] has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
+  "group/alert relative grid w-full gap-0.5 rounded-lg border px-3 py-2.5 text-left text-[13px] has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "border-hairline bg-surface text-ink",
+        default: "border-border bg-card text-foreground",
         destructive:
-          "border-down/40 bg-down/[0.04] text-down *:data-[slot=alert-description]:text-down/85",
+          "border-destructive/40 bg-destructive/[0.04] text-destructive *:data-[slot=alert-description]:text-destructive/85",
       },
     },
     defaultVariants: {

@@ -35,8 +35,8 @@ function BookingTooltip({ active, payload }: RechartsTooltipProps) {
 
 /**
  * Capacity vs optimal booking limit vs expected arrivals — three flat
- * bars: capacity in gray, the booking limit in viridian, expected
- * arrivals in brass.
+ * bars: capacity in gray, the booking limit in primary blue, expected
+ * arrivals in amber.
  */
 export function M4BookingChart({
   capacity,
@@ -59,8 +59,8 @@ export function M4BookingChart({
     kind === "capacity"
       ? chart.neutral
       : kind === "limit"
-        ? chart.viridian
-        : chart.brass;
+        ? chart.primary
+        : chart.accent;
 
   return (
     <div className="h-[280px] w-full">

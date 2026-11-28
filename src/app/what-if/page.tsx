@@ -7,37 +7,14 @@ import { M2GroupDecision } from "@/components/what-if/m2-group-decision";
 import { M3Allocation } from "@/components/what-if/m3-allocation";
 import { M4Overbooking } from "@/components/what-if/m4-overbooking";
 import { M5Pricing } from "@/components/what-if/m5-pricing";
+import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TABS = [
-  {
-    value: "m2",
-    label: "M2 · Group decision",
-    short: "M2",
-    description:
-      "Littlewood two-class rule — accept or reject a discounted group request.",
-  },
-  {
-    value: "m3",
-    label: "M3 · Allocation",
-    short: "M3",
-    description:
-      "Mixed-integer LP — which competing groups to accept for a week of capacity.",
-  },
-  {
-    value: "m4",
-    label: "M4 · Overbooking",
-    short: "M4",
-    description:
-      "Newsvendor booking limit — how many bookings to accept given cancellations.",
-  },
-  {
-    value: "m5",
-    label: "M5 · Pricing",
-    short: "M5",
-    description:
-      "Goal seeking — the nightly ADR needed to reach a target RevPAR.",
-  },
+  { value: "m2", label: "M2 · Group decision", short: "M2" },
+  { value: "m3", label: "M3 · Allocation", short: "M3" },
+  { value: "m4", label: "M4 · Overbooking", short: "M4" },
+  { value: "m5", label: "M5 · Pricing", short: "M5" },
 ] as const;
 
 export default function WhatIfPage() {
@@ -50,20 +27,8 @@ export default function WhatIfPage() {
   }, []);
 
   return (
-    <div className="space-y-10">
-      <header>
-        <h1 className="font-display text-[32px] font-semibold tracking-tight text-ink">
-          What-if analysis
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-ink-secondary">
-          Decision models M2–M5 — pick a model, set the inputs on the left and
-          press its run button. Every run is logged in the{" "}
-          <a href="/history" className="font-medium text-brass underline-offset-4 hover:underline">
-            run history
-          </a>
-          .
-        </p>
-      </header>
+    <div className="space-y-6">
+      <PageHeader title="What-if analysis" subtitle="Decision models M2–M5" />
 
       <Tabs defaultValue="m2">
         <TabsList className="max-w-full overflow-x-auto">
@@ -75,10 +40,7 @@ export default function WhatIfPage() {
           ))}
         </TabsList>
         {TABS.map((tab) => (
-          <TabsContent key={tab.value} value={tab.value} className="mt-8">
-            <p className="mb-8 max-w-3xl border-l border-hairline-strong pl-4 text-[13.5px] leading-relaxed text-ink-secondary">
-              {tab.description}
-            </p>
+          <TabsContent key={tab.value} value={tab.value} className="mt-4">
             {tab.value === "m2" ? <M2GroupDecision hotels={hotels} /> : null}
             {tab.value === "m3" ? <M3Allocation hotels={hotels} /> : null}
             {tab.value === "m4" ? <M4Overbooking hotels={hotels} /> : null}

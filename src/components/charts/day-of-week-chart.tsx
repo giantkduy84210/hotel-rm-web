@@ -34,8 +34,8 @@ function DayOfWeekTooltip({ active, payload }: RechartsTooltipProps) {
 }
 
 /**
- * Average rooms sold by day of week — flat viridian ink bars, weekend
- * days picked out in brass, the weekly average as a dashed hairline.
+ * Average rooms sold by day of week — flat primary blue bars, weekend
+ * days picked out in amber, the weekly average as a dashed line.
  */
 export function DayOfWeekChart({ data }: { data: DayOfWeekRow[] }) {
   const chart = useChartTheme();
@@ -90,7 +90,7 @@ export function DayOfWeekChart({ data }: { data: DayOfWeekRow[] }) {
             {data.map((row) => (
               <Cell
                 key={row.day}
-                fill={WEEKEND.has(row.day) ? chart.brass : chart.viridian}
+                fill={WEEKEND.has(row.day) ? chart.accent : chart.primary}
               />
             ))}
           </Bar>

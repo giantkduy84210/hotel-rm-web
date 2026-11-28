@@ -36,7 +36,7 @@ function LeadTimeTooltip({ active, payload }: RechartsTooltipProps) {
 
 /**
  * Median booking lead time per market segment — horizontal bars,
- * group business picked out in brass, the rest in ledger viridian.
+ * group business picked out in amber, the rest in primary blue.
  */
 export function LeadTimeChart({ data }: { data: LeadTimeRow[] }) {
   const chart = useChartTheme();
@@ -92,7 +92,7 @@ export function LeadTimeChart({ data }: { data: LeadTimeRow[] }) {
               <Cell
                 key={row.segment}
                 fill={
-                  row.segment === "Groups" ? chart.brass : chart.viridian
+                  row.segment === "Groups" ? chart.accent : chart.primary
                 }
               />
             ))}

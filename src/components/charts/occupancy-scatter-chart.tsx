@@ -52,7 +52,7 @@ function OccupancyTooltip({ active, payload }: RechartsTooltipProps) {
 
 /**
  * Daily occupancy over time — one small ink-dot series per season,
- * the property average as a dashed hairline.
+ * the property average as a dashed line.
  */
 export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
   const chart = useChartTheme();
@@ -118,7 +118,7 @@ export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
             wrapperStyle={{
               fontSize: 11,
               paddingTop: 8,
-              fontFamily: "var(--font-plex-mono), monospace",
+              fontFamily: "var(--font-inter), sans-serif",
             }}
           />
           {avg != null ? (

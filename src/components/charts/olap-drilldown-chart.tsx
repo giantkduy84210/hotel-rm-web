@@ -33,7 +33,7 @@ function DrilldownTooltip({ active, payload }: RechartsTooltipProps) {
   );
 }
 
-/** Drill-down — one month's revenue split by market segment, flat viridian. */
+/** Drill-down — one month's revenue split by market segment, flat primary blue. */
 export function OlapDrilldownChart({ data }: { data: DrilldownRow[] }) {
   const chart = useChartTheme();
 
@@ -71,7 +71,7 @@ export function OlapDrilldownChart({ data }: { data: DrilldownRow[] }) {
           <Bar
             dataKey="revenue"
             name="Revenue"
-            fill={chart.viridian}
+            fill={chart.primary}
             radius={[1, 1, 0, 0]}
             maxBarSize={36}
           />

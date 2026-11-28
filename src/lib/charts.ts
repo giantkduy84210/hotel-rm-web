@@ -6,23 +6,22 @@ import type { Season } from "@/lib/seasons";
 /**
  * Recharts needs concrete color strings (SVG attributes do not resolve CSS
  * variables), so chart palettes are kept in JS and picked by resolved theme.
- * The Night Audit palette: one hero viridian, brass for markers and
- * interactive states, everything else neutral warm gray. Muted categorical
- * series of matched weight — never framework defaults.
+ * Soft blue primary, amber accent for highlights and secondary series,
+ * muted complementary categoricals, subtle gridlines.
  */
 export interface ChartTheme {
-  /** Dashed hairline gridlines. */
+  /** Subtle gridlines. */
   grid: string;
-  /** Tick label color (warm gray). */
+  /** Tick label color (muted slate). */
   axis: string;
   /** Context series — everything that is not the hero. */
   neutral: string;
-  /** Brass — markers, reference points, active states. */
-  brass: string;
-  /** Viridian — the hero data series. */
-  viridian: string;
-  /** Paper background, for strokes that must cut out. */
-  paper: string;
+  /** Amber — secondary line, markers, reference points, active states. */
+  accent: string;
+  /** Soft blue — the hero data series. */
+  primary: string;
+  /** Card background, for strokes that must cut out. */
+  surface: string;
   /** Muted categorical ramp, matched weight. */
   series: string[];
   seasons: Record<Season, string>;
@@ -31,47 +30,47 @@ export interface ChartTheme {
 }
 
 const LIGHT: ChartTheme = {
-  grid: "#e5e1d6",
-  axis: "#6e675c",
-  neutral: "#9a958a",
-  brass: "#9c5d22",
-  viridian: "#1e3a34",
-  paper: "#fbfaf7",
+  grid: "#e8ecf4",
+  axis: "#94a3b8",
+  neutral: "#94a3b8",
+  accent: "#f59e0b",
+  primary: "#4a7dff",
+  surface: "#ffffff",
   series: [
-    "#1e3a34",
-    "#c08a2d",
-    "#6e4b8e",
-    "#b0563b",
-    "#46698c",
-    "#7a8b4c",
-    "#8c5e3c",
-    "#58717a",
+    "#4a7dff",
+    "#38bdf8",
+    "#f59e0b",
+    "#8b5cf6",
+    "#34d399",
+    "#f472b6",
+    "#64748b",
+    "#0ea5e9",
   ],
-  seasons: { High: "#c08a2d", Shoulder: "#46698c", Low: "#9a958a" },
-  positive: "#1e7a4c",
-  negative: "#b3412e",
+  seasons: { High: "#f59e0b", Shoulder: "#4a7dff", Low: "#94a3b8" },
+  positive: "#16a34a",
+  negative: "#dc2626",
 };
 
 const DARK: ChartTheme = {
-  grid: "#333027",
-  axis: "#98917f",
-  neutral: "#6b6555",
-  brass: "#d9a441",
-  viridian: "#7fb0a6",
-  paper: "#16150f",
+  grid: "#243350",
+  axis: "#94a3b8",
+  neutral: "#94a3b8",
+  accent: "#fbbf24",
+  primary: "#6c9bff",
+  surface: "#111a2e",
   series: [
-    "#7fb0a6",
-    "#d9a441",
-    "#b39cd0",
-    "#e08b72",
-    "#93b1d2",
-    "#b5c48a",
-    "#cba684",
-    "#9db0b8",
+    "#6c9bff",
+    "#38bdf8",
+    "#fbbf24",
+    "#a78bfa",
+    "#34d399",
+    "#f472b6",
+    "#94a3b8",
+    "#22d3ee",
   ],
-  seasons: { High: "#d9a441", Shoulder: "#93b1d2", Low: "#7a7566" },
-  positive: "#5cba8c",
-  negative: "#e07b5f",
+  seasons: { High: "#fbbf24", Shoulder: "#6c9bff", Low: "#94a3b8" },
+  positive: "#4ade80",
+  negative: "#f87171",
 };
 
 export function useChartTheme(): ChartTheme {

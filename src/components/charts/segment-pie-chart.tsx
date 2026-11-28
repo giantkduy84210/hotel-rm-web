@@ -33,7 +33,7 @@ function SegmentTooltip({
 
 /**
  * Revenue by market segment — a donut in the muted categorical ramp,
- * separated by hairline paper gaps, with a legend list of mono figures.
+ * separated by subtle gaps, with a legend list of figures.
  */
 export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
   const chart = useChartTheme();
@@ -53,7 +53,7 @@ export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
               outerRadius="88%"
               paddingAngle={1}
               minAngle={2}
-              stroke={chart.paper}
+              stroke={chart.surface}
               strokeWidth={1}
             >
               {data.map((_, i) => (
@@ -82,13 +82,13 @@ export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
                     backgroundColor: chart.series[i % chart.series.length],
                   }}
                 />
-                <span className="truncate text-ink-secondary">{row.segment}</span>
+                <span className="truncate text-muted-foreground">{row.segment}</span>
               </span>
-              <span className="shrink-0 font-mono tabular-nums">
-                <span className="font-medium text-ink">
+              <span className="shrink-0 tabular-nums">
+                <span className="font-medium text-foreground">
                   {formatEuro(row.revenue, { compact: true })}
                 </span>
-                <span className="ml-2 text-ink-secondary">
+                <span className="ml-2 text-muted-foreground">
                   {share != null ? formatPercent(share, 0) : "—"}
                 </span>
               </span>

@@ -64,8 +64,8 @@ function DistTooltip({
 }
 
 /**
- * Transient demand distribution N(mu, sigma) — one viridian curve, the
- * Littlewood markers as hairlines: μ dashed gray, y* brass, C brick.
+ * Transient demand distribution N(mu, sigma) — one primary blue curve, the
+ * Littlewood markers as reference lines: μ dashed gray, y* amber, C brick.
  */
 export function M2DistributionChart({ result }: { result: M2Result }) {
   const chart = useChartTheme();
@@ -114,12 +114,12 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
           />
           <ReferenceLine
             x={result.y_star}
-            stroke={chart.brass}
+            stroke={chart.accent}
             strokeDasharray="5 4"
             label={{
               value: `y* = ${result.y_star}`,
               position: "insideTopRight",
-              fill: chart.brass,
+              fill: chart.accent,
               fontSize: 10,
             }}
           />
@@ -136,7 +136,7 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
           <Line
             type="monotone"
             dataKey="density"
-            stroke={chart.viridian}
+            stroke={chart.primary}
             strokeWidth={2}
             dot={false}
             name="Density"

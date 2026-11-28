@@ -110,7 +110,7 @@ export function M5SensitivityChart({
             wrapperStyle={{
               fontSize: 11,
               paddingTop: 8,
-              fontFamily: "var(--font-plex-mono), monospace",
+              fontFamily: "var(--font-inter), sans-serif",
             }}
           />
           {SERIES.map((s, i) => (
@@ -122,7 +122,7 @@ export function M5SensitivityChart({
               stroke={chart.series[i % chart.series.length]}
               strokeWidth={1.75}
               dot={{ r: 2.5, fill: chart.series[i % chart.series.length], strokeWidth: 0 }}
-              activeDot={{ r: 3.5, stroke: chart.paper, strokeWidth: 1.5 }}
+              activeDot={{ r: 3.5, stroke: chart.surface, strokeWidth: 1.5 }}
               connectNulls
             />
           ))}

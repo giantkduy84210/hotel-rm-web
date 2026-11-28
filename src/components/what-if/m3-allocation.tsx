@@ -8,12 +8,18 @@ import { formatEuro, formatDate, formatDateShort, formatNumber } from "@/lib/for
 import { ROOM_TYPES } from "@/lib/seasons";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { HotelSelect } from "@/components/hotel-select";
-import { LedgerCell, LedgerStrip } from "@/components/ledger";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
-import { SectionHeading } from "@/components/section-heading";
-import { ChartSkeleton, LedgerSkeleton, TableSkeleton } from "@/components/loading";
+import { ChartSkeleton, StatGridSkeleton, TableSkeleton } from "@/components/loading";
 import { M3BidPriceChart } from "@/components/charts/m3-bid-price-chart";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -31,7 +37,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { cn } from "cn";
 
 const DEFAULT_OFFERS: M3Offer[] = [
   { arrival: "2017-08-07", nights: 5, rooms: 12, room_type: "A", rate: 108 },
@@ -82,26 +87,21 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
   const validWindow = startDate <= endDate && offers.length > 0;
 
   return (
-    <div className="space-y-8">
-      <SectionHeading
-        number="03"
-        title="Allocation"
-        description="Mixed-integer LP over the window, with M1 forecasts as demand bounds — accepts the revenue-maximising offer set and prices every binding room-night"
-      />
-
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[360px_minmax(0,1fr)]">
-        {/* ── Control rail ────────────────────────────────────── */}
-        <aside className="desk-panel h-fit space-y-6 p-5">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
+      {/* ── Control panel ────────────────────────────────────────── */}
+      <Card className="h-fit">
+        <CardHeader>
+          <CardTitle>Allocation setup</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
           <div className="space-y-2">
-            <Label className="text-[13px]">Hotel</Label>
+            <Label>Hotel</Label>
             <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} className="w-full" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="m3-start" className="text-[13px]">
-                Start date
-              </Label>
+              <Label htmlFor="m3-start">Start date</Label>
               <Input
                 id="m3-start"
                 type="date"
@@ -112,9 +112,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="m3-end" className="text-[13px]">
-                End date
-              </Label>
+              <Label htmlFor="m3-end">End date</Label>
               <Input
                 id="m3-end"
                 type="date"
@@ -126,11 +124,11 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
             </div>
           </div>
 
-          <div className="space-y-2.5 border-t border-hairline pt-5">
+          <div className="space-y-2.5 border-t pt-5">
             <div className="flex items-center justify-between">
-              <Label className="text-[13px]">
+              <Label>
                 Offers
-                <span className="ml-1.5 font-mono text-ink-secondary">
+                <span className="ml-1.5 text-muted-foreground">
                   ({offers.length})
                 </span>
               </Label>
@@ -148,11 +146,13 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
               {offers.map((offer, i) => (
                 <div
                   key={i}
-                  className="border border-hairline p-3"
+                  className="rounded-lg border p-3"
                   data-testid={`offer-${i}`}
                 >
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="micro-label">Offer {i + 1}</span>
+                    <span className="text-xs font-medium text-muted-foreground">
+                      Offer {i + 1}
+                    </span>
                     <Button
                       variant="ghost"
                       size="icon-xs"
@@ -166,7 +166,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <Label className="text-[11.5px] text-ink-secondary" htmlFor={`offer-arrival-${i}`}>
+                      <Label className="text-[11.5px] text-muted-foreground" htmlFor={`offer-arrival-${i}`}>
                         Arrival
                       </Label>
                       <Input
@@ -181,7 +181,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11.5px] text-ink-secondary" htmlFor={`offer-nights-${i}`}>
+                      <Label className="text-[11.5px] text-muted-foreground" htmlFor={`offer-nights-${i}`}>
                         Nights
                       </Label>
                       <Input
@@ -196,7 +196,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11.5px] text-ink-secondary" htmlFor={`offer-rooms-${i}`}>
+                      <Label className="text-[11.5px] text-muted-foreground" htmlFor={`offer-rooms-${i}`}>
                         Rooms
                       </Label>
                       <Input
@@ -211,7 +211,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11.5px] text-ink-secondary" htmlFor={`offer-rate-${i}`}>
+                      <Label className="text-[11.5px] text-muted-foreground" htmlFor={`offer-rate-${i}`}>
                         Rate €
                       </Label>
                       <Input
@@ -226,7 +226,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       />
                     </div>
                     <div className="col-span-2 space-y-1">
-                      <Label className="text-[11.5px] text-ink-secondary">Room type</Label>
+                      <Label className="text-[11.5px] text-muted-foreground">Room type</Label>
                       <Select
                         value={offer.room_type}
                         onValueChange={(v) => updateOffer(i, { room_type: String(v) })}
@@ -250,7 +250,6 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
           </div>
 
           <Button
-            variant="brass"
             size="lg"
             className="w-full"
             onClick={run}
@@ -264,75 +263,67 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
             {running ? "Solving LP…" : "Solve allocation"}
           </Button>
           {!validWindow ? (
-            <p className="text-[12px] text-ink-secondary">
-              Add at least one offer and make sure the end date is on or after the
-              start date.
+            <p className="text-xs text-muted-foreground">
+              Add at least one offer and keep the end date on or after the start date.
             </p>
           ) : null}
 
           {error ? <ErrorNote message={error} /> : null}
-        </aside>
+        </CardContent>
+      </Card>
 
-        {/* ── Results ───────────────────────────────────────────── */}
-        <div className="space-y-10">
-          {!result && !running ? (
-            <div className="flex flex-col items-start gap-2 border-t border-hairline-strong pt-6">
-              <p className="font-display text-[18px] font-medium text-ink">
-                Competing offers go on the left
-              </p>
-              <p className="max-w-xl text-[13.5px] leading-relaxed text-ink-secondary">
-                Enter the offers and press “Solve allocation”. M3 solves a
-                mixed-integer LP that accepts the revenue-maximising offer set and
-                reports the shadow price of every binding room-night (the bid
-                price).
-              </p>
-            </div>
-          ) : null}
+      {/* ── Results ──────────────────────────────────────────────── */}
+      <div className="space-y-4">
+        {!result && !running ? (
+          <div className="rounded-xl border border-dashed bg-card p-6">
+            <p className="text-sm font-medium text-foreground">
+              No allocation yet
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Enter offers and press Solve allocation.
+            </p>
+          </div>
+        ) : null}
 
-          {running ? (
-            <>
-              <LedgerSkeleton cells={3} />
-              <TableSkeleton rows={5} />
-              <ChartSkeleton height={300} />
-            </>
-          ) : null}
+        {running ? (
+          <>
+            <StatGridSkeleton cells={3} />
+            <TableSkeleton rows={5} />
+            <ChartSkeleton height={300} />
+          </>
+        ) : null}
 
-          {result ? (
-            <>
-              <LedgerStrip cols={3}>
-                <LedgerCell
-                  label="Optimal revenue"
-                  value={formatEuro(result.optimal_revenue)}
-                  dominant
-                  sub="Objective value Z* of the LP"
-                  hint="The maximum total revenue achievable by accepting a subset of the offers — every other combination earns less."
-                />
-                <LedgerCell
-                  label="Offers accepted"
-                  value={`${result.offers.filter((o) => o.accepted).length} of ${result.offers.length}`}
-                  sub="Accepted set of group requests"
-                  hint="Which competing group requests the LP accepted — the revenue-maximising combination given capacity."
-                />
-                <LedgerCell
-                  label="Window"
-                  value={`${formatDateShort(result.window[0])} – ${formatDateShort(result.window[1])}`}
-                  sub={`${result.hotel} · ${formatNumber(
-                    (new Date(result.window[1]).getTime() -
-                      new Date(result.window[0]).getTime()) /
-                      86_400_000 +
+        {result ? (
+          <>
+            <StatGrid cols={3}>
+              <StatCard
+                label="Optimal revenue"
+                value={formatEuro(result.optimal_revenue)}
+                dominant
+                sub="Objective value Z* of the LP"
+              />
+              <StatCard
+                label="Offers accepted"
+                value={`${result.offers.filter((o) => o.accepted).length} of ${result.offers.length}`}
+                sub="Revenue-maximising set"
+              />
+              <StatCard
+                label="Window"
+                value={`${formatDateShort(result.window[0])} – ${formatDateShort(result.window[1])}`}
+                sub={`${result.hotel} · ${formatNumber(
+                  (new Date(result.window[1]).getTime() -
+                    new Date(result.window[0]).getTime()) /
+                    86_400_000 +
                     1,
-                  )} nights`}
-                  hint="The stay window the offers compete over."
-                />
-              </LedgerStrip>
+                )} nights`}
+              />
+            </StatGrid>
 
-              <div>
-                <h3 className="font-display text-[18px] font-semibold tracking-tight text-ink">
-                  Offer decisions
-                </h3>
-                <p className="mb-4 mt-1 text-[13px] text-ink-secondary">
-                  The LP accepted the revenue-maximising subset of group requests
-                </p>
+            <Card>
+              <CardHeader>
+                <CardTitle>Offer decisions</CardTitle>
+              </CardHeader>
+              <CardContent>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -349,50 +340,43 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                   <TableBody>
                     {result.offers.map((row, i) => (
                       <TableRow key={i}>
-                        <TableCell className="font-mono">#{i + 1}</TableCell>
-                        <TableCell className="font-mono">{formatDate(row.offer.arrival)}</TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
+                        <TableCell className="tabular-nums">#{i + 1}</TableCell>
+                        <TableCell className="tabular-nums">{formatDate(row.offer.arrival)}</TableCell>
+                        <TableCell className="text-right tabular-nums">
                           {formatNumber(row.offer.nights)}
                         </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
+                        <TableCell className="text-right tabular-nums">
                           {formatNumber(row.offer.rooms)}
                         </TableCell>
-                        <TableCell className="font-mono">{row.offer.room_type}</TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
+                        <TableCell>{row.offer.room_type}</TableCell>
+                        <TableCell className="text-right tabular-nums">
                           {formatEuro(row.offer.rate, { decimals: 2 })}
                         </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
+                        <TableCell className="text-right tabular-nums">
                           {formatEuro(row.revenue)}
                         </TableCell>
                         <TableCell className="text-right">
-                          <span
-                            className={cn(
-                              "font-mono text-[11px] font-medium tracking-[0.04em]",
-                              row.accepted ? "text-up" : "text-ink-muted",
-                            )}
-                          >
-                            {row.accepted ? "● ACCEPTED" : "○ REJECTED"}
-                          </span>
+                          <Badge variant={row.accepted ? "success" : "outline"}>
+                            {row.accepted ? "Accepted" : "Rejected"}
+                          </Badge>
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+              </CardContent>
+            </Card>
 
-              <div>
-                <h3 className="font-display text-[18px] font-semibold tracking-tight text-ink">
-                  Bid prices by night
-                </h3>
-                <p className="mb-4 mt-1 text-[13px] text-ink-secondary">
-                  Shadow price of each binding capacity constraint — the marginal
-                  value of one more room-night
-                </p>
+            <Card>
+              <CardHeader>
+                <CardTitle>Bid prices by night</CardTitle>
+              </CardHeader>
+              <CardContent>
                 <M3BidPriceChart bidPrices={result.bid_prices} />
-              </div>
-            </>
-          ) : null}
-        </div>
+              </CardContent>
+            </Card>
+          </>
+        ) : null}
       </div>
     </div>
   );

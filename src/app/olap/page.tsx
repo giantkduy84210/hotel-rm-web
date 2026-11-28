@@ -5,6 +5,7 @@ import { fetchHotels } from "@/lib/api";
 import type { Hotel } from "@/lib/types";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { HotelSelect } from "@/components/hotel-select";
+import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RollupTab } from "@/components/olap/rollup-tab";
 import { DrilldownTab } from "@/components/olap/drilldown-tab";
@@ -28,33 +29,20 @@ export default function OlapPage() {
       .catch(() => setHotels([]));
   }, []);
 
-  const activeHotel = hotels.find((h) => h.code === hotel);
-
   return (
-    <div className="space-y-10">
-      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h1 className="font-display text-[32px] font-semibold tracking-tight text-ink">
-            OLAP explorer
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-ink-secondary">
-            Roll-up, drill-down, slice and dice executed directly against the
-            star schema — the data path of the architecture: analytical SQL, no
-            model logic involved.
-            {activeHotel
-              ? ` Exploring ${activeHotel.code} — ${activeHotel.name}, ${activeHotel.city}.`
-              : ""}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+    <div className="space-y-6">
+      <PageHeader
+        title="OLAP explorer"
+        subtitle="Roll-up, drill-down, slice and dice on the star schema"
+        actions={
           <HotelSelect
             hotels={hotels}
             value={hotel}
             onChange={setHotel}
             className="w-full sm:w-[260px]"
           />
-        </div>
-      </header>
+        }
+      />
 
       <Tabs defaultValue="rollup">
         <TabsList className="max-w-full overflow-x-auto">
@@ -64,16 +52,16 @@ export default function OlapPage() {
             </TabsTrigger>
           ))}
         </TabsList>
-        <TabsContent value="rollup" className="mt-8">
+        <TabsContent value="rollup" className="mt-4">
           <RollupTab hotel={hotel} hydrated={hydrated} />
         </TabsContent>
-        <TabsContent value="drilldown" className="mt-8">
+        <TabsContent value="drilldown" className="mt-4">
           <DrilldownTab hotel={hotel} hydrated={hydrated} />
         </TabsContent>
-        <TabsContent value="slice" className="mt-8">
+        <TabsContent value="slice" className="mt-4">
           <SliceTab hotel={hotel} hydrated={hydrated} />
         </TabsContent>
-        <TabsContent value="dice" className="mt-8">
+        <TabsContent value="dice" className="mt-4">
           <DiceTab hotel={hotel} hydrated={hydrated} />
         </TabsContent>
       </Tabs>

@@ -100,7 +100,7 @@ export function OlapDiceChart({
             wrapperStyle={{
               fontSize: 11,
               paddingTop: 8,
-              fontFamily: "var(--font-plex-mono), monospace",
+              fontFamily: "var(--font-inter), sans-serif",
             }}
           />
           {roomTypes.map((roomType, i) => (

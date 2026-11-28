@@ -95,10 +95,10 @@ export function OlapSliceChart({
             type="monotone"
             dataKey={DATA_KEY[measure]}
             name={olapMeasureLabel(measure)}
-            stroke={chart.viridian}
+            stroke={chart.primary}
             strokeWidth={2}
-            dot={{ r: 2.5, fill: chart.viridian, strokeWidth: 0 }}
-            activeDot={{ r: 4, fill: chart.brass, stroke: chart.paper, strokeWidth: 1.5 }}
+            dot={{ r: 2.5, fill: chart.primary, strokeWidth: 0 }}
+            activeDot={{ r: 4, fill: chart.accent, stroke: chart.surface, strokeWidth: 1.5 }}
             connectNulls
           />
         </LineChart>

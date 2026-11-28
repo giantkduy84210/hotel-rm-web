@@ -15,11 +15,7 @@ interface ToggleGroupProps<T extends string> {
   className?: string;
 }
 
-/**
- * Segmented control — hairline-boxed options, the selected one inked
- * over in solid. The web equivalent of a row of radio field on a
- * printed form.
- */
+/** Segmented control — soft track, blue pill for the selected option. */
 export function ToggleGroup<T extends string>({
   options,
   value,
@@ -32,7 +28,7 @@ export function ToggleGroup<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex h-9 w-full items-stretch rounded-md border border-hairline-strong p-0.5",
+        "inline-flex h-9 w-full items-stretch rounded-lg bg-muted p-0.5",
         className,
       )}
     >
@@ -46,10 +42,10 @@ export function ToggleGroup<T extends string>({
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "h-full flex-1 rounded-[4px] px-3 text-[12.5px] font-medium transition-colors",
+              "h-full flex-1 rounded-md px-3 text-[12.5px] font-medium transition-colors",
               active
-                ? "bg-primary text-primary-foreground"
-                : "text-ink-secondary hover:text-ink",
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {option.label}
@@ -69,8 +65,8 @@ interface MultiToggleGroupProps<T extends string | number> {
 }
 
 /**
- * Multi-select dimension toggles — small mono chips with hairline
- * borders; the pressed ones are inked. Toggling off the last value is
+ * Multi-select dimension toggles — small chips with soft borders;
+ * the pressed ones are filled blue. Toggling off the last value is
  * allowed; the parent decides what an empty selection shows.
  */
 export function MultiToggleGroup<T extends string | number>({
@@ -103,10 +99,10 @@ export function MultiToggleGroup<T extends string | number>({
             aria-pressed={active}
             onClick={() => toggle(option.value)}
             className={cn(
-              "h-7 rounded-[4px] border px-2.5 font-mono text-[12px] font-medium transition-colors",
+              "h-7 rounded-full border px-3 text-xs font-medium transition-colors",
               active
                 ? "border-primary bg-primary text-primary-foreground"
-                : "border-hairline-strong bg-transparent text-ink-secondary hover:border-ink-muted hover:text-ink",
+                : "border-input bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
             )}
           >
             {option.label}

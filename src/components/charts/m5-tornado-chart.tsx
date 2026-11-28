@@ -48,7 +48,7 @@ function TornadoTooltip({ active, payload }: RechartsTooltipProps) {
 }
 
 /**
- * Classic tornado — the required ADR at −20% (neutral) and +20% (brass)
+ * Classic tornado — the required ADR at −20% (neutral) and +20% (amber)
  * of each input, anchored on the dashed base line.
  */
 export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
@@ -83,7 +83,7 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
 
   if (data.length === 0) {
     return (
-      <p className="py-12 text-center text-[13px] text-ink-secondary">
+      <p className="py-12 text-center text-[13px] text-muted-foreground">
         No tornado data available.
       </p>
     );
@@ -142,7 +142,7 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
             name="offset"
           />
           <Bar dataKey="lowSpan" stackId="t" fill={chart.neutral} name="At −20%" />
-          <Bar dataKey="highSpan" stackId="t" fill={chart.brass} name="At +20%" />
+          <Bar dataKey="highSpan" stackId="t" fill={chart.accent} name="At +20%" />
         </BarChart>
       </ResponsiveContainer>
     </div>

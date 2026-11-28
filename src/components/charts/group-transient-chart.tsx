@@ -59,7 +59,7 @@ function GroupTransientTooltip({
   );
 }
 
-/** Revenue share of Groups (brass) vs transient (viridian), stacked to 100%. */
+/** Revenue share of Groups (amber) vs transient (primary blue), stacked to 100%. */
 export function GroupTransientChart({ data }: { data: GroupTransientRow[] }) {
   const chart = useChartTheme();
   const rows: ShareRow[] = bySeasonOrder(data).map((r) => ({
@@ -67,7 +67,7 @@ export function GroupTransientChart({ data }: { data: GroupTransientRow[] }) {
     Groups: r.group_pct ?? 0,
     Transient: r.transient_pct ?? 0,
   }));
-  const colors = { groups: chart.series[1], transient: chart.viridian };
+  const colors = { groups: chart.series[1], transient: chart.primary };
 
   return (
     <div className="h-[300px] w-full">
@@ -99,7 +99,7 @@ export function GroupTransientChart({ data }: { data: GroupTransientRow[] }) {
             wrapperStyle={{
               fontSize: 11,
               paddingTop: 8,
-              fontFamily: "var(--font-plex-mono), monospace",
+              fontFamily: "var(--font-inter), sans-serif",
             }}
           />
           <Bar

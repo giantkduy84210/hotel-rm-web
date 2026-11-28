@@ -8,13 +8,18 @@ import { formatEuro, formatPercent } from "@/lib/format";
 import { SEASONS, type Season } from "@/lib/seasons";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { HotelSelect } from "@/components/hotel-select";
-import { LedgerCell, LedgerStrip } from "@/components/ledger";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
-import { SectionHeading } from "@/components/section-heading";
-import { ChartSkeleton, LedgerSkeleton } from "@/components/loading";
+import { ChartSkeleton, StatGridSkeleton } from "@/components/loading";
 import { M5TornadoChart } from "@/components/charts/m5-tornado-chart";
 import { M5SensitivityChart } from "@/components/charts/m5-sensitivity-chart";
 import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -57,23 +62,20 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   };
 
   return (
-    <div className="space-y-8">
-      <SectionHeading
-        number="05"
-        title="Pricing"
-        description="Goal seeking on the RevPAR curve with a constant-elasticity demand response — the nightly ADR the target implies, and the occupancy it costs"
-      />
-
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[300px_minmax(0,1fr)]">
-        {/* ── Control rail ────────────────────────────────────── */}
-        <aside className="desk-panel h-fit space-y-6 p-5">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
+      {/* ── Control panel ────────────────────────────────────────── */}
+      <Card className="h-fit">
+        <CardHeader>
+          <CardTitle>Pricing setup</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
           <div className="space-y-2">
-            <Label className="text-[13px]">Hotel</Label>
+            <Label>Hotel</Label>
             <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} className="w-full" />
           </div>
 
           <div className="space-y-2">
-            <Label className="text-[13px]">Season</Label>
+            <Label>Season</Label>
             <Select
               value={season}
               onValueChange={(v) => setSeason(String(v) as Season)}
@@ -91,12 +93,10 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
             </Select>
           </div>
 
-          <div className="space-y-2.5 border-t border-hairline pt-5">
+          <div className="space-y-2.5 border-t pt-5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="m5-elasticity" className="text-[13px]">
-                Price elasticity
-              </Label>
-              <span className="font-mono text-[13px] font-medium text-ink">
+              <Label htmlFor="m5-elasticity">Price elasticity</Label>
+              <span className="text-[13px] font-medium tabular-nums text-foreground">
                 {elasticity.toFixed(2)}
               </span>
             </div>
@@ -110,18 +110,12 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                 setElasticity(typeof v === "number" ? v : v[0])
               }
             />
-            <p className="text-[12px] leading-relaxed text-ink-secondary">
-              Demand response occ(ADR) = occ₀ · (ADR/ADR₀)ᵉ — the dataset cannot
-              estimate it, so set it as a manager.
-            </p>
           </div>
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <Label htmlFor="m5-uplift" className="text-[13px]">
-                Target RevPAR uplift
-              </Label>
-              <span className="font-mono text-[13px] font-medium text-ink">
+              <Label htmlFor="m5-uplift">Target RevPAR uplift</Label>
+              <span className="text-[13px] font-medium tabular-nums text-foreground">
                 +{(uplift * 100).toFixed(0)}%
               </span>
             </div>
@@ -133,13 +127,9 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
               value={uplift}
               onValueChange={(v) => setUplift(typeof v === "number" ? v : v[0])}
             />
-            <p className="text-[12px] leading-relaxed text-ink-secondary">
-              Target RevPAR = baseline RevPAR × (1 + uplift).
-            </p>
           </div>
 
           <Button
-            variant="brass"
             size="lg"
             className="w-full"
             onClick={run}
@@ -154,137 +144,132 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
           </Button>
 
           {error ? <ErrorNote message={error} /> : null}
-        </aside>
+        </CardContent>
+      </Card>
 
-        {/* ── Results ───────────────────────────────────────────── */}
-        <div className="space-y-10">
-          {!result && !running ? (
-            <div className="flex flex-col items-start gap-2 border-t border-hairline-strong pt-6">
-              <p className="font-display text-[18px] font-medium text-ink">
-                Set a target, then solve
-              </p>
-              <p className="max-w-xl text-[13.5px] leading-relaxed text-ink-secondary">
-                Choose a season, elasticity and target, then press “Solve for
-                required ADR”. M5 finds the nightly ADR that reaches the target
-                RevPAR given the demand response, and reports the occupancy it
-                implies.
-              </p>
-            </div>
-          ) : null}
+      {/* ── Results ──────────────────────────────────────────────── */}
+      <div className="space-y-4">
+        {!result && !running ? (
+          <div className="rounded-xl border border-dashed bg-card p-6">
+            <p className="text-sm font-medium text-foreground">
+              No result yet
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Choose a season, elasticity and target, then solve.
+            </p>
+          </div>
+        ) : null}
 
-          {running ? (
-            <>
-              <Skeleton className="h-24 w-full rounded-md" />
-              <LedgerSkeleton cells={4} />
-              <ChartSkeleton height={280} />
-            </>
-          ) : null}
+        {running ? (
+          <>
+            <Skeleton className="h-28 w-full rounded-xl" />
+            <StatGridSkeleton cells={4} />
+            <ChartSkeleton height={280} />
+          </>
+        ) : null}
 
-          {result ? (
-            <>
-              {/* The answer — a large serif number on the ruled line */}
-              <div className="flex flex-col gap-6 border-y border-hairline-strong py-6 md:flex-row md:items-end md:justify-between">
-                <div>
-                  <p className="micro-label mb-2">Required nightly ADR</p>
-                  <p className="display-figure text-[56px] text-ink">
-                    {formatEuro(result.required_adr, { decimals: 2 })}
-                  </p>
-                  <p className="mt-2 text-[13.5px] text-ink-secondary">
-                    to reach the target RevPAR of{" "}
-                    <span className="font-mono font-medium text-ink">
-                      {formatEuro(result.target_revpar, { decimals: 2 })}
-                    </span>{" "}
-                    in the {result.season.toLowerCase()} season
-                  </p>
-                </div>
-                <div className="grid gap-x-10 gap-y-3 sm:grid-cols-2 md:text-right">
+        {result ? (
+          <>
+            {/* The answer */}
+            <Card>
+              <CardContent className="py-6">
+                <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
                   <div>
-                    <p className="text-[12px] text-ink-secondary">ADR increase</p>
-                    <p
-                      className={cn(
-                        "mt-0.5 font-mono text-[17px] font-medium tabular-nums",
-                        result.adr_increase_pct >= 0
-                          ? "text-up"
-                          : "text-down",
-                      )}
-                    >
-                      {result.adr_increase_pct >= 0 ? "+" : ""}
-                      {result.adr_increase_pct.toFixed(1)}%
+                    <p className="text-[13px] font-medium text-muted-foreground">
+                      Required nightly ADR
                     </p>
-                    <p className="text-[11px] text-ink-muted">
-                      from baseline {formatEuro(result.baseline.ADR_0, { decimals: 2 })}
+                    <p className="mt-1 text-[48px] font-semibold leading-none tracking-tight tabular-nums text-primary">
+                      {formatEuro(result.required_adr, { decimals: 2 })}
+                    </p>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      to reach the target RevPAR of{" "}
+                      <span className="font-medium tabular-nums text-foreground">
+                        {formatEuro(result.target_revpar, { decimals: 2 })}
+                      </span>{" "}
+                      in the {result.season.toLowerCase()} season
                     </p>
                   </div>
-                  <div>
-                    <p className="text-[12px] text-ink-secondary">
-                      Implied occupancy
-                    </p>
-                    <p className="mt-0.5 font-mono text-[17px] font-medium tabular-nums">
-                      {formatPercent(result.occupancy_at_required_adr * 100)}
-                    </p>
-                    <p className="text-[11px] text-ink-muted">
-                      baseline {formatPercent(result.baseline.occ_0 * 100, 1)}
-                    </p>
+                  <div className="grid gap-x-10 gap-y-3 sm:grid-cols-2 md:text-right">
+                    <div>
+                      <p className="text-xs text-muted-foreground">ADR increase</p>
+                      <p
+                        className={cn(
+                          "mt-0.5 text-[17px] font-medium tabular-nums",
+                          result.adr_increase_pct >= 0
+                            ? "text-up"
+                            : "text-down",
+                        )}
+                      >
+                        {result.adr_increase_pct >= 0 ? "+" : ""}
+                        {result.adr_increase_pct.toFixed(1)}%
+                      </p>
+                      <p className="text-[11px] text-muted-foreground/70">
+                        from baseline {formatEuro(result.baseline.ADR_0, { decimals: 2 })}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">
+                        Implied occupancy
+                      </p>
+                      <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
+                        {formatPercent(result.occupancy_at_required_adr * 100)}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground/70">
+                        baseline {formatPercent(result.baseline.occ_0 * 100, 1)}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </CardContent>
+            </Card>
 
-              <LedgerStrip>
-                <LedgerCell
-                  label="Required ADR"
-                  value={formatEuro(result.required_adr, { decimals: 2 })}
-                  dominant
-                  sub={`Baseline ADR₀ ${formatEuro(result.baseline.ADR_0, { decimals: 2 })}`}
-                  hint="The nightly rate the hotel must achieve for RevPAR to hit the target, given the demand response to price."
-                />
-                <LedgerCell
-                  label="ADR increase"
-                  value={`${result.adr_increase_pct >= 0 ? "+" : ""}${result.adr_increase_pct.toFixed(1)}%`}
-                  tone={result.adr_increase_pct >= 0 ? "positive" : "negative"}
-                  sub="Required vs baseline nightly rate"
-                  hint="How much higher (or lower) than the season baseline this rate is — the pricing action to take."
-                />
-                <LedgerCell
-                  label="Implied occupancy"
-                  value={formatPercent(result.occupancy_at_required_adr * 100)}
-                  sub={`Baseline occupancy ${formatPercent(result.baseline.occ_0 * 100, 1)}`}
-                  hint="Occupancy the constant-elasticity demand curve predicts at the required ADR — check it is operationally realistic."
-                />
-                <LedgerCell
-                  label="Target RevPAR"
-                  value={formatEuro(result.target_revpar, { decimals: 2 })}
-                  sub={`Baseline ${formatEuro(result.baseline.RevPAR_0, { decimals: 2 })} + ${(result.target_uplift * 100).toFixed(0)}%`}
-                  hint="Revenue per available room you asked the model to reach — baseline RevPAR times the uplift slider."
-                />
-              </LedgerStrip>
+            <StatGrid>
+              <StatCard
+                label="Required ADR"
+                value={formatEuro(result.required_adr, { decimals: 2 })}
+                dominant
+                sub={`Baseline ADR₀ ${formatEuro(result.baseline.ADR_0, { decimals: 2 })}`}
+              />
+              <StatCard
+                label="ADR increase"
+                value={`${result.adr_increase_pct >= 0 ? "+" : ""}${result.adr_increase_pct.toFixed(1)}%`}
+                tone={result.adr_increase_pct >= 0 ? "positive" : "negative"}
+                sub="Required vs baseline nightly rate"
+              />
+              <StatCard
+                label="Implied occupancy"
+                value={formatPercent(result.occupancy_at_required_adr * 100)}
+                sub={`Baseline occupancy ${formatPercent(result.baseline.occ_0 * 100, 1)}`}
+              />
+              <StatCard
+                label="Target RevPAR"
+                value={formatEuro(result.target_revpar, { decimals: 2 })}
+                sub={`Baseline ${formatEuro(result.baseline.RevPAR_0, { decimals: 2 })} + ${(result.target_uplift * 100).toFixed(0)}%`}
+              />
+            </StatGrid>
 
-              <div>
-                <h3 className="font-display text-[18px] font-semibold tracking-tight text-ink">
-                  Sensitivity of the required ADR (tornado)
-                </h3>
-                <p className="mb-4 mt-1 text-[13px] text-ink-secondary">
-                  Each parameter moved ±20% independently; bars show the required
-                  ADR at −20% and +20% of the input
-                </p>
+            <Card>
+              <CardHeader>
+                <CardTitle>Sensitivity of the required ADR</CardTitle>
+              </CardHeader>
+              <CardContent>
                 <M5TornadoChart tornado={result.tornado} />
-              </div>
+              </CardContent>
+            </Card>
 
-              <div>
-                <h3 className="font-display text-[18px] font-semibold tracking-tight text-ink">
-                  Required ADR along each parameter
-                </h3>
-                <p className="mb-4 mt-1 text-[13px] text-ink-secondary">
-                  Seven-point one-way sensitivity curves; all lines cross at the
-                  base solution (0%)
-                </p>
+            <Card>
+              <CardHeader>
+                <CardTitle>Required ADR along each parameter</CardTitle>
+              </CardHeader>
+              <CardContent>
                 <M5SensitivityChart
                   sensitivity={result.sensitivity}
                   base={result.required_adr}
                 />
-              </div>
-            </>
-          ) : null}
-        </div>
+              </CardContent>
+            </Card>
+          </>
+        ) : null}
       </div>
     </div>
   );

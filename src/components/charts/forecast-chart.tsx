@@ -31,8 +31,8 @@ function ForecastTooltip({ active, payload }: RechartsTooltipProps) {
 }
 
 /**
- * Nightly forecast — a viridian line with a flat low-opacity fill (never a
- * gradient) and the capacity line in dashed brass.
+ * Nightly forecast — a primary blue line with a flat low-opacity fill (never a
+ * gradient) and the capacity line in dashed amber.
  */
 export function ForecastChart({
   data,
@@ -68,12 +68,12 @@ export function ForecastChart({
           {capacity ? (
             <ReferenceLine
               y={capacity}
-              stroke={chart.brass}
+              stroke={chart.accent}
               strokeDasharray="5 4"
               label={{
                 value: `Capacity ${capacity}`,
                 position: "insideTopRight",
-                fill: chart.brass,
+                fill: chart.accent,
                 fontSize: 10,
               }}
             />
@@ -82,12 +82,12 @@ export function ForecastChart({
             type="monotone"
             dataKey="rooms"
             name="Forecast rooms"
-            stroke={chart.viridian}
+            stroke={chart.primary}
             strokeWidth={2}
-            fill={chart.viridian}
+            fill={chart.primary}
             fillOpacity={0.07}
             dot={false}
-            activeDot={{ r: 3, fill: chart.brass, stroke: chart.paper, strokeWidth: 1.5 }}
+            activeDot={{ r: 3, fill: chart.accent, stroke: chart.surface, strokeWidth: 1.5 }}
           />
         </AreaChart>
       </ResponsiveContainer>

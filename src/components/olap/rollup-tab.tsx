@@ -10,11 +10,16 @@ import {
   olapMeasureLabel,
 } from "@/lib/olap";
 import { ErrorNote } from "@/components/error-note";
-import { SectionHeading, BlockTitle } from "@/components/section-heading";
 import { ChartSkeleton, TableSkeleton } from "@/components/loading";
 import { OlapRollupChart } from "@/components/charts/olap-rollup-chart";
 import { ToggleGroup } from "@/components/olap/toggle-group";
 import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -87,115 +92,115 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
       : rows.reduce((acc, row) => acc + (row.value ?? 0), 0);
 
   return (
-    <div className="space-y-8">
-      <SectionHeading
-        number="01"
-        title="Roll-up — time hierarchy"
-        description="The booking-night fact aggregated from months to quarters to years — choose the level and the measure; the chart and table follow"
-      />
-
-      <div className="grid gap-5 border-b border-hairline pb-6 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label className="micro-label">Aggregate by</Label>
-          <ToggleGroup
-            ariaLabel="Aggregation level"
-            options={LEVELS}
-            value={level}
-            onChange={setLevel}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label className="micro-label">Measure</Label>
-          <Select
-            value={measure}
-            onValueChange={(v) => {
-              if (v) setMeasure(v as OlapMeasure);
-            }}
-          >
-            <SelectTrigger className="h-9 w-full font-medium" aria-label="Measure">
-              <SelectValue placeholder="Measure" />
-            </SelectTrigger>
-            <SelectContent>
-              {OLAP_MEASURES.map((m) => (
-                <SelectItem key={m.value} value={m.value}>
-                  {m.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+    <div className="space-y-4">
+      {/* ── Controls ─────────────────────────────────────────────── */}
+      <Card>
+        <CardContent className="grid gap-5 py-5 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label className="text-xs text-muted-foreground">Aggregate by</Label>
+            <ToggleGroup
+              ariaLabel="Aggregation level"
+              options={LEVELS}
+              value={level}
+              onChange={setLevel}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-xs text-muted-foreground">Measure</Label>
+            <Select
+              value={measure}
+              onValueChange={(v) => {
+                if (v) setMeasure(v as OlapMeasure);
+              }}
+            >
+              <SelectTrigger className="h-9 w-full font-medium" aria-label="Measure">
+                <SelectValue placeholder="Measure" />
+              </SelectTrigger>
+              <SelectContent>
+                {OLAP_MEASURES.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
 
       {error ? <ErrorNote message={error} /> : null}
 
-      <section>
-        <BlockTitle className="mb-1">
-          {olapMeasureLabel(measure)} by {level}
-        </BlockTitle>
-        <p className="mb-4 text-[13px] text-ink-secondary">
-          {data
-            ? `${hotel} · ${rows.length} ${level === "month" ? "months" : level === "quarter" ? "quarters" : "years"} with data`
-            : hotel}
-        </p>
-        {loading ? (
-          <ChartSkeleton height={360} />
-        ) : rows.length > 0 ? (
-          <OlapRollupChart data={rows} measure={measure} />
-        ) : (
-          <p className="py-16 text-center text-[13px] text-ink-secondary">
-            Nothing rolled up for this level and measure.
-          </p>
-        )}
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {olapMeasureLabel(measure)} by {level}
+            <span className="ml-2 text-[13px] font-normal text-muted-foreground">
+              {hotel}
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <ChartSkeleton height={360} />
+          ) : rows.length > 0 ? (
+            <OlapRollupChart data={rows} measure={measure} />
+          ) : (
+            <p className="py-16 text-center text-sm text-muted-foreground">
+              No data yet.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
-      <section>
-        <BlockTitle className="mb-1">Result table</BlockTitle>
-        <p className="mb-4 text-[13px] text-ink-secondary">
-          The same aggregation in numbers — period by period.
-        </p>
-        {loading ? (
-          <TableSkeleton rows={8} />
-        ) : rows.length > 0 ? (
-          <div className="max-h-96 overflow-y-auto">
-            <Table>
-              <TableHeader className="sticky top-0 z-10 bg-background">
-                <TableRow>
-                  <TableHead>{PERIOD_LABEL[level]}</TableHead>
-                  <TableHead className="text-right">
-                    {olapMeasureLabel(measure)}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.period}>
-                    <TableCell className="font-medium">
-                      {formatPeriod(row.period)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatMeasureValue(row.value, measure)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-              {total != null ? (
-                <TableFooter>
+      <Card>
+        <CardHeader>
+          <CardTitle>Result table</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <TableSkeleton rows={8} />
+          ) : rows.length > 0 ? (
+            <div className="max-h-96 overflow-y-auto rounded-lg border">
+              <Table>
+                <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow>
-                    <TableCell>Total</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatMeasureValue(total, measure)}
-                    </TableCell>
+                    <TableHead>{PERIOD_LABEL[level]}</TableHead>
+                    <TableHead className="text-right">
+                      {olapMeasureLabel(measure)}
+                    </TableHead>
                   </TableRow>
-                </TableFooter>
-              ) : null}
-            </Table>
-          </div>
-        ) : (
-          <p className="py-12 text-center text-[13px] text-ink-secondary">
-            No rows for this level and measure.
-          </p>
-        )}
-      </section>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow key={row.period}>
+                      <TableCell className="font-medium">
+                        {formatPeriod(row.period)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatMeasureValue(row.value, measure)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+                {total != null ? (
+                  <TableFooter>
+                    <TableRow>
+                      <TableCell>Total</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatMeasureValue(total, measure)}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                ) : null}
+              </Table>
+            </div>
+          ) : (
+            <p className="py-12 text-center text-sm text-muted-foreground">
+              No rows yet.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

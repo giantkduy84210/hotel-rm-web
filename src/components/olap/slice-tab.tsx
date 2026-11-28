@@ -9,11 +9,17 @@ import {
 } from "@/lib/olap";
 import { formatEuro, formatMonth, formatNumber, formatPercent } from "@/lib/format";
 import { ErrorNote } from "@/components/error-note";
-import { SectionHeading, BlockTitle } from "@/components/section-heading";
-import { ChartSkeleton, LedgerSkeleton, TableSkeleton } from "@/components/loading";
-import { LedgerCell, LedgerStrip } from "@/components/ledger";
+import { ChartSkeleton, StatGridSkeleton, TableSkeleton } from "@/components/loading";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { OlapSliceChart } from "@/components/charts/olap-slice-chart";
 import { Label } from "@/components/ui/label";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardAction,
+} from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -81,179 +87,169 @@ export function SliceTab({ hotel, hydrated }: OlapTabProps) {
   const totalRevenue = rows.reduce((acc, row) => acc + row.revenue, 0);
 
   return (
-    <div className="space-y-8">
-      <SectionHeading
-        number="03"
-        title="Slice — one segment across the calendar"
-        description="The fact restricted to a single segment member, against the whole property — how this one channel behaves month after month"
-        aside={
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-2">
-              <Label htmlFor="slice-segment" className="micro-label">
-                Segment
-              </Label>
-              <Select
-                value={selectedSegment ?? undefined}
-                onValueChange={(v) => setSegment(v ?? null)}
-              >
-                <SelectTrigger
-                  id="slice-segment"
-                  className="h-8 w-[150px] font-medium"
-                  aria-label="Market segment"
-                >
-                  <SelectValue placeholder="Segment" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(data?.available_segments ?? []).map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-2">
-              <Label htmlFor="slice-measure" className="micro-label">
-                Measure
-              </Label>
-              <Select
-                value={measure}
-                onValueChange={(v) => {
-                  if (v) setMeasure(v as OlapMeasure);
-                }}
-              >
-                <SelectTrigger
-                  id="slice-measure"
-                  className="h-8 w-[150px] font-medium"
-                  aria-label="Chart measure"
-                >
-                  <SelectValue placeholder="Measure" />
-                </SelectTrigger>
-                <SelectContent>
-                  {OLAP_MEASURES.map((m) => (
-                    <SelectItem key={m.value} value={m.value}>
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        }
-      />
-
+    <div className="space-y-4">
       {error ? <ErrorNote message={error} /> : null}
 
       {loading ? (
-        <LedgerSkeleton cells={3} />
+        <StatGridSkeleton cells={3} />
       ) : data && selectedSegment ? (
-        <LedgerStrip cols={3}>
-          <LedgerCell
+        <StatGrid cols={3}>
+          <StatCard
             label={`Room-nights — ${selectedSegment}`}
             value={formatNumber(data.slice_total_nights)}
             dominant
             sub="Kept booking-nights in this slice"
-            hint="Total not-cancelled room-nights booked through this market segment, summed over every month on file."
           />
-          <LedgerCell
+          <StatCard
             label={`Revenue — ${selectedSegment}`}
             value={formatEuro(data.slice_total_revenue)}
             sub="Realised revenue in this slice"
-            hint="Total realised revenue from this market segment across the whole analysis window."
             sparkline={rows.map((r) => r.revenue)}
           />
-          <LedgerCell
+          <StatCard
             label="Share of property room-nights"
             value={sharePct != null ? formatPercent(sharePct) : "—"}
             sub={`vs ${formatNumber(data.property_total_nights)} kept nights at ${hotel}`}
-            hint="How much of the property's total kept room-nights this single segment accounts for — the slice against the whole cube."
           />
-        </LedgerStrip>
+        </StatGrid>
       ) : null}
 
-      <section>
-        <BlockTitle className="mb-1">
-          {olapMeasureLabel(measure)} — {selectedSegment ?? "segment"}
-        </BlockTitle>
-        <p className="mb-4 text-[13px] text-ink-secondary">
-          Monthly trend of the selected measure for this segment; hover any
-          point for the full month picture (nights, revenue and ADR).
-        </p>
-        {loading ? (
-          <ChartSkeleton height={320} />
-        ) : rows.length > 0 ? (
-          <OlapSliceChart data={rows} measure={measure} />
-        ) : (
-          <p className="py-16 text-center text-[13px] text-ink-secondary">
-            No monthly ledger for this segment.
-          </p>
-        )}
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {olapMeasureLabel(measure)} — {selectedSegment ?? "segment"}
+          </CardTitle>
+          <CardAction>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2">
+                <Label htmlFor="slice-segment" className="text-xs text-muted-foreground">
+                  Segment
+                </Label>
+                <Select
+                  value={selectedSegment ?? undefined}
+                  onValueChange={(v) => setSegment(v ?? null)}
+                >
+                  <SelectTrigger
+                    id="slice-segment"
+                    className="h-8 w-[150px] font-medium"
+                    aria-label="Market segment"
+                  >
+                    <SelectValue placeholder="Segment" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(data?.available_segments ?? []).map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="slice-measure" className="text-xs text-muted-foreground">
+                  Measure
+                </Label>
+                <Select
+                  value={measure}
+                  onValueChange={(v) => {
+                    if (v) setMeasure(v as OlapMeasure);
+                  }}
+                >
+                  <SelectTrigger
+                    id="slice-measure"
+                    className="h-8 w-[150px] font-medium"
+                    aria-label="Chart measure"
+                  >
+                    <SelectValue placeholder="Measure" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {OLAP_MEASURES.map((m) => (
+                      <SelectItem key={m.value} value={m.value}>
+                        {m.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <ChartSkeleton height={320} />
+          ) : rows.length > 0 ? (
+            <OlapSliceChart data={rows} measure={measure} />
+          ) : (
+            <p className="py-16 text-center text-sm text-muted-foreground">
+              No data yet.
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
-      <section>
-        <BlockTitle className="mb-1">Result table</BlockTitle>
-        <p className="mb-4 text-[13px] text-ink-secondary">
-          Month-by-month figures for{" "}
-          {selectedSegment ? `the ${selectedSegment} slice` : "this slice"}
-          {data ? ` at ${hotel}` : ""}.
-        </p>
-        {loading ? (
-          <TableSkeleton rows={9} />
-        ) : rows.length > 0 ? (
-          <div className="max-h-96 overflow-y-auto">
-            <Table>
-              <TableHeader className="sticky top-0 z-10 bg-background">
-                <TableRow>
-                  <TableHead>Month</TableHead>
-                  <TableHead className="text-right">Room-nights</TableHead>
-                  <TableHead className="text-right">Revenue</TableHead>
-                  <TableHead className="text-right">ADR</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.month}>
-                    <TableCell className="font-medium">
-                      {formatMonth(row.month)}
+      <Card>
+        <CardHeader>
+          <CardTitle>Result table</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <TableSkeleton rows={9} />
+          ) : rows.length > 0 ? (
+            <div className="max-h-96 overflow-y-auto rounded-lg border">
+              <Table>
+                <TableHeader className="sticky top-0 z-10 bg-card">
+                  <TableRow>
+                    <TableHead>Month</TableHead>
+                    <TableHead className="text-right">Room-nights</TableHead>
+                    <TableHead className="text-right">Revenue</TableHead>
+                    <TableHead className="text-right">ADR</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => (
+                    <TableRow key={row.month}>
+                      <TableCell className="font-medium">
+                        {formatMonth(row.month)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatNumber(row.room_nights)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatEuro(row.revenue)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatEuro(row.adr, { decimals: 2 })}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+                <TableFooter>
+                  <TableRow>
+                    <TableCell>Total</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatNumber(totalNights)}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatNumber(row.room_nights)}
+                    <TableCell className="text-right tabular-nums">
+                      {formatEuro(totalRevenue)}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatEuro(row.revenue)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
-                      {formatEuro(row.adr, { decimals: 2 })}
+                    <TableCell className="text-right tabular-nums">
+                      {totalNights > 0
+                        ? formatEuro(totalRevenue / totalNights, {
+                            decimals: 2,
+                          })
+                        : "—"}
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-              <TableFooter>
-                <TableRow>
-                  <TableCell>Total</TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {formatNumber(totalNights)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {formatEuro(totalRevenue)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
-                    {totalNights > 0
-                      ? formatEuro(totalRevenue / totalNights, {
-                          decimals: 2,
-                        })
-                      : "—"}
-                  </TableCell>
-                </TableRow>
-              </TableFooter>
-            </Table>
-          </div>
-        ) : (
-          <p className="py-12 text-center text-[13px] text-ink-secondary">
-            No rows for this segment.
-          </p>
-        )}
-      </section>
+                </TableFooter>
+              </Table>
+            </div>
+          ) : (
+            <p className="py-12 text-center text-sm text-muted-foreground">
+              No rows yet.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
