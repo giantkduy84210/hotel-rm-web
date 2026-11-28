@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Database, LineChart, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, CalendarRange, Database, LineChart, SlidersHorizontal } from "lucide-react";
 import {
   fetchDashboard,
   fetchDayOfWeek,
@@ -122,8 +122,6 @@ export default function DashboardPage() {
       cancelled = true;
     };
   }, [hotel, hydrated]);
-
-  const activeHotel = hotels.find((h) => h.code === hotel);
 
   const dataWindow = useMemo(() => {
     const dates = dashboard?.occupancy ?? [];
@@ -253,20 +251,28 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        subtitle={
-          activeHotel
-            ? `${activeHotel.name}${dataWindow ? ` · ${dataWindow}` : ""}${
-                monthsCount > 0 ? ` · ${monthsCount} months` : ""
-              }`
-            : (dataWindow ?? undefined)
-        }
         actions={
-          <HotelSelect
-            hotels={hotels}
-            value={hotel}
-            onChange={setHotel}
-            className="w-full sm:w-[260px]"
-          />
+          <>
+            <HotelSelect
+              hotels={hotels}
+              value={hotel}
+              onChange={setHotel}
+              className="w-full sm:w-[260px]"
+            />
+            {dataWindow ? (
+              <div
+                className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
+                title={`Analysis window — every figure on this page is computed over these ${monthsCount} months.`}
+              >
+                <CalendarRange className="size-3.5 shrink-0 text-primary" />
+                <span className="whitespace-nowrap tabular-nums">{dataWindow}</span>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span className="whitespace-nowrap">{monthsCount} months</span>
+              </div>
+            ) : null}
+          </>
         }
       />
 
