@@ -463,7 +463,7 @@ export default function DashboardPage() {
         <SectionHeading
           number="04"
           title="Show-up rate by season"
-          description={`Share of ${hotel}&rsquo;s on-the-books bookings at cut-off h = 7 days before arrival that finally showed up — computed by the same estimator the M4 overbooking model uses`}
+          description={`Share of ${hotel}’s on-the-books bookings at cut-off h = 7 days before arrival that finally showed up — computed by the same estimator the M4 overbooking model uses`}
         />
         <div className="pt-5">
           {showup.error ? <ErrorNote message={showup.error} /> : null}
