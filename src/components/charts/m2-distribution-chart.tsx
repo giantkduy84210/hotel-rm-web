@@ -71,9 +71,13 @@ function DistTooltip({
 export function M2DistributionChart({ result }: { result: M2Result }) {
   const chart = useChartTheme();
 
+  /* Upper bound covers both the distribution tail and the hotel itself, so
+     the "Rooms in hotel" reference line always renders inside the domain
+     (in the low season capacity can sit beyond mu + 4 sigma). */
+  const hi = Math.max(result.capacity, result.mu + 4 * result.sigma);
+  const lo = result.mu - 4 * result.sigma;
+
   const points = useMemo<DistPoint[]>(() => {
-    const lo = result.mu - 4 * result.sigma;
-    const hi = result.mu + 4 * result.sigma;
     const n = 121;
     return Array.from({ length: n }, (_, i) => {
       const x = lo + (i * (hi - lo)) / (n - 1);
@@ -83,12 +87,9 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
         density: Math.exp(-0.5 * z * z) / (result.sigma * Math.sqrt(2 * Math.PI)),
       };
     });
-  }, [result]);
+  }, [result, lo, hi]);
 
-  const domain: [number, number] = [
-    result.mu - 4 * result.sigma,
-    result.mu + 4 * result.sigma,
-  ];
+  const domain: [number, number] = [lo, hi];
 
   return (
     <div className="h-[280px] w-full">

@@ -27,7 +27,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="min-h-full bg-background text-foreground">
-        <ThemeProvider>
+        {/* attribute="class" makes next-themes the single owner of the .dark
+            class, so the Tailwind chrome and the charts (which read
+            resolvedTheme from next-themes) always agree. */}
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
           <AppShell>{children}</AppShell>
         </ThemeProvider>
       </body>

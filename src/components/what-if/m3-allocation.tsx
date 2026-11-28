@@ -40,15 +40,30 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+/* Default week: a Low-season week where the pre-filled mix has both accepted
+   and rejected offers (verified against the API: the two type-A offers at
+   EUR 55/50 are accepted, the cheap type-B blocks are not). */
+const DEFAULT_START = "2017-01-09";
+const DEFAULT_END = "2017-01-15";
+
 const DEFAULT_OFFERS: M3Offer[] = [
-  { arrival: "2017-08-07", nights: 5, rooms: 12, room_type: "A", rate: 108 },
-  { arrival: "2017-08-08", nights: 3, rooms: 15, room_type: "A", rate: 95 },
-  { arrival: "2017-08-09", nights: 4, rooms: 25, room_type: "B", rate: 82 },
-  { arrival: "2017-08-07", nights: 6, rooms: 40, room_type: "B", rate: 70 },
+  { arrival: "2017-01-09", nights: 5, rooms: 12, room_type: "A", rate: 55 },
+  { arrival: "2017-01-12", nights: 3, rooms: 15, room_type: "A", rate: 50 },
+  { arrival: "2017-01-11", nights: 4, rooms: 25, room_type: "B", rate: 38 },
+  { arrival: "2017-01-09", nights: 6, rooms: 40, room_type: "B", rate: 30 },
 ];
 
-function newOffer(): M3Offer {
-  return { arrival: "2017-08-10", nights: 2, rooms: 10, room_type: "A", rate: 90 };
+function newOffer(start: string): M3Offer {
+  return { arrival: start, nights: 2, rooms: 10, room_type: "A", rate: 45 };
+}
+
+/** Pull an offer arrival back inside the window (nearest edge) — offers that
+    land outside the week consume no window capacity and the API rejects them
+    with 422, so the form clamps instead of erroring. */
+function clampOffer(offer: M3Offer, start: string, end: string): M3Offer {
+  if (!start || !end || start > end) return offer;
+  if (offer.arrival >= start && offer.arrival <= end) return offer;
+  return { ...offer, arrival: offer.arrival < start ? start : end };
 }
 
 /** Compact window label: "7–13 Aug" (falls back across month breaks). */
@@ -67,8 +82,8 @@ function windowLabel(start: string, end: string): string | null {
 export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
   const { hotel, setHotel, hydrated } = useSelectedHotel();
 
-  const [startDate, setStartDate] = useState("2017-08-07");
-  const [endDate, setEndDate] = useState("2017-08-13");
+  const [startDate, setStartDate] = useState(DEFAULT_START);
+  const [endDate, setEndDate] = useState(DEFAULT_END);
   const [offers, setOffers] = useState<M3Offer[]>(DEFAULT_OFFERS);
 
   const [lastRun, setLastRun] = useState<M3Result | null>(null);
@@ -82,6 +97,22 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
     setOffers((prev) =>
       prev.map((offer, i) => (i === index ? { ...offer, ...patch } : offer)),
     );
+  };
+
+  /* Window changes clamp existing offer arrivals into the new window, so
+     narrowing the week never strands an offer outside it (the API would
+     reject the whole run with 422). */
+  const changeStartDate = (value: string) => {
+    setStartDate(value);
+    if (value) {
+      setOffers((prev) => prev.map((o) => clampOffer(o, value, endDate)));
+    }
+  };
+  const changeEndDate = (value: string) => {
+    setEndDate(value);
+    if (value) {
+      setOffers((prev) => prev.map((o) => clampOffer(o, startDate, value)));
+    }
   };
 
   /* Period chip above the offers — nights and season, live from the dates. */
@@ -98,6 +129,16 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
   }, [startDate, endDate]);
 
   const run = () => {
+    // validate on submit as well: every arrival must sit inside the window
+    const outOfWindow = offers.filter(
+      (o) => o.arrival < startDate || o.arrival > endDate,
+    );
+    if (outOfWindow.length > 0) {
+      setError(
+        "Move every offer arrival inside the window (or widen the window) before comparing offers.",
+      );
+      return;
+    }
     setRunning(true);
     setError(null);
     runM3({ hotel, start_date: startDate, end_date: endDate, offers })
@@ -137,7 +178,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                 value={startDate}
                 min="2015-10-01"
                 max="2017-08-31"
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(e) => changeStartDate(e.target.value)}
               />
             </div>
             <div className="space-y-2">
@@ -148,7 +189,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                 value={endDate}
                 min={startDate}
                 max="2017-08-31"
-                onChange={(e) => setEndDate(e.target.value)}
+                onChange={(e) => changeEndDate(e.target.value)}
               />
             </div>
           </div>
@@ -186,7 +227,9 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setOffers((prev) => [...prev, newOffer()])}
+                onClick={() =>
+                  setOffers((prev) => [...prev, newOffer(startDate)])
+                }
               >
                 <Plus className="size-3.5" />
                 Add another offer

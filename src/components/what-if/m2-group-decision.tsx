@@ -171,6 +171,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               value={nights}
               onValueChange={(v) => setNights(typeof v === "number" ? v : v[0])}
             />
+            <p className="text-xs text-muted-foreground">1–14 nights</p>
           </div>
 
           <div className="space-y-2.5">
@@ -188,6 +189,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               value={rooms}
               onValueChange={(v) => setRooms(typeof v === "number" ? v : v[0])}
             />
+            <p className="text-xs text-muted-foreground">1–100 rooms</p>
             <p className="text-xs text-muted-foreground">
               {rooms} rooms × {nights} nights ={" "}
               <span className="font-medium tabular-nums text-foreground">
@@ -336,25 +338,19 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                   </Badge>
                   <p className="text-[15px] font-medium text-foreground">
                     {result.accept
-                      ? `${result.rooms} rooms fit inside the ${formatNumber(result.unprotected_capacity, 1)} rooms you can spare on the busiest night.`
-                      : `${result.rooms} rooms is more than the ${formatNumber(result.unprotected_capacity, 1)} rooms you can spare on the busiest night.`}
+                      ? `Taking the group is expected to earn ${formatEuro(result.delta_revenue)} more than keeping these rooms for individual guests.`
+                      : `Keeping these rooms for individual guests is expected to earn ${formatEuro(Math.abs(result.delta_revenue))} more than taking the group.`}
                   </p>
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {result.delta_revenue >= 0
-                    ? "Taking the group earns "
-                    : "Selling these rooms to individual guests earns "}
-                  <span
-                    className={cn(
-                      "font-medium tabular-nums",
-                      result.delta_revenue >= 0 ? "text-up" : "text-down",
-                    )}
-                  >
-                    {formatEuro(Math.abs(result.delta_revenue))}
-                  </span>
-                  {result.delta_revenue >= 0
-                    ? " more than selling these rooms to individual guests."
-                    : " more than taking the group."}
+                  {result.accept
+                    ? "Your group rate is at or above the "
+                    : "Your group rate is below the "}
+                  <span className="font-medium tabular-nums text-foreground">
+                    {formatEuro(result.breakeven_rate, { decimals: 2 })}
+                  </span>{" "}
+                  minimum worth accepting — the rate at which taking the group
+                  and holding the rooms for individual guests earn the same.
                 </p>
               </CardContent>
             </Card>
@@ -375,7 +371,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               <StatCard
                 label="Rooms kept for individual guests"
                 value={formatNumber(result.y_star, 1)}
-                sub="on the busiest night"
+                sub="The class-level threshold — with this fixed group, the revenue comparison decides"
               />
               <StatCard
                 label="Rate used for individual guests"

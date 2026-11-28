@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarRange, Database, LineChart, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, CalendarRange, Database, LineChart, RefreshCw, SlidersHorizontal, WifiOff } from "lucide-react";
 import {
+  API_BASE,
   fetchDashboard,
   fetchDayOfWeek,
   fetchGroupVsTransient,
@@ -27,6 +28,7 @@ import { HotelSelect } from "@/components/hotel-select";
 import { StatCard, StatGrid, type StatDelta } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ChartSkeleton, StatGridSkeleton, TableSkeleton } from "@/components/loading";
 import {
   Card,
@@ -260,6 +262,19 @@ export default function DashboardPage() {
 
   const scorecardLoading = seasonal.loading || showup.loading;
 
+  /* When the backend is down, all six datasets fail with the same
+     "cannot reach the API" error — one page-level banner instead of six
+     stacked alerts. Individual inline notes stay for run-time failures
+     of a single dataset. */
+  const allOffline = Boolean(
+    dashError &&
+      dayOfWeek.error &&
+      seasonal.error &&
+      groupTransient.error &&
+      leadTimes.error &&
+      showup.error,
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -301,7 +316,20 @@ export default function DashboardPage() {
         }
       />
 
-      {dashError ? <ErrorNote message={dashError} /> : null}
+      {allOffline ? (
+        <Alert className="border-warn/40 bg-warn/[0.04]">
+          <WifiOff className="text-warn" />
+          <AlertTitle className="text-foreground">
+            The backend is offline
+          </AlertTitle>
+          <AlertDescription className="text-muted-foreground">
+            Cannot reach the API at {API_BASE} — every figure on this page
+            comes from it. Start the FastAPI backend, then press Refresh.
+          </AlertDescription>
+        </Alert>
+      ) : dashError ? (
+        <ErrorNote message={dashError} />
+      ) : null}
 
       {/* ── How are we doing? — KPI strip ───────────────────────── */}
       {dashLoading ? (
@@ -422,7 +450,7 @@ export default function DashboardPage() {
               )}
             </div>
             <div>
-              {dayOfWeek.error ? <ErrorNote message={dayOfWeek.error} /> : null}
+              {!allOffline && dayOfWeek.error ? <ErrorNote message={dayOfWeek.error} /> : null}
               {dayOfWeek.loading ? (
                 <ChartSkeleton height={300} />
               ) : dayOfWeek.data && dayOfWeek.data.rows.length > 0 ? (
@@ -453,8 +481,8 @@ export default function DashboardPage() {
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div>
-              {seasonal.error ? <ErrorNote message={seasonal.error} /> : null}
-              {showup.error ? <ErrorNote message={showup.error} /> : null}
+              {!allOffline && seasonal.error ? <ErrorNote message={seasonal.error} /> : null}
+              {!allOffline && showup.error ? <ErrorNote message={showup.error} /> : null}
               {scorecardLoading ? (
                 <TableSkeleton rows={4} />
               ) : scorecard.length > 0 ? (
@@ -503,7 +531,7 @@ export default function DashboardPage() {
             </div>
 
             <div>
-              {groupTransient.error ? (
+              {!allOffline && groupTransient.error ? (
                 <ErrorNote message={groupTransient.error} />
               ) : null}
               {groupTransient.loading ? (
@@ -520,7 +548,7 @@ export default function DashboardPage() {
           </div>
 
           <div>
-            {leadTimes.error ? <ErrorNote message={leadTimes.error} /> : null}
+            {!allOffline && leadTimes.error ? <ErrorNote message={leadTimes.error} /> : null}
             {leadTimes.loading ? (
               <ChartSkeleton height={260} />
             ) : leadTimes.data && leadTimes.data.rows.length > 0 ? (

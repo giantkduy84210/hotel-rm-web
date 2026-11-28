@@ -53,6 +53,13 @@ export default function ForecastPage() {
   // Free-form horizon: presets write it, the days input edits it, runs clamp it.
   const [horizonInput, setHorizonInput] = useState("28");
   const horizon = Math.max(1, Math.min(56, Math.round(Number(horizonInput) || 28)));
+  // Visible when the typed value gets clamped (e.g. 100 -> 56), instead of
+  // silently running a different horizon than the one on screen.
+  const horizonTyped = Number(horizonInput);
+  const horizonClamped =
+    horizonInput !== "" &&
+    Number.isFinite(horizonTyped) &&
+    Math.round(horizonTyped) !== horizon;
   const [method, setMethod] = useState("auto");
 
   const [run, setRun] = useState<M1Result | null>(null);
@@ -192,6 +199,14 @@ export default function ForecastPage() {
                   <span className="text-xs text-muted-foreground">days</span>
                 </span>
               </div>
+              {horizonClamped ? (
+                <p className="text-xs font-medium text-warn">
+                  Forecast length is capped at 1–56 days — running{" "}
+                  {horizon} {horizon === 1 ? "day" : "days"}.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">1–56 days</p>
+              )}
             </div>
 
             <Button

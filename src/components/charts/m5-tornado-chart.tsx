@@ -125,10 +125,15 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
           />
+          {/* Wide enough for the longest plain-words label ("Guest price
+              sensitivity") to sit on one line instead of wrapping — recharts
+              measures with its default theme font (larger than the 10.5px
+              tick font), so the column needs headroom above the rendered
+              text width. */}
           <YAxis
             type="category"
             dataKey="label"
-            width={124}
+            width={180}
             tick={{ fill: chart.axis, fontSize: 10.5 }}
             tickLine={false}
             axisLine={false}

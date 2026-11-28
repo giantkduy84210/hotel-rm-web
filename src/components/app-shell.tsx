@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 import {
   Boxes,
   History,
@@ -76,29 +77,24 @@ function ApiStatus() {
 }
 
 function ThemeToggle() {
-  const [theme, setTheme] = useState<"light" | "dark" | null>(null);
+  /* next-themes is the single owner of the theme: it applies the .dark class
+     (attribute="class" on the provider), persists the choice, and the charts
+     read the same resolvedTheme — so chrome and charts can never disagree. */
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
 
   /* eslint-disable-next-line react-hooks/set-state-in-effect -- one-time
-     hydration of the theme class next-themes set on <html>; the class cannot
-     be read during SSR render */
-  useEffect(() => setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light"), []);
+     mount flag: next-themes only knows the theme after hydration, so the
+     icon must render neutral until the client has mounted */
+  useEffect(() => setMounted(true), []);
 
-  const isDark = theme === "dark";
+  const isDark = mounted && resolvedTheme === "dark";
 
   return (
     <button
       type="button"
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      onClick={() => {
-        const next = isDark ? "light" : "dark";
-        setTheme(next);
-        document.documentElement.classList.toggle("dark", next === "dark");
-        try {
-          window.localStorage.setItem("theme", next);
-        } catch {
-          // storage unavailable; theme applies for this visit only
-        }
-      }}
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       className="flex size-8 items-center justify-center rounded-lg border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
     >
       {isDark ? (

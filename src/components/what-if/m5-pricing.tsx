@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { runM5 } from "@/lib/api";
-import type { Hotel, M5Result } from "@/lib/types";
+import type { Hotel, M5ReachableResult, M5UnreachableResult } from "@/lib/types";
 import { formatEuro, formatPercent } from "@/lib/format";
 import { SEASONS, seasonBenchmark, type Season } from "@/lib/seasons";
 import { useSelectedHotel } from "@/hooks/use-hotel";
@@ -15,6 +15,7 @@ import { ChartSkeleton, StatGridSkeleton } from "@/components/loading";
 import { M5TornadoChart } from "@/components/charts/m5-tornado-chart";
 import { M5SensitivityChart } from "@/components/charts/m5-sensitivity-chart";
 import { ToggleGroup } from "@/components/olap/toggle-group";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -60,10 +61,18 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   const [upliftInput, setUpliftInput] = useState("20");
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
-  const [lastRun, setLastRun] = useState<M5Result | null>(null);
+  const [lastRun, setLastRun] = useState<M5ReachableResult | null>(null);
+  // The latest "can't reach this target" answer (reachable: false). It is
+  // kept separately from lastRun so the previous successful result stays
+  // rendered — the notice explains why the new target failed instead of
+  // wiping the page to the empty state.
+  const [lastBlocked, setLastBlocked] = useState<M5UnreachableResult | null>(
+    null,
+  );
 
   // Drop stale results when the hotel changes (derived at render time).
   const result = lastRun && lastRun.hotel === hotel ? lastRun : null;
+  const blocked = lastBlocked && lastBlocked.hotel === hotel ? lastBlocked : null;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,7 +90,14 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     setError(null);
     runM5({ hotel, season, elasticity, target_uplift: uplift })
       .then((data) => {
-        setLastRun(data);
+        if (data.reachable) {
+          setLastRun(data);
+          setLastBlocked(null);
+        } else {
+          // unreachable target: show the plain-language reason, keep the
+          // previous result on the page
+          setLastBlocked(data);
+        }
         setRunning(false);
       })
       .catch((err: unknown) => {
@@ -292,6 +308,21 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
 
       {/* ── Results ──────────────────────────────────────────────── */}
       <div className="space-y-4">
+        {blocked ? (
+          <Alert className="border-warn/40 bg-warn/[0.04]">
+            <TriangleAlert className="text-warn" />
+            <AlertTitle className="text-foreground">
+              This target can&apos;t be reached
+            </AlertTitle>
+            <AlertDescription className="text-muted-foreground">
+              {blocked.message}
+              {result
+                ? " Your previous result is still shown below."
+                : " Try a lower target or a lower guest price sensitivity, then run again."}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {!result && !running ? (
           <div className="rounded-xl border border-dashed bg-card p-6">
             <p className="text-sm font-medium text-foreground">

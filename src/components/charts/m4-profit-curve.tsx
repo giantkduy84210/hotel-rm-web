@@ -137,7 +137,8 @@ function ProfitTooltip({
 /**
  * Expected profit pi(B) around B* — one primary blue curve, capacity as a
  * dashed amber line, the optimum pinned with an amber reference dot.
- * Mirrors the backend formula exactly.
+ * Mirrors the backend formula exactly. When flagged (no interior optimum
+ * below the scan bound) the "Best" pin is hidden — the cap is not an optimum.
  */
 export function M4ProfitCurve({
   capacity,
@@ -145,12 +146,14 @@ export function M4ProfitCurve({
   showupProbability,
   adr,
   walkCost,
+  flagged = false,
 }: {
   capacity: number;
   bStar: number;
   showupProbability: number;
   adr: number;
   walkCost: number;
+  flagged?: boolean;
 }) {
   const chart = useChartTheme();
 
@@ -159,8 +162,11 @@ export function M4ProfitCurve({
     const lo = Math.max(0, C - Math.max(30, Math.round(C * 0.15)));
     const spread = Math.max(25, (bStar - C) * 4);
     const hi = bStar + spread;
+    // wide scan bounds (tiny show-up rates) put B* in the thousands: subsample
+    // the x-range so the exact pmf is evaluated at most ~300 points
+    const step = Math.max(1, Math.ceil((hi - lo) / 300));
     const points: ProfitPoint[] = [];
-    for (let b = lo; b <= hi; b++) {
+    for (let b = lo; b <= hi; b += step) {
       const { profit, eWalks, pWalk } = expectedProfitAtB(
         b,
         C,
@@ -169,6 +175,18 @@ export function M4ProfitCurve({
         walkCost,
       );
       points.push({ b, profit, overbooking: b - C, eWalks, pWalk });
+    }
+    // B* itself must be on the curve even when subsampling skips it
+    if (!points.some((pt) => pt.b === bStar) && bStar >= lo && bStar <= hi) {
+      const { profit, eWalks, pWalk } = expectedProfitAtB(
+        bStar,
+        C,
+        showupProbability,
+        adr,
+        walkCost,
+      );
+      points.push({ b: bStar, profit, overbooking: bStar - C, eWalks, pWalk });
+      points.sort((a, b) => a.b - b.b);
     }
     const atStar = points.find((pt) => pt.b === bStar);
     return { data: points, profitAtBStar: atStar?.profit ?? 0 };
@@ -229,21 +247,23 @@ export function M4ProfitCurve({
             dot={false}
             activeDot={{ r: 4, fill: chart.accent, stroke: chart.surface, strokeWidth: 1.5 }}
           />
-          <ReferenceDot
-            x={bStar}
-            y={profitAtBStar}
-            r={5.5}
-            fill={chart.accent}
-            stroke={chart.surface}
-            strokeWidth={2}
-            label={{
-              value: `Best: ${formatNumber(bStar)}`,
-              position: "top",
-              fill: chart.accent,
-              fontSize: 11,
-              fontWeight: 600,
-            }}
-          />
+          {flagged ? null : (
+            <ReferenceDot
+              x={bStar}
+              y={profitAtBStar}
+              r={5.5}
+              fill={chart.accent}
+              stroke={chart.surface}
+              strokeWidth={2}
+              label={{
+                value: `Best: ${formatNumber(bStar)}`,
+                position: "top",
+                fill: chart.accent,
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            />
+          )}
         </LineChart>
       </ResponsiveContainer>
     </div>

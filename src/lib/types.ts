@@ -215,6 +215,9 @@ export interface M4Result {
   critical_ratio: number;
   B_star: number;
   overbooking_level: number;
+  /** True when no interior optimum exists below the scan bound — the
+   *  returned B is the bound, not a true optimum. */
+  hit_scan_bound: boolean;
   expected_profit: number;
   p_walk_at_least_one: number;
   expected_walks: number;
@@ -255,7 +258,10 @@ export interface M5Sensitivity {
   target: M5SensitivityPoint[];
 }
 
-export interface M5Result {
+/* M5 answers in two shapes: the goal-seeking solution when the target is
+   reachable, and a structured reason (plain-language message) when no root
+   is bracketed — the interface keeps the previous result in that case. */
+interface M5Common {
   model_id: "M5";
   hotel: string;
   season: string;
@@ -263,12 +269,24 @@ export interface M5Result {
   baseline: { occ_0: number; ADR_0: number; RevPAR_0: number };
   target_revpar: number;
   target_uplift: number;
+}
+
+export interface M5ReachableResult extends M5Common {
+  reachable: true;
   required_adr: number;
   adr_increase_pct: number;
   occupancy_at_required_adr: number;
   tornado: M5TornadoRow[];
   sensitivity: M5Sensitivity;
 }
+
+export interface M5UnreachableResult extends M5Common {
+  reachable: false;
+  reason: string;
+  message: string;
+}
+
+export type M5Result = M5ReachableResult | M5UnreachableResult;
 
 export interface M5Params {
   hotel: string;

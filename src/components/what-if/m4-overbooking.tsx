@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Play, RefreshCw } from "lucide-react";
+import { Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { runM4 } from "@/lib/api";
 import type { Hotel, M4Result } from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
@@ -281,68 +281,90 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
             {/* The answer */}
             <Card>
               <CardContent className="py-6">
-                <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-                  <div>
-                    <p className="text-[13px] font-medium text-muted-foreground">
-                      Accept up to
-                    </p>
-                    <p className="mt-1 text-[48px] font-semibold leading-none tracking-tight tabular-nums text-primary">
-                      {formatNumber(result.B_star)}
-                    </p>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      You have {formatNumber(result.capacity)} rooms · expect ~
-                      {formatNumber(
-                        Math.round(
-                          result.B_star * (1 - result.showup_probability),
-                        ),
-                      )}{" "}
-                      no-shows
-                    </p>
-                  </div>
-                  <div className="grid gap-x-10 gap-y-3 sm:grid-cols-3 md:text-right">
+                {result.hit_scan_bound ? (
+                  <div className="flex items-start gap-3">
+                    <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" />
                     <div>
-                      <p className="text-xs text-muted-foreground">
-                        Rooms in hotel
+                      <p className="text-[15px] font-semibold text-foreground">
+                        No interior optimum found below{" "}
+                        {formatNumber(result.B_star)} — demand almost never
+                        fills at this arrival rate.
                       </p>
-                      <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
-                        {formatNumber(result.capacity)} rooms
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">
-                        Extra bookings
-                      </p>
-                      <p className="mt-0.5 text-[17px] font-medium tabular-nums text-primary">
-                        +{formatNumber(result.overbooking_level)} over your{" "}
-                        {formatNumber(result.capacity)} rooms
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">
-                        Expected profit
-                      </p>
-                      <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
-                        {formatEuro(result.expected_profit)}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground/70">
-                        Typical range{" "}
-                        {formatEuro(result.mc.profit_ci95[0], { compact: true })}–
-                        {formatEuro(result.mc.profit_ci95[1], { compact: true })}
+                      <p className="mt-1.5 text-sm text-muted-foreground">
+                        Expected profit keeps rising with more bookings up to
+                        the model&apos;s scan bound ({formatNumber(result.B_star)}),
+                        so there is no trade-off to optimise here — the hotel
+                        would need implausibly many bookings on the books
+                        before turning a guest away pays off.
                       </p>
                     </div>
                   </div>
-                </div>
-                <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
-                  The trade-off: an empty room costs{" "}
-                  <span className="font-medium tabular-nums text-foreground">
-                    {formatEuro(result.adr, { decimals: 0 })}
-                  </span>{" "}
-                  in lost revenue; a walked guest costs about{" "}
-                  <span className="font-medium tabular-nums text-foreground">
-                    {formatEuro(result.walk_cost, { decimals: 0 })}
-                  </span>
-                  .
-                </p>
+                ) : (
+                  <>
+                  <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                    <div>
+                      <p className="text-[13px] font-medium text-muted-foreground">
+                        Accept up to
+                      </p>
+                      <p className="mt-1 text-[48px] font-semibold leading-none tracking-tight tabular-nums text-primary">
+                        {formatNumber(result.B_star)}
+                      </p>
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        You have {formatNumber(result.capacity)} rooms · expect ~
+                        {formatNumber(
+                          Math.round(
+                            result.B_star * (1 - result.showup_probability),
+                          ),
+                        )}{" "}
+                        no-shows
+                      </p>
+                    </div>
+                    <div className="grid gap-x-10 gap-y-3 sm:grid-cols-3 md:text-right">
+                      <div>
+                        <p className="text-xs text-muted-foreground">
+                          Rooms in hotel
+                        </p>
+                        <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
+                          {formatNumber(result.capacity)} rooms
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">
+                          Extra bookings
+                        </p>
+                        <p className="mt-0.5 text-[17px] font-medium tabular-nums text-primary">
+                          +{formatNumber(result.overbooking_level)} over your{" "}
+                          {formatNumber(result.capacity)} rooms
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">
+                          Expected profit
+                        </p>
+                        <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
+                          {formatEuro(result.expected_profit)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground/70">
+                          Typical range{" "}
+                          {formatEuro(result.mc.profit_ci95[0], { compact: true })}–
+                          {formatEuro(result.mc.profit_ci95[1], { compact: true })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
+                    The trade-off: an empty room costs{" "}
+                    <span className="font-medium tabular-nums text-foreground">
+                      {formatEuro(result.adr, { decimals: 0 })}
+                    </span>{" "}
+                    in lost revenue; a walked guest costs about{" "}
+                    <span className="font-medium tabular-nums text-foreground">
+                      {formatEuro(result.walk_cost, { decimals: 0 })}
+                    </span>
+                    .
+                  </p>
+                </>
+              )}
               </CardContent>
             </Card>
 
@@ -360,7 +382,7 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
               <StatCard
                 label="Chance of walking at least one guest"
                 value={formatPercent(result.p_walk_at_least_one * 100, 2)}
-                sub="At the recommended limit"
+                sub={result.hit_scan_bound ? "At the scan bound" : "At the recommended limit"}
               />
               <StatCard
                 label="Walked guests to expect"
@@ -372,8 +394,9 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
             <Card>
               <CardHeader>
                 <CardTitle>
-                  Why {formatNumber(result.B_star)}? Profit at every booking
-                  limit
+                  {result.hit_scan_bound
+                    ? "Profit at every booking limit (no optimum below the scan bound)"
+                    : `Why ${formatNumber(result.B_star)}? Profit at every booking limit`}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -383,6 +406,7 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                   showupProbability={result.showup_probability}
                   adr={result.adr}
                   walkCost={result.walk_cost}
+                  flagged={result.hit_scan_bound}
                 />
               </CardContent>
             </Card>
