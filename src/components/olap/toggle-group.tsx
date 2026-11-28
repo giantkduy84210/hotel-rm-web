@@ -28,7 +28,7 @@ export function ToggleGroup<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex h-9 w-full items-stretch rounded-lg bg-muted p-0.5",
+        "inline-flex h-9 w-full flex-nowrap items-stretch rounded-lg bg-muted p-0.5",
         className,
       )}
     >
@@ -42,7 +42,7 @@ export function ToggleGroup<T extends string>({
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "h-full flex-1 rounded-md px-3 text-[12.5px] font-medium transition-colors",
+              "h-full flex-1 whitespace-nowrap rounded-md px-3 text-[12.5px] font-medium transition-colors",
               active
                 ? "bg-primary text-primary-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground",
@@ -99,7 +99,7 @@ export function MultiToggleGroup<T extends string | number>({
             aria-pressed={active}
             onClick={() => toggle(option.value)}
             className={cn(
-              "h-7 rounded-full border px-3 text-xs font-medium transition-colors",
+              "h-7 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors",
               active
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-input bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground",
