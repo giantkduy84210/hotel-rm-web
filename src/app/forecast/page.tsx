@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Play, RefreshCw } from "lucide-react";
-import { fetchBacktest, fetchHotels, runM1 } from "@/lib/api";
+import { fetchBacktest, fetchDashboard, fetchHotels, runM1 } from "@/lib/api";
 import type { BacktestResponse, Hotel, M1Result } from "@/lib/types";
 import { formatDate, formatNumber, methodLabel } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
@@ -66,6 +66,11 @@ export default function ForecastPage() {
   const [backtestLoading, setBacktestLoading] = useState(true);
   const [backtestError, setBacktestError] = useState<string | null>(null);
 
+  /* Actual nightly rooms sold — the run of past nights the forecast chart
+     shows leading into the forecast window. Same occupancy the dashboard
+     reads; a failure just drops the history, never the forecast. */
+  const [actuals, setActuals] = useState<{ date: string; rooms: number }[]>([]);
+
   useEffect(() => {
     fetchHotels()
       .then(setHotels)
@@ -91,6 +96,22 @@ export default function ForecastPage() {
         setBacktestLoading(false);
       }
     })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hotel, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    let cancelled = false;
+    fetchDashboard(hotel)
+      .then((data) => {
+        if (cancelled) return;
+        setActuals(data.occupancy);
+      })
+      .catch(() => {
+        if (!cancelled) setActuals([]);
+      });
     return () => {
       cancelled = true;
     };
@@ -283,7 +304,11 @@ export default function ForecastPage() {
               {running ? (
                 <ChartSkeleton height={360} />
               ) : result ? (
-                <ForecastChart data={result.forecast} capacity={capacity} />
+                <ForecastChart
+                  data={result.forecast}
+                  capacity={capacity}
+                  history={actuals}
+                />
               ) : (
                 <div className="flex h-[320px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
                   No forecast yet.
