@@ -55,6 +55,7 @@ export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
               minAngle={2}
               stroke={chart.surface}
               strokeWidth={1}
+              isAnimationActive={false}
             >
               {data.map((_, i) => (
                 <Cell
