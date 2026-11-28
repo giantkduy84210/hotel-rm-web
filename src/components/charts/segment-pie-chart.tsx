@@ -40,8 +40,8 @@ export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
   const total = data.reduce((acc, r) => acc + (r.revenue ?? 0), 0);
 
   return (
-    <div className="flex h-full w-full flex-col gap-4">
-      <div className="min-h-[200px] flex-1">
+    <div className="flex w-full flex-col gap-4">
+      <div className="h-[200px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Tooltip content={<SegmentTooltip total={total} />} />
