@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
-import { fetchModelCatalog, fetchRuns } from "@/lib/api";
-import type { ModelCatalogEntry, RunRecord } from "@/lib/types";
+import { fetchRuns } from "@/lib/api";
+import type { RunRecord } from "@/lib/types";
+import { modelTask } from "@/lib/format";
 import {
   formatDate,
   formatDateTime,
@@ -43,12 +44,12 @@ import {
 import { cn } from "cn";
 
 const MODEL_FILTERS = [
-  { value: "all", label: "All models" },
-  { value: "M1", label: "M1 — Demand Forecasting" },
-  { value: "M2", label: "M2 — Littlewood Group Decision" },
-  { value: "M3", label: "M3 — Allocation by LP" },
-  { value: "M4", label: "M4 — Overbooking" },
-  { value: "M5", label: "M5 — Pricing by Goal Seeking" },
+  { value: "all", label: "All tasks" },
+  { value: "M1", label: "Demand forecast" },
+  { value: "M2", label: "Group decision" },
+  { value: "M3", label: "Allocation" },
+  { value: "M4", label: "Overbooking" },
+  { value: "M5", label: "Pricing" },
 ];
 
 const HEADLINE_LABELS: Record<string, string> = {
@@ -101,7 +102,7 @@ function formatHeadline(modelId: string, value: number | null): string {
     case "M3":
       return formatEuro(value);
     case "M4":
-      return `B* = ${formatNumber(value)}`;
+      return `Booking limit ${formatNumber(value)}`;
     case "M5":
       return `${formatEuro(value, { decimals: 2 })} ADR`;
     default:
@@ -142,7 +143,6 @@ export default function HistoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [modelFilter, setModelFilter] = useState("all");
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
 
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -172,12 +172,6 @@ export default function HistoryPage() {
     };
   }, [modelFilter, refreshKey]);
 
-  useEffect(() => {
-    fetchModelCatalog()
-      .then(setCatalog)
-      .catch(() => setCatalog([]));
-  }, []);
-
   const toggleSelected = (index: number) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -199,8 +193,7 @@ export default function HistoryPage() {
     [selected, runs],
   );
 
-  const modelLabel = (modelId: string) =>
-    catalog.find((c) => c.model_id === modelId)?.name ?? modelId;
+  const modelLabel = (modelId: string) => modelTask(modelId);
 
   return (
     <div className="space-y-6">
@@ -291,7 +284,7 @@ export default function HistoryPage() {
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="cursor-default">
-                        {run.model_id}
+                        {modelTask(run.model_id)}
                       </Badge>
                     </TableCell>
                     <TableCell
@@ -355,7 +348,7 @@ export default function HistoryPage() {
                           <span className="text-xs text-muted-foreground">
                             #{run.run_id ?? "—"}
                           </span>
-                          <Badge variant="default">{run.model_id}</Badge>
+                          <Badge variant="default">{modelTask(run.model_id)}</Badge>
                         </span>
                       </th>
                     ))}

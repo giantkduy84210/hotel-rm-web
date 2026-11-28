@@ -20,15 +20,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { ToggleGroup } from "@/components/olap/toggle-group";
 import {
   Table,
   TableBody,
@@ -39,11 +32,18 @@ import {
 } from "@/components/ui/table";
 import { cn } from "cn";
 
-const METHODS: { value: string; label: string }[] = [
-  { value: "auto", label: "Auto — backtest winner" },
-  { value: "holt_winters", label: "Holt-Winters (additive, s=7)" },
-  { value: "snaive7", label: "Seasonal naive (s=7)" },
-  { value: "yoy_snaive364", label: "YoY seasonal naive (364)" },
+const HORIZONS = [
+  { value: "7", label: "1 week" },
+  { value: "14", label: "2 weeks" },
+  { value: "28", label: "4 weeks" },
+  { value: "56", label: "8 weeks" },
+] as const;
+
+const METHODS: { value: string; name: string; desc: string }[] = [
+  { value: "auto", name: "Recommended", desc: "Best scorer on this hotel's history" },
+  { value: "holt_winters", name: "Holt-Winters", desc: "Level, trend and weekly pattern" },
+  { value: "snaive7", name: "Seasonal naive", desc: "Repeats last week's pattern" },
+  { value: "yoy_snaive364", name: "Same week last year", desc: "Repeats last year's matching week" },
 ];
 
 export default function ForecastPage() {
@@ -129,7 +129,7 @@ export default function ForecastPage() {
     <div className="space-y-6">
       <PageHeader
         title="Forecast"
-        subtitle="M1 — demand forecast"
+        subtitle="How many rooms will we sell in the coming weeks?"
         actions={
           <HotelSelect
             hotels={hotels}
@@ -140,49 +140,63 @@ export default function ForecastPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-        {/* ── Control panel ──────────────────────────────────────── */}
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle>Forecast setup</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="horizon-slider">Horizon</Label>
-                <span className="text-[13px] font-medium tabular-nums text-foreground">
-                  {horizon} days
-                </span>
-              </div>
-              <Slider
-                id="horizon-slider"
-                min={7}
-                max={56}
-                step={1}
-                value={horizon}
-                onValueChange={(v) => setHorizon(typeof v === "number" ? v : v[0])}
-              />
-            </div>
+      {/* ── Controls: one strip, results flow below ─────────────── */}
+      <Card>
+        <CardContent className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-end">
+          <div className="space-y-2">
+            <Label className="text-xs text-muted-foreground">
+              Forecast horizon · {horizon} days
+            </Label>
+            <ToggleGroup
+              ariaLabel="Forecast horizon"
+              options={HORIZONS.map((h) => ({ value: h.value, label: h.label }))}
+              value={String(horizon)}
+              onChange={(v) => setHorizon(Number(v))}
+              className="w-fit"
+            />
+          </div>
 
-            <div className="space-y-2 border-t pt-5">
-              <Label>Method</Label>
-              <Select value={method} onValueChange={(v) => setMethod(String(v))}>
-                <SelectTrigger className="w-full" aria-label="Forecast method">
-                  <SelectValue placeholder="Method" />
-                </SelectTrigger>
-                <SelectContent>
-                  {METHODS.map((m) => (
-                    <SelectItem key={m.value} value={m.value}>
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <div className="space-y-2">
+            <Label className="text-xs text-muted-foreground">Method</Label>
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+              {METHODS.map((m) => {
+                const active = method === m.value;
+                return (
+                  <button
+                    key={m.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setMethod(m.value)}
+                    className={cn(
+                      "rounded-lg border p-2.5 text-left transition-colors",
+                      active
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover:bg-muted/60",
+                    )}
+                  >
+                    <span className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                      <span
+                        className={cn(
+                          "size-2 shrink-0 rounded-full",
+                          active ? "bg-primary" : "bg-muted-foreground/30",
+                        )}
+                      />
+                      {m.name}
+                    </span>
+                    <span className="mt-0.5 block pl-3.5 text-xs leading-snug text-muted-foreground">
+                      {m.desc}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          </div>
 
+          <div className="flex lg:pb-0.5">
             <Button
               size="lg"
-              className="w-full"
+              className="w-full lg:w-auto"
               onClick={runForecast}
               disabled={running || !hydrated}
             >
@@ -193,13 +207,17 @@ export default function ForecastPage() {
               )}
               {running ? "Forecasting…" : "Run forecast"}
             </Button>
+          </div>
 
-            {runError ? <ErrorNote message={runError} /> : null}
-          </CardContent>
-        </Card>
+          {runError ? (
+            <div className="lg:col-span-3">
+              <ErrorNote message={runError} />
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
 
-        {/* ── Results ────────────────────────────────────────────── */}
-        <div className="space-y-4">
+      <div className="space-y-4">
           {running ? (
             <StatGridSkeleton cells={4} />
           ) : result && stats ? (
@@ -213,7 +231,7 @@ export default function ForecastPage() {
               <StatCard
                 label="Method used"
                 value={methodLabel(result.method).split(" (")[0]}
-                sub="Selected by backtest"
+                sub={method === "auto" ? "Selected by backtest" : "Your selection"}
               />
               <StatCard
                 label="Average per night"
@@ -233,7 +251,7 @@ export default function ForecastPage() {
                 No forecast yet
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Set the horizon and method, then press Run forecast.
+                Pick a horizon, then press Run forecast.
               </p>
             </div>
           )}
@@ -351,7 +369,6 @@ export default function ForecastPage() {
               )}
             </CardContent>
           </Card>
-        </div>
       </div>
     </div>
   );

@@ -130,3 +130,20 @@ export function methodLabel(method: string | null | undefined): string {
       return method ?? "—";
   }
 }
+
+/**
+ * User-facing task names for internal model ids. The app speaks in tasks
+ * ("Group decision"), never in model codes ("M2") — the codes stay in the
+ * API and the scenario log where they belong.
+ */
+export const MODEL_TASK: Record<string, string> = {
+  M1: "Demand forecast",
+  M2: "Group decision",
+  M3: "Allocation",
+  M4: "Overbooking",
+  M5: "Pricing",
+};
+
+export function modelTask(modelId: string | null | undefined): string {
+  return (modelId && MODEL_TASK[modelId]) || modelId || "—";
+}

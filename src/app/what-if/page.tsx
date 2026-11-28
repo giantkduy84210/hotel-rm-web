@@ -11,10 +11,10 @@ import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const TABS = [
-  { value: "m2", label: "M2 · Group decision", short: "M2" },
-  { value: "m3", label: "M3 · Allocation", short: "M3" },
-  { value: "m4", label: "M4 · Overbooking", short: "M4" },
-  { value: "m5", label: "M5 · Pricing", short: "M5" },
+  { value: "m2", label: "Group decision", short: "Groups" },
+  { value: "m3", label: "Allocation", short: "Allocation" },
+  { value: "m4", label: "Overbooking", short: "Overbooking" },
+  { value: "m5", label: "Pricing", short: "Pricing" },
 ] as const;
 
 export default function WhatIfPage() {
@@ -28,7 +28,10 @@ export default function WhatIfPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="What-if analysis" subtitle="Decision models M2–M5" />
+      <PageHeader
+        title="What-if analysis"
+        subtitle="Try a decision before making it — groups, capacity and pricing"
+      />
 
       <Tabs defaultValue="m2">
         <TabsList className="max-w-full overflow-x-auto">
