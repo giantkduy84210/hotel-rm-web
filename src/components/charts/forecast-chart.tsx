@@ -30,7 +30,10 @@ function ForecastTooltip({ active, payload }: RechartsTooltipProps) {
   );
 }
 
-/** Nightly forecast with an optional capacity reference line. */
+/**
+ * Nightly forecast — a viridian line with a flat low-opacity fill (never a
+ * gradient) and the capacity line in dashed brass.
+ */
 export function ForecastChart({
   data,
   capacity,
@@ -44,24 +47,19 @@ export function ForecastChart({
     <div className="h-[360px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="forecastFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={chart.series[0]} stopOpacity={0.32} />
-              <stop offset="100%" stopColor={chart.series[0]} stopOpacity={0.03} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
           <XAxis
             dataKey="date"
             tickFormatter={(v: string) => formatDateShort(v)}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
             minTickGap={44}
           />
           <YAxis
+            tickCount={4}
             tickFormatter={(v: number) => formatNumber(v)}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={false}
             width={44}
@@ -70,13 +68,13 @@ export function ForecastChart({
           {capacity ? (
             <ReferenceLine
               y={capacity}
-              stroke={chart.series[2]}
+              stroke={chart.brass}
               strokeDasharray="5 4"
               label={{
                 value: `Capacity ${capacity}`,
                 position: "insideTopRight",
-                fill: chart.series[2],
-                fontSize: 11,
+                fill: chart.brass,
+                fontSize: 10,
               }}
             />
           ) : null}
@@ -84,11 +82,12 @@ export function ForecastChart({
             type="monotone"
             dataKey="rooms"
             name="Forecast rooms"
-            stroke={chart.series[0]}
+            stroke={chart.viridian}
             strokeWidth={2}
-            fill="url(#forecastFill)"
+            fill={chart.viridian}
+            fillOpacity={0.07}
             dot={false}
-            activeDot={{ r: 3 }}
+            activeDot={{ r: 3, fill: chart.brass, stroke: chart.paper, strokeWidth: 1.5 }}
           />
         </AreaChart>
       </ResponsiveContainer>

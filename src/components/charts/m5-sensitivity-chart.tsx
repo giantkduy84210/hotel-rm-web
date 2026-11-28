@@ -83,30 +83,35 @@ export function M5SensitivityChart({
     <div className="h-[300px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
           <XAxis
             dataKey="pct"
             type="number"
             domain={[-20, 20]}
             ticks={LEVELS}
             tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v}%`}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
           />
           <YAxis
+            tickCount={4}
             tickFormatter={(v: number) => formatEuro(v, { decimals: 0 })}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={false}
             width={52}
           />
           <Tooltip content={<SensitivityTooltip />} />
-          <ReferenceLine x={0} stroke={chart.axis} strokeDasharray="4 4" />
+          <ReferenceLine x={0} stroke={chart.neutral} strokeDasharray="4 4" />
           <Legend
-            iconType="circle"
+            iconType="square"
             iconSize={8}
-            wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
+            wrapperStyle={{
+              fontSize: 11,
+              paddingTop: 8,
+              fontFamily: "var(--font-plex-mono), monospace",
+            }}
           />
           {SERIES.map((s, i) => (
             <Line
@@ -115,8 +120,9 @@ export function M5SensitivityChart({
               dataKey={s.key}
               name={s.label}
               stroke={chart.series[i % chart.series.length]}
-              strokeWidth={2}
-              dot={{ r: 3 }}
+              strokeWidth={1.75}
+              dot={{ r: 2.5, fill: chart.series[i % chart.series.length], strokeWidth: 0 }}
+              activeDot={{ r: 3.5, stroke: chart.paper, strokeWidth: 1.5 }}
               connectNulls
             />
           ))}

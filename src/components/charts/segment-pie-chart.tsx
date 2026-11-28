@@ -31,14 +31,17 @@ function SegmentTooltip({
   );
 }
 
-/** Donut of revenue by market segment, with a share table underneath. */
+/**
+ * Revenue by market segment — a donut in the muted categorical ramp,
+ * separated by hairline paper gaps, with a legend list of mono figures.
+ */
 export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
   const chart = useChartTheme();
   const total = data.reduce((acc, r) => acc + (r.revenue ?? 0), 0);
 
   return (
-    <div className="flex h-full w-full flex-col gap-3">
-      <div className="min-h-[220px] flex-1">
+    <div className="flex h-full w-full flex-col gap-4">
+      <div className="min-h-[200px] flex-1">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Tooltip content={<SegmentTooltip total={total} />} />
@@ -46,11 +49,12 @@ export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
               data={data}
               dataKey="revenue"
               nameKey="segment"
-              innerRadius="58%"
-              outerRadius="86%"
-              paddingAngle={2}
+              innerRadius="60%"
+              outerRadius="88%"
+              paddingAngle={1}
               minAngle={2}
-              strokeWidth={0}
+              stroke={chart.paper}
+              strokeWidth={1}
             >
               {data.map((_, i) => (
                 <Cell
@@ -69,22 +73,22 @@ export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
           return (
             <li
               key={row.segment}
-              className="flex items-center justify-between gap-2 text-xs"
+              className="flex items-center justify-between gap-2 text-[12px]"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span
-                  className="size-2 shrink-0 rounded-[2px]"
+                  className="size-2 shrink-0 rounded-[1px]"
                   style={{
                     backgroundColor: chart.series[i % chart.series.length],
                   }}
                 />
-                <span className="truncate text-muted-foreground">{row.segment}</span>
+                <span className="truncate text-ink-secondary">{row.segment}</span>
               </span>
-              <span className="shrink-0 tabular-nums">
-                <span className="font-medium text-foreground">
+              <span className="shrink-0 font-mono tabular-nums">
+                <span className="font-medium text-ink">
                   {formatEuro(row.revenue, { compact: true })}
                 </span>
-                <span className="ml-2 text-muted-foreground">
+                <span className="ml-2 text-ink-secondary">
                   {share != null ? formatPercent(share, 0) : "—"}
                 </span>
               </span>

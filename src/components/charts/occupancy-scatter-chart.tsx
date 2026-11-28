@@ -5,6 +5,7 @@ import {
   CartesianGrid,
   Legend,
   ReferenceLine,
+  ResponsiveContainer,
   Scatter,
   ScatterChart,
   Tooltip,
@@ -49,7 +50,10 @@ function OccupancyTooltip({ active, payload }: RechartsTooltipProps) {
   );
 }
 
-/** Daily occupancy over time, one colored series per season. */
+/**
+ * Daily occupancy over time — one small ink-dot series per season,
+ * the property average as a dashed hairline.
+ */
 export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
   const chart = useChartTheme();
 
@@ -82,16 +86,16 @@ export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
 
   return (
     <div className="h-[320px] w-full">
-      <ResponsiveContainerWrapper>
+      <ResponsiveContainer width="100%" height="100%">
         <ScatterChart margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="3 3" />
+          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
           <XAxis
             type="number"
             dataKey="t"
             scale="time"
             domain={["dataMin", "dataMax"]}
             tickFormatter={(v: number) => monthYearFmt.format(new Date(v))}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
             minTickGap={48}
@@ -100,8 +104,9 @@ export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
             type="number"
             dataKey="occupancy"
             domain={[0, 100]}
+            ticks={[0, 50, 100]}
             tickFormatter={(v: number) => `${v}%`}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={false}
             width={44}
@@ -109,19 +114,23 @@ export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
           <Tooltip content={<OccupancyTooltip />} />
           <Legend
             iconType="circle"
-            iconSize={8}
-            wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
+            iconSize={7}
+            wrapperStyle={{
+              fontSize: 11,
+              paddingTop: 8,
+              fontFamily: "var(--font-plex-mono), monospace",
+            }}
           />
           {avg != null ? (
             <ReferenceLine
               y={avg}
-              stroke={chart.axis}
+              stroke={chart.neutral}
               strokeDasharray="5 4"
               label={{
                 value: `avg ${avg.toFixed(0)}%`,
                 position: "insideTopRight",
-                fill: chart.axis,
-                fontSize: 11,
+                fill: chart.neutral,
+                fontSize: 10,
               }}
             />
           ) : null}
@@ -131,21 +140,11 @@ export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
               name={season}
               data={bySeason[season]}
               fill={chart.seasons[season]}
-              fillOpacity={0.6}
+              fillOpacity={0.55}
             />
           ))}
         </ScatterChart>
-      </ResponsiveContainerWrapper>
+      </ResponsiveContainer>
     </div>
-  );
-}
-
-import { ResponsiveContainer } from "recharts";
-
-function ResponsiveContainerWrapper({ children }: { children: React.ReactElement }) {
-  return (
-    <ResponsiveContainer width="100%" height="100%">
-      {children}
-    </ResponsiveContainer>
   );
 }

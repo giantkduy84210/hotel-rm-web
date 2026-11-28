@@ -33,7 +33,11 @@ function BookingTooltip({ active, payload }: RechartsTooltipProps) {
   );
 }
 
-/** Capacity vs optimal booking limit vs expected arrivals. */
+/**
+ * Capacity vs optimal booking limit vs expected arrivals — three flat
+ * bars: capacity in gray, the booking limit in viridian, expected
+ * arrivals in brass.
+ */
 export function M4BookingChart({
   capacity,
   bStar,
@@ -53,36 +57,37 @@ export function M4BookingChart({
 
   const colorOf = (kind: Row["kind"]) =>
     kind === "capacity"
-      ? chart.series[5]
+      ? chart.neutral
       : kind === "limit"
-        ? chart.series[0]
-        : chart.series[3];
+        ? chart.viridian
+        : chart.brass;
 
   return (
     <div className="h-[280px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 24, right: 16, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
           <XAxis
             dataKey="name"
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
           />
           <YAxis
+            tickCount={4}
             tickFormatter={(v: number) => formatNumber(v)}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={false}
             width={44}
           />
-          <Tooltip content={<BookingTooltip />} cursor={{ fill: chart.grid, opacity: 0.35 }} />
-          <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={72}>
+          <Tooltip content={<BookingTooltip />} cursor={{ fill: chart.grid, opacity: 0.5 }} />
+          <Bar dataKey="value" radius={[1, 1, 0, 0]} maxBarSize={64}>
             <LabelList
               dataKey="value"
               position="top"
               formatter={(v) => formatNumber(Number(v))}
-              style={{ fill: chart.axis, fontSize: 12 }}
+              style={{ fill: chart.axis, fontSize: 11 }}
             />
             {data.map((row) => (
               <Cell key={row.name} fill={colorOf(row.kind)} />

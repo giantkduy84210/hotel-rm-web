@@ -22,7 +22,10 @@ export interface TooltipItem {
   color?: string;
 }
 
-/** Shared tooltip shell so every chart renders identical tooltip chrome. */
+/**
+ * Shared tooltip shell — a slip of paper over the chart: hairline border,
+ * mono figures, no heavy chrome.
+ */
 export function ChartTooltip({
   title,
   items,
@@ -31,21 +34,26 @@ export function ChartTooltip({
   items: TooltipItem[];
 }) {
   return (
-    <div className="min-w-44 rounded-lg border bg-popover px-3 py-2 text-xs shadow-lg">
-      <p className="mb-1.5 font-medium text-foreground">{title}</p>
+    <div className="min-w-44 rounded-md border border-hairline-strong bg-popover px-3 py-2 text-xs shadow-sm">
+      <p className="mb-1.5 text-[11px] font-semibold tracking-wide text-ink">
+        {title}
+      </p>
       <div className="space-y-1">
         {items.map((item) => (
-          <div key={item.label} className="flex items-center justify-between gap-6">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
+          <div
+            key={item.label}
+            className="flex items-center justify-between gap-6"
+          >
+            <span className="flex items-center gap-1.5 text-ink-secondary">
               {item.color ? (
                 <span
-                  className="size-2 shrink-0 rounded-[2px]"
+                  className="size-2 shrink-0 rounded-[1px]"
                   style={{ backgroundColor: item.color }}
                 />
               ) : null}
               {item.label}
             </span>
-            <span className="font-medium tabular-nums text-foreground">
+            <span className="font-mono text-[11.5px] font-medium text-ink">
               {item.value}
             </span>
           </div>

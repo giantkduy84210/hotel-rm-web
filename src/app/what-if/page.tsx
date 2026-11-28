@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Layers, ShieldAlert, Tag, Users } from "lucide-react";
 import { fetchHotels } from "@/lib/api";
 import type { Hotel } from "@/lib/types";
 import { M2GroupDecision } from "@/components/what-if/m2-group-decision";
@@ -15,7 +14,6 @@ const TABS = [
     value: "m2",
     label: "M2 · Group decision",
     short: "M2",
-    icon: Users,
     description:
       "Littlewood two-class rule — accept or reject a discounted group request.",
   },
@@ -23,7 +21,6 @@ const TABS = [
     value: "m3",
     label: "M3 · Allocation",
     short: "M3",
-    icon: Layers,
     description:
       "Mixed-integer LP — which competing groups to accept for a week of capacity.",
   },
@@ -31,7 +28,6 @@ const TABS = [
     value: "m4",
     label: "M4 · Overbooking",
     short: "M4",
-    icon: ShieldAlert,
     description:
       "Newsvendor booking limit — how many bookings to accept given cancellations.",
   },
@@ -39,7 +35,6 @@ const TABS = [
     value: "m5",
     label: "M5 · Pricing",
     short: "M5",
-    icon: Tag,
     description:
       "Goal seeking — the nightly ADR needed to reach a target RevPAR.",
   },
@@ -55,32 +50,33 @@ export default function WhatIfPage() {
   }, []);
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">What-if analysis</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Decision models M2–M5 — pick a model tab, set the inputs on the left and
+    <div className="space-y-10">
+      <header>
+        <h1 className="font-display text-[32px] font-semibold tracking-tight text-ink">
+          What-if analysis
+        </h1>
+        <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-ink-secondary">
+          Decision models M2–M5 — pick a model, set the inputs on the left and
           press its run button. Every run is logged in the{" "}
-          <a href="/history" className="font-medium text-primary underline-offset-4 hover:underline">
+          <a href="/history" className="font-medium text-brass underline-offset-4 hover:underline">
             run history
           </a>
           .
         </p>
-      </div>
+      </header>
 
       <Tabs defaultValue="m2">
-        <TabsList className="grid h-auto w-full grid-cols-2 md:w-auto md:grid-cols-4">
+        <TabsList className="max-w-full overflow-x-auto">
           {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="gap-2 px-3 py-1.5">
-              <tab.icon className="size-4" />
+            <TabsTrigger key={tab.value} value={tab.value} className="shrink-0">
               <span className="hidden sm:inline">{tab.label}</span>
               <span className="sm:hidden">{tab.short}</span>
             </TabsTrigger>
           ))}
         </TabsList>
         {TABS.map((tab) => (
-          <TabsContent key={tab.value} value={tab.value} className="mt-6 space-y-4">
-            <p className="rounded-lg bg-muted/50 px-4 py-2.5 text-sm text-muted-foreground">
+          <TabsContent key={tab.value} value={tab.value} className="mt-8">
+            <p className="mb-8 max-w-3xl border-l border-hairline-strong pl-4 text-[13.5px] leading-relaxed text-ink-secondary">
               {tab.description}
             </p>
             {tab.value === "m2" ? <M2GroupDecision hotels={hotels} /> : null}

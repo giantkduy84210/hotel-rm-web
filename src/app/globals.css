@@ -4,129 +4,286 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-    Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono",
-    monospace;
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
+/* ═══════════════════════════════════════════════════════════════════
+   THE NIGHT AUDIT — design tokens
+
+   The front desk at night: warm paper, ink ledgers, brass hardware.
+   Light mode is the desk by day; dark mode is the desk at 2 a.m.
+   Hierarchy comes from type and weight, never from card decoration.
+   ═══════════════════════════════════════════════════════════════════ */
 
 :root {
-  --background: #f4f6fb;
-  --foreground: #152238;
+  /* ── paper & ink ─────────────────────────────────────────────── */
+  --background: #fbfaf7; /* warm paper, never pure white */
+  --surface: #ffffff;
+  --surface-alt: #f5f3ee; /* banded sections */
+  --chrome: #f1eee6; /* dimmed chrome — one step duller than paper */
+  --ink: #211e19; /* warm near-black */
+  --ink-secondary: #6e675c;
+  --ink-muted: #9a958a;
+
+  /* ── hairlines ────────────────────────────────────────────────── */
+  --border: #e5e1d6;
+  --border-strong: #d9d3c4;
+
+  /* ── accents ─────────────────────────────────────────────────── */
+  --brass: #9c5d22; /* brass — interactive elements only */
+  --viridian: #1e3a34; /* banker's lamp green — wordmark, headers */
+  --amber: #c08a2d; /* the night-audit dot */
+  --up: #1e7a4c;
+  --down: #b3412e;
+
+  /* ── categorical chart series (matched weight, no defaults) ───── */
+  --chart-1: #1e3a34;
+  --chart-2: #c08a2d;
+  --chart-3: #6e4b8e;
+  --chart-4: #b0563b;
+  --chart-5: #46698c;
+  --chart-6: #7a8b4c;
+  --chart-7: #8c5e3c;
+  --chart-8: #58717a;
+
+  /* ── bridge to the shared ui primitives ──────────────────────── */
+  --foreground: #211e19;
   --card: #ffffff;
-  --card-foreground: #152238;
+  --card-foreground: #211e19;
   --popover: #ffffff;
-  --popover-foreground: #152238;
-  --primary: #1f4e79;
-  --primary-foreground: #ffffff;
-  --secondary: #e7edf6;
-  --secondary-foreground: #1f4e79;
-  --muted: #edf1f8;
-  --muted-foreground: #5d6c83;
-  --accent: #e7edf6;
-  --accent-foreground: #1f4e79;
-  --destructive: #c63a3a;
-  --border: #dce3ef;
-  --input: #d5ddeb;
-  --ring: #1f4e79;
-  --chart-1: #1f4e79;
-  --chart-2: #5b9bd5;
-  --chart-3: #e8a33d;
-  --chart-4: #3f9c79;
-  --chart-5: #b85c5c;
-  --radius: 0.625rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #152238;
-  --sidebar-primary: #1f4e79;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e7edf6;
-  --sidebar-accent-foreground: #1f4e79;
-  --sidebar-border: #dce3ef;
-  --sidebar-ring: #1f4e79;
+  --popover-foreground: #211e19;
+  --primary: #211e19; /* ink buttons, paper text */
+  --primary-foreground: #fbfaf7;
+  --secondary: #f5f3ee;
+  --secondary-foreground: #211e19;
+  --muted: #f5f3ee;
+  --muted-foreground: #6e675c;
+  --accent: #f5f3ee; /* hover surface, NOT the brass accent */
+  --accent-foreground: #211e19;
+  --destructive: #b3412e;
+  --input: #d9d3c4;
+  --ring: #9c5d22;
+
+  --radius: 0.375rem; /* 6px — nothing rounds further than 8 */
 }
 
 .dark {
-  --background: #0a111f;
-  --foreground: #e7eef8;
-  --card: #101a2e;
-  --card-foreground: #e7eef8;
-  --popover: #101a2e;
-  --popover-foreground: #e7eef8;
-  --primary: #5b9bd5;
-  --primary-foreground: #081120;
-  --secondary: #1b2a45;
-  --secondary-foreground: #d3e2f4;
-  --muted: #17253e;
-  --muted-foreground: #8ca1bd;
-  --accent: #1b2a45;
-  --accent-foreground: #d3e2f4;
-  --destructive: #e26a6a;
-  --border: #1d2c4a;
-  --input: #223357;
-  --ring: #5b9bd5;
-  --chart-1: #6fa8dc;
-  --chart-2: #9dc3e6;
-  --chart-3: #f0b454;
-  --chart-4: #4fb894;
-  --chart-5: #e07a7a;
-  --sidebar: #101a2e;
-  --sidebar-foreground: #e7eef8;
-  --sidebar-primary: #5b9bd5;
-  --sidebar-primary-foreground: #081120;
-  --sidebar-accent: #1b2a45;
-  --sidebar-accent-foreground: #d3e2f4;
-  --sidebar-border: #1d2c4a;
-  --sidebar-ring: #5b9bd5;
+  /* ── night audit ─────────────────────────────────────────────── */
+  --background: #16150f; /* warm near-black, never #000 */
+  --surface: #1d1b16;
+  --surface-alt: #26241e;
+  --chrome: #12110c;
+  --ink: #ede9df;
+  --ink-secondary: #98917f;
+  --ink-muted: #6b6555;
+
+  --border: #333027;
+  --border-strong: #443f30;
+
+  --brass: #d9a441; /* amber, terminal-like */
+  --viridian: #7fb0a6;
+  --amber: #d9a441;
+  --up: #5cba8c;
+  --down: #e07b5f;
+
+  --chart-1: #7fb0a6;
+  --chart-2: #d9a441;
+  --chart-3: #b39cd0;
+  --chart-4: #e08b72;
+  --chart-5: #93b1d2;
+  --chart-6: #b5c48a;
+  --chart-7: #cba684;
+  --chart-8: #9db0b8;
+
+  --foreground: #ede9df;
+  --card: #1d1b16;
+  --card-foreground: #ede9df;
+  --popover: #1d1b16;
+  --popover-foreground: #ede9df;
+  --primary: #ede9df; /* paper button on the night desk */
+  --primary-foreground: #16150f;
+  --secondary: #26241e;
+  --secondary-foreground: #ede9df;
+  --muted: #26241e;
+  --muted-foreground: #98917f;
+  --accent: #26241e;
+  --accent-foreground: #ede9df;
+  --destructive: #e07b5f;
+  --input: #443f30;
+  --ring: #d9a441;
 }
 
+/* ── Tailwind theme bridge ────────────────────────────────────── */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-paper: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-chrome: var(--chrome);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-hairline: var(--border);
+  --color-hairline-strong: var(--border-strong);
+  --color-brass: var(--brass);
+  --color-viridian: var(--viridian);
+  --color-amber-dot: var(--amber);
+  --color-up: var(--up);
+  --color-down: var(--down);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo,
+    Consolas, monospace;
+  --font-heading: var(--font-fraunces), Georgia, serif;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.5rem;
+  --radius-3xl: 0.5rem;
+  --radius-4xl: 0.5rem;
+}
+
+/* ── Base ─────────────────────────────────────────────────────── */
+
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+
   html {
-    @apply font-sans;
+    font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    font-feature-settings: "cv05", "cv08"; /* Inter: honest quotes, digits */
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--ink);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-fraunces), Georgia, serif;
+    font-weight: 560;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  ::selection {
+    background-color: color-mix(in oklch, var(--brass) 24%, transparent);
+    color: var(--ink);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--brass);
+    outline-offset: 2px;
+  }
+
+  input[type="number"],
+  input[type="date"] {
+    font-family: var(--font-plex-mono), ui-monospace, monospace;
+  }
+
+  /* Every glyph inside a chart reads in the ledger's mono */
+  .recharts-wrapper text,
+  .recharts-text,
+  .recharts-label,
+  .recharts-cartesian-axis-tick-value {
+    font-family: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
   }
 }
+
+/* ── Night Audit component classes ────────────────────────────── */
+
+@layer components {
+  /* Micro-label: 11px mono caps, tight tracking. Sparingly — two or
+     three per view at most, never one per card. */
+  .micro-label {
+    font-family: var(--font-plex-mono), ui-monospace, monospace;
+    font-size: 0.6875rem; /* 11px */
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+
+  /* Data stamp: the 10px mono caps line with the amber dot */
+  .data-stamp {
+    font-family: var(--font-plex-mono), ui-monospace, monospace;
+    font-size: 0.625rem; /* 10px */
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+
+  /* The ledger's big figures — IBM Plex Mono, tabular by nature */
+  .ledger-figure {
+    font-family: var(--font-plex-mono), ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  /* Serif display numbers (M4/M5 verdicts) */
+  .display-figure {
+    font-family: var(--font-fraunces), Georgia, serif;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+  }
+
+  /* Dotted underline for quietly-definable terms */
+  .term {
+    border-bottom: 1px dotted var(--ink-muted);
+    cursor: help;
+  }
+
+  /* Form rails read as one printed panel, not floating cards */
+  .desk-panel {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.375rem;
+  }
+}
+

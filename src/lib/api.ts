@@ -4,8 +4,14 @@
  */
 import type {
   BacktestResponse,
+  CubeResponse,
   DashboardData,
+  DayOfWeekResponse,
+  DiceResponse,
+  DrilldownResponse,
+  GroupTransientResponse,
   Hotel,
+  LeadTimeResponse,
   M1Params,
   M1Result,
   M2Params,
@@ -18,8 +24,14 @@ import type {
   M5Result,
   ModelCatalogEntry,
   OlapLevel,
+  OlapMeasure,
   OlapResponse,
+  RollupLevel,
+  RollupResponse,
   RunRecord,
+  SeasonalSummaryResponse,
+  ShowupResponse,
+  SliceResponse,
 } from "@/lib/types";
 
 export const API_BASE =
@@ -92,8 +104,93 @@ export function fetchOlap(
   );
 }
 
+/* ── OLAP Explorer endpoints ─────────────────────────────────── */
+
+export function fetchOlapRollup(
+  hotel: string,
+  level: RollupLevel,
+  measure: OlapMeasure,
+): Promise<RollupResponse> {
+  const qs = new URLSearchParams({ level, measure });
+  return request<RollupResponse>(
+    `/api/olap/${encodeURIComponent(hotel)}/rollup?${qs.toString()}`,
+  );
+}
+
+export function fetchOlapDrilldown(
+  hotel: string,
+  month?: string,
+): Promise<DrilldownResponse> {
+  const suffix = month
+    ? `?${new URLSearchParams({ month }).toString()}`
+    : "";
+  return request<DrilldownResponse>(
+    `/api/olap/${encodeURIComponent(hotel)}/drilldown${suffix}`,
+  );
+}
+
+export function fetchOlapSlice(
+  hotel: string,
+  segment?: string,
+  measure: OlapMeasure = "revenue",
+): Promise<SliceResponse> {
+  const qs = new URLSearchParams({ measure });
+  if (segment) qs.set("segment", segment);
+  return request<SliceResponse>(
+    `/api/olap/${encodeURIComponent(hotel)}/slice?${qs.toString()}`,
+  );
+}
+
+export function fetchOlapDice(
+  hotel: string,
+  season?: string,
+  year?: number,
+): Promise<DiceResponse> {
+  const qs = new URLSearchParams();
+  if (season) qs.set("season", season);
+  if (year != null) qs.set("year", String(year));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return request<DiceResponse>(
+    `/api/olap/${encodeURIComponent(hotel)}/dice${suffix}`,
+  );
+}
+
+export function fetchOlapCube(): Promise<CubeResponse> {
+  return request<CubeResponse>("/api/olap/cube");
+}
+
 export function fetchBacktest(hotel: string): Promise<BacktestResponse> {
   return request<BacktestResponse>(`/api/backtest/${encodeURIComponent(hotel)}`);
+}
+
+export function fetchDayOfWeek(hotel: string): Promise<DayOfWeekResponse> {
+  return request<DayOfWeekResponse>(
+    `/api/dashboard/${encodeURIComponent(hotel)}/day-of-week`,
+  );
+}
+
+export function fetchGroupVsTransient(hotel: string): Promise<GroupTransientResponse> {
+  return request<GroupTransientResponse>(
+    `/api/dashboard/${encodeURIComponent(hotel)}/group-vs-transient`,
+  );
+}
+
+export function fetchLeadTimes(hotel: string): Promise<LeadTimeResponse> {
+  return request<LeadTimeResponse>(
+    `/api/dashboard/${encodeURIComponent(hotel)}/lead-times`,
+  );
+}
+
+export function fetchShowupRates(hotel: string): Promise<ShowupResponse> {
+  return request<ShowupResponse>(
+    `/api/dashboard/${encodeURIComponent(hotel)}/showup-rates`,
+  );
+}
+
+export function fetchSeasonalSummary(hotel: string): Promise<SeasonalSummaryResponse> {
+  return request<SeasonalSummaryResponse>(
+    `/api/dashboard/${encodeURIComponent(hotel)}/seasonal-summary`,
+  );
 }
 
 export function fetchRuns(

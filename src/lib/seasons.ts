@@ -13,5 +13,13 @@ export function seasonOfDate(isoDate: string): Season {
   return "Shoulder";
 }
 
+/** Sort rows carrying a `season` field into the canonical High, Shoulder, Low order. */
+export function bySeasonOrder<T extends { season: string }>(rows: T[]): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      SEASONS.indexOf(a.season as Season) - SEASONS.indexOf(b.season as Season),
+  );
+}
+
 /** Room types available in the warehouse (M3 offers). */
 export const ROOM_TYPES = ["A", "B", "C", "D", "E", "F", "G", "H", "L"] as const;

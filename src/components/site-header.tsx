@@ -3,21 +3,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Building2, FlaskConical, History, LayoutDashboard, TrendingUp } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { API_BASE, fetchHealth } from "@/lib/api";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/forecast", label: "Forecast", icon: TrendingUp },
-  { href: "/what-if", label: "What-if", icon: FlaskConical },
-  { href: "/history", label: "History", icon: History },
+  { href: "/", label: "Dashboard" },
+  { href: "/forecast", label: "Forecast" },
+  { href: "/olap", label: "OLAP" },
+  { href: "/what-if", label: "What-if" },
+  { href: "/history", label: "History" },
 ] as const;
 
 function ApiStatus() {
-  const [status, setStatus] = useState<"checking" | "online" | "offline">("checking");
+  const [status, setStatus] = useState<"checking" | "online" | "offline">(
+    "checking",
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -38,21 +39,65 @@ function ApiStatus() {
     };
   }, []);
 
+  const label =
+    status === "online"
+      ? "API online"
+      : status === "offline"
+        ? "API offline"
+        : "checking API";
+
   return (
     <span
       title={`FastAPI backend at ${API_BASE}`}
-      className="hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-muted-foreground sm:inline-flex"
+      className="data-stamp hidden items-center gap-1.5 lg:inline-flex"
     >
       <span
+        aria-hidden="true"
         className={cn(
-          "size-2 rounded-full",
-          status === "online" && "bg-emerald-500",
-          status === "offline" && "bg-red-500",
-          status === "checking" && "animate-pulse bg-amber-400",
+          "size-1.5 rounded-full",
+          status === "online" && "bg-up",
+          status === "offline" && "bg-down",
+          status === "checking" && "animate-pulse bg-amber-dot",
         )}
       />
-      {status === "online" ? "API online" : status === "offline" ? "API offline" : "Checking API"}
+      {label}
     </span>
+  );
+}
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState<"light" | "dark" | null>(null);
+
+  /* eslint-disable-next-line react-hooks/set-state-in-effect -- one-time
+     hydration of the theme class next-themes set on <html>; the class cannot
+     be read during SSR render */
+  useEffect(() => setTheme(document.documentElement.classList.contains("dark") ? "dark" : "light"), []);
+
+  const isDark = theme === "dark";
+
+  return (
+    <button
+      type="button"
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      title={isDark ? "Day desk" : "Night desk"}
+      onClick={() => {
+        const next = isDark ? "light" : "dark";
+        setTheme(next);
+        document.documentElement.classList.toggle("dark", next === "dark");
+        try {
+          window.localStorage.setItem("theme", next);
+        } catch {
+          // storage unavailable; theme applies for this visit only
+        }
+      }}
+      className="flex size-7 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-surface-alt hover:text-ink"
+    >
+      {isDark ? (
+        <Sun className="size-3.5" strokeWidth={1.75} />
+      ) : (
+        <Moon className="size-3.5" strokeWidth={1.75} />
+      )}
+    </button>
   );
 }
 
@@ -60,42 +105,65 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
-      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4 md:gap-6 md:px-6 lg:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Building2 className="size-4.5" />
+    <header className="sticky top-0 z-40 border-b border-hairline bg-chrome">
+      <div className="mx-auto flex h-12 w-full max-w-[1240px] items-center gap-6 px-4 md:px-6 lg:px-8">
+        {/* Wordmark */}
+        <Link
+          href="/"
+          className="group flex shrink-0 items-baseline gap-2.5"
+          aria-label="Night Audit — home"
+        >
+          <span className="font-display text-[17px] font-semibold italic leading-none tracking-tight text-viridian">
+            Night&nbsp;Audit
           </span>
-          <span className="hidden flex-col leading-tight sm:flex">
-            <span className="text-sm font-semibold tracking-tight">Hotel RM DSS</span>
-            <span className="text-[11px] text-muted-foreground">Revenue decision support</span>
+          <span className="data-stamp hidden pt-px sm:inline">
+            Hotel RM DSS
           </span>
         </Link>
 
-        <nav className="flex flex-1 items-center gap-1 overflow-x-auto">
+        {/* Nav — Inter 13px, hairline underline for the open page */}
+        <nav
+          aria-label="Primary"
+          className="flex flex-1 items-center gap-5 overflow-x-auto"
+        >
           {NAV_ITEMS.map((item) => {
             const active =
-              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+              item.href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  "shrink-0",
-                  active
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
+                  "relative shrink-0 py-3.5 text-[13px] font-medium transition-colors",
+                  active ? "text-ink" : "text-ink-secondary hover:text-ink",
                 )}
               >
-                <item.icon className="size-4" />
-                <span className="hidden md:inline">{item.label}</span>
+                {item.label}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute inset-x-0 bottom-0 h-0.5 bg-ink transition-opacity",
+                    active ? "opacity-100" : "opacity-0",
+                  )}
+                />
               </Link>
             );
           })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Data stamp with the amber dot */}
+        <span className="data-stamp hidden shrink-0 items-center gap-2 md:inline-flex">
+          <span
+            aria-hidden="true"
+            className="size-1.5 rounded-full bg-amber-dot"
+          />
+          Data as of Aug 2017 — Night Audit
+        </span>
+
+        <div className="flex shrink-0 items-center gap-3 border-l border-hairline pl-3">
           <ApiStatus />
           <ThemeToggle />
         </div>

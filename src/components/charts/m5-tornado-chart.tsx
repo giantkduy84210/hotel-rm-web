@@ -47,7 +47,10 @@ function TornadoTooltip({ active, payload }: RechartsTooltipProps) {
   );
 }
 
-/** Classic tornado: required ADR at −20% / +20% of each input parameter. */
+/**
+ * Classic tornado — the required ADR at −20% (neutral) and +20% (brass)
+ * of each input, anchored on the dashed base line.
+ */
 export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
   const chart = useChartTheme();
 
@@ -80,7 +83,7 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
 
   if (data.length === 0) {
     return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
+      <p className="py-12 text-center text-[13px] text-ink-secondary">
         No tornado data available.
       </p>
     );
@@ -96,14 +99,15 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
         >
           <CartesianGrid
             stroke={chart.grid}
-            strokeDasharray="3 3"
+            strokeDasharray="2 4"
             horizontal={false}
           />
           <XAxis
             type="number"
             domain={domain}
+            tickCount={5}
             tickFormatter={(v: number) => formatEuro(v, { decimals: 0 })}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
           />
@@ -111,23 +115,23 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
             type="category"
             dataKey="parameter"
             width={124}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10.5 }}
             tickLine={false}
             axisLine={false}
           />
           <Tooltip
             content={<TornadoTooltip />}
-            cursor={{ fill: chart.grid, opacity: 0.3 }}
+            cursor={{ fill: chart.grid, opacity: 0.5 }}
           />
           <ReferenceLine
             x={base}
-            stroke={chart.axis}
+            stroke={chart.neutral}
             strokeDasharray="4 4"
             label={{
               value: "base",
               position: "top",
-              fill: chart.axis,
-              fontSize: 11,
+              fill: chart.neutral,
+              fontSize: 10,
             }}
           />
           <Bar
@@ -137,8 +141,8 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
             isAnimationActive={false}
             name="offset"
           />
-          <Bar dataKey="lowSpan" stackId="t" fill={chart.series[1]} name="At −20%" />
-          <Bar dataKey="highSpan" stackId="t" fill={chart.series[2]} name="At +20%" />
+          <Bar dataKey="lowSpan" stackId="t" fill={chart.neutral} name="At −20%" />
+          <Bar dataKey="highSpan" stackId="t" fill={chart.brass} name="At +20%" />
         </BarChart>
       </ResponsiveContainer>
     </div>

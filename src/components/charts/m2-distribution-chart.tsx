@@ -63,7 +63,10 @@ function DistTooltip({
   );
 }
 
-/** Transient demand distribution N(mu, sigma) with the Littlewood markers. */
+/**
+ * Transient demand distribution N(mu, sigma) — one viridian curve, the
+ * Littlewood markers as hairlines: μ dashed gray, y* brass, C brick.
+ */
 export function M2DistributionChart({ result }: { result: M2Result }) {
   const chart = useChartTheme();
 
@@ -90,13 +93,14 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
     <div className="h-[280px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={points} margin={{ top: 12, right: 12, left: 4, bottom: 0 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
           <XAxis
             type="number"
             dataKey="x"
             domain={domain}
+            tickCount={5}
             tickFormatter={(v: number) => formatNumber(v)}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
           />
@@ -104,35 +108,35 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
           <Tooltip content={<DistTooltip mu={result.mu} sigma={result.sigma} />} />
           <ReferenceLine
             x={result.mu}
-            stroke={chart.axis}
+            stroke={chart.neutral}
             strokeDasharray="2 3"
-            label={{ value: `μ = ${result.mu}`, position: "insideTopLeft", fill: chart.axis, fontSize: 11 }}
+            label={{ value: `μ = ${result.mu}`, position: "insideTopLeft", fill: chart.neutral, fontSize: 10 }}
           />
           <ReferenceLine
             x={result.y_star}
-            stroke={chart.series[2]}
+            stroke={chart.brass}
             strokeDasharray="5 4"
             label={{
               value: `y* = ${result.y_star}`,
               position: "insideTopRight",
-              fill: chart.series[2],
-              fontSize: 11,
+              fill: chart.brass,
+              fontSize: 10,
             }}
           />
           <ReferenceLine
             x={result.capacity}
-            stroke={chart.series[5]}
+            stroke={chart.negative}
             label={{
               value: `C = ${result.capacity}`,
               position: "insideBottomRight",
-              fill: chart.series[5],
-              fontSize: 11,
+              fill: chart.negative,
+              fontSize: 10,
             }}
           />
           <Line
             type="monotone"
             dataKey="density"
-            stroke={chart.series[0]}
+            stroke={chart.viridian}
             strokeWidth={2}
             dot={false}
             name="Density"

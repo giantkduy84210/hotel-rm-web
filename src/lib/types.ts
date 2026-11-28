@@ -57,6 +57,63 @@ export interface OlapResponse {
   available_segments: string[];
 }
 
+export interface DayOfWeekRow {
+  day: string;
+  avg_rooms: number;
+}
+
+export interface DayOfWeekResponse {
+  rows: DayOfWeekRow[];
+}
+
+export interface GroupTransientRow {
+  season: string;
+  group_revenue: number;
+  transient_revenue: number;
+  total_revenue: number;
+  group_pct: number | null;
+  transient_pct: number | null;
+}
+
+export interface GroupTransientResponse {
+  rows: GroupTransientRow[];
+}
+
+export interface LeadTimeRow {
+  segment: string;
+  median_lead_days: number;
+  bookings: number;
+}
+
+export interface LeadTimeResponse {
+  rows: LeadTimeRow[];
+}
+
+export interface ShowupRow {
+  season: string;
+  n_onbooks: number;
+  n_showed: number;
+  showup_pct: number;
+}
+
+export interface ShowupResponse {
+  cutoff_days: number;
+  rows: ShowupRow[];
+}
+
+export interface SeasonalSummaryRow {
+  season: string;
+  avg_occ_pct: number;
+  peak_month: string;
+  peak_occ_pct: number;
+  trough_month: string;
+  trough_occ_pct: number;
+}
+
+export interface SeasonalSummaryResponse {
+  rows: SeasonalSummaryRow[];
+}
+
 export interface ForecastPoint {
   date: string;
   rooms: number;
@@ -255,4 +312,86 @@ export interface ModelCatalogEntry {
   limitations: string;
   method: string;
   version: string;
+}
+
+/* ── OLAP Explorer (star-schema operations) ─────────────────── */
+
+export type RollupLevel = "month" | "quarter" | "year";
+export type OlapMeasure = "revenue" | "nights" | "adr";
+
+export interface RollupRow {
+  period: string;
+  value: number | null;
+}
+
+export interface RollupResponse {
+  hotel: string;
+  level: RollupLevel;
+  measure: OlapMeasure;
+  rows: RollupRow[];
+}
+
+export interface DrilldownRow {
+  segment: string;
+  room_nights: number;
+  revenue: number;
+  adr: number | null;
+}
+
+export interface DrilldownResponse {
+  hotel: string;
+  month: string | null;
+  months: string[];
+  rows: DrilldownRow[];
+}
+
+export interface SliceRow {
+  month: string;
+  room_nights: number;
+  revenue: number;
+  adr: number | null;
+}
+
+export interface SliceResponse {
+  hotel: string;
+  segment: string | null;
+  available_segments: string[];
+  measure: OlapMeasure;
+  rows: SliceRow[];
+  slice_total_nights: number;
+  slice_total_revenue: number;
+  property_total_nights: number;
+}
+
+export interface DiceCell {
+  room_type: string;
+  month: string;
+  revenue: number;
+  room_nights: number;
+}
+
+export interface DiceResponse {
+  hotel: string;
+  season: string | null;
+  year: number | null;
+  available_seasons: string[];
+  available_years: number[];
+  months: string[];
+  room_types: string[];
+  cells: DiceCell[];
+  row_totals: Record<string, number>;
+  col_totals: Record<string, number>;
+  grand_total: number;
+}
+
+export interface CubeRow {
+  hotel: string;
+  season: string;
+  year: number;
+  room_nights: number;
+  revenue: number;
+}
+
+export interface CubeResponse {
+  rows: CubeRow[];
 }

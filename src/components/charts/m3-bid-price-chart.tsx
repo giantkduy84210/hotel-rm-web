@@ -36,7 +36,7 @@ function BidPriceTooltip({
   return <ChartTooltip title={formatDateShort(String(label))} items={items} />;
 }
 
-/** Bid prices (capacity duals) by night, grouped per room type. */
+/** Bid prices (capacity duals) by night — grouped per room type, muted ramp. */
 export function M3BidPriceChart({ bidPrices }: { bidPrices: M3BidPrice[] }) {
   const chart = useChartTheme();
 
@@ -56,7 +56,7 @@ export function M3BidPriceChart({ bidPrices }: { bidPrices: M3BidPrice[] }) {
 
   if (data.length === 0) {
     return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
+      <p className="py-12 text-center text-[13px] text-ink-secondary">
         No binding capacity constraints in this window — every bid price is zero,
         so spare capacity remains after accepting the optimal offer set.
       </p>
@@ -67,27 +67,32 @@ export function M3BidPriceChart({ bidPrices }: { bidPrices: M3BidPrice[] }) {
     <div className="h-[300px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
           <XAxis
             dataKey="date"
             tickFormatter={(v: string) => formatDateShort(v)}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
             minTickGap={30}
           />
           <YAxis
+            tickCount={4}
             tickFormatter={(v: number) => formatEuro(v, { decimals: 0 })}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={false}
             width={48}
           />
-          <Tooltip content={<BidPriceTooltip />} cursor={{ fill: chart.grid, opacity: 0.35 }} />
+          <Tooltip content={<BidPriceTooltip />} cursor={{ fill: chart.grid, opacity: 0.5 }} />
           <Legend
-            iconType="circle"
+            iconType="square"
             iconSize={8}
-            wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
+            wrapperStyle={{
+              fontSize: 11,
+              paddingTop: 8,
+              fontFamily: "var(--font-plex-mono), monospace",
+            }}
           />
           {types.map((t, i) => (
             <Bar
@@ -95,8 +100,8 @@ export function M3BidPriceChart({ bidPrices }: { bidPrices: M3BidPrice[] }) {
               dataKey={t}
               name={`Type ${t}`}
               fill={chart.series[i % chart.series.length]}
-              radius={[3, 3, 0, 0]}
-              maxBarSize={22}
+              radius={[1, 1, 0, 0]}
+              maxBarSize={20}
             />
           ))}
         </BarChart>

@@ -135,8 +135,9 @@ function ProfitTooltip({
 }
 
 /**
- * Expected profit pi(B) around the optimal booking limit B*, with the
- * capacity and B* markers annotated. Mirrors the backend formula exactly.
+ * Expected profit pi(B) around B* — one viridian curve, capacity as a
+ * dashed brass hairline, the optimum pinned with a brass reference dot.
+ * Mirrors the backend formula exactly.
  */
 export function M4ProfitCurve({
   capacity,
@@ -177,14 +178,15 @@ export function M4ProfitCurve({
     <div className="h-[320px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 24, right: 24, left: 0, bottom: 8 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
           <XAxis
             dataKey="b"
             type="number"
             domain={["dataMin", "dataMax"]}
             allowDecimals={false}
+            tickCount={6}
             tickFormatter={(v: number) => formatNumber(v)}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
             label={{
@@ -192,12 +194,13 @@ export function M4ProfitCurve({
               position: "insideBottom",
               offset: -4,
               fill: chart.axis,
-              fontSize: 11,
+              fontSize: 10,
             }}
           />
           <YAxis
+            tickCount={4}
             tickFormatter={(v: number) => formatEuro(v, { compact: true })}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={false}
             width={56}
@@ -208,36 +211,36 @@ export function M4ProfitCurve({
           />
           <ReferenceLine
             x={capacity}
-            stroke={chart.series[2]}
+            stroke={chart.brass}
             strokeDasharray="5 4"
             label={{
               value: `Capacity ${formatNumber(capacity)}`,
               position: "insideTopLeft",
-              fill: chart.series[2],
-              fontSize: 11,
+              fill: chart.brass,
+              fontSize: 10,
             }}
           />
           <Line
             type="monotone"
             dataKey="profit"
             name="Expected profit"
-            stroke={chart.series[0]}
-            strokeWidth={2.5}
+            stroke={chart.viridian}
+            strokeWidth={2.25}
             dot={false}
-            activeDot={{ r: 4 }}
+            activeDot={{ r: 4, fill: chart.brass, stroke: chart.paper, strokeWidth: 1.5 }}
           />
           <ReferenceDot
             x={bStar}
             y={profitAtBStar}
-            r={6}
-            fill={chart.series[3]}
-            stroke="var(--background, #fff)"
+            r={5.5}
+            fill={chart.brass}
+            stroke={chart.paper}
             strokeWidth={2}
             label={{
               value: `B* = ${formatNumber(bStar)}`,
               position: "top",
-              fill: chart.series[3],
-              fontSize: 12,
+              fill: chart.brass,
+              fontSize: 11,
               fontWeight: 600,
             }}
           />

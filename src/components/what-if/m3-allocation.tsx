@@ -1,28 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarRange, Layers, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { runM3 } from "@/lib/api";
 import type { Hotel, M3Offer, M3Result } from "@/lib/types";
 import { formatEuro, formatDate, formatDateShort, formatNumber } from "@/lib/format";
 import { ROOM_TYPES } from "@/lib/seasons";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { HotelSelect } from "@/components/hotel-select";
-import { KpiCard } from "@/components/kpi-card";
+import { LedgerCell, LedgerStrip } from "@/components/ledger";
 import { ErrorNote } from "@/components/error-note";
-import { ChartSkeleton, KpiGridSkeleton, TableSkeleton } from "@/components/loading";
+import { SectionHeading } from "@/components/section-heading";
+import { ChartSkeleton, LedgerSkeleton, TableSkeleton } from "@/components/loading";
 import { M3BidPriceChart } from "@/components/charts/m3-bid-price-chart";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -38,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "cn";
 
 const DEFAULT_OFFERS: M3Offer[] = [
   { arrival: "2017-08-07", nights: 5, rooms: 12, room_type: "A", rate: 108 },
@@ -88,23 +82,26 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
   const validWindow = startDate <= endDate && offers.length > 0;
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-1 h-fit">
-        <CardHeader>
-          <CardTitle className="text-base">Competing group offers</CardTitle>
-          <CardDescription>
-            Mixed-integer LP over the window, with M1 forecasts as demand bounds
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
+    <div className="space-y-8">
+      <SectionHeading
+        number="03"
+        title="Allocation"
+        description="Mixed-integer LP over the window, with M1 forecasts as demand bounds — accepts the revenue-maximising offer set and prices every binding room-night"
+      />
+
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[360px_minmax(0,1fr)]">
+        {/* ── Control rail ────────────────────────────────────── */}
+        <aside className="desk-panel h-fit space-y-6 p-5">
           <div className="space-y-2">
-            <Label>Hotel</Label>
+            <Label className="text-[13px]">Hotel</Label>
             <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} className="w-full" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="m3-start">Start date</Label>
+              <Label htmlFor="m3-start" className="text-[13px]">
+                Start date
+              </Label>
               <Input
                 id="m3-start"
                 type="date"
@@ -115,7 +112,9 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="m3-end">End date</Label>
+              <Label htmlFor="m3-end" className="text-[13px]">
+                End date
+              </Label>
               <Input
                 id="m3-end"
                 type="date"
@@ -127,9 +126,14 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
             </div>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2.5 border-t border-hairline pt-5">
             <div className="flex items-center justify-between">
-              <Label>Offers ({offers.length})</Label>
+              <Label className="text-[13px]">
+                Offers
+                <span className="ml-1.5 font-mono text-ink-secondary">
+                  ({offers.length})
+                </span>
+              </Label>
               <Button
                 variant="outline"
                 size="sm"
@@ -144,13 +148,11 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
               {offers.map((offer, i) => (
                 <div
                   key={i}
-                  className="rounded-lg border p-3"
+                  className="border border-hairline p-3"
                   data-testid={`offer-${i}`}
                 >
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      Offer {i + 1}
-                    </span>
+                    <span className="micro-label">Offer {i + 1}</span>
                     <Button
                       variant="ghost"
                       size="icon-xs"
@@ -164,7 +166,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <Label className="text-[11px]" htmlFor={`offer-arrival-${i}`}>
+                      <Label className="text-[11.5px] text-ink-secondary" htmlFor={`offer-arrival-${i}`}>
                         Arrival
                       </Label>
                       <Input
@@ -179,7 +181,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px]" htmlFor={`offer-nights-${i}`}>
+                      <Label className="text-[11.5px] text-ink-secondary" htmlFor={`offer-nights-${i}`}>
                         Nights
                       </Label>
                       <Input
@@ -194,7 +196,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px]" htmlFor={`offer-rooms-${i}`}>
+                      <Label className="text-[11.5px] text-ink-secondary" htmlFor={`offer-rooms-${i}`}>
                         Rooms
                       </Label>
                       <Input
@@ -209,7 +211,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-[11px]" htmlFor={`offer-rate-${i}`}>
+                      <Label className="text-[11.5px] text-ink-secondary" htmlFor={`offer-rate-${i}`}>
                         Rate €
                       </Label>
                       <Input
@@ -224,7 +226,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       />
                     </div>
                     <div className="col-span-2 space-y-1">
-                      <Label className="text-[11px]">Room type</Label>
+                      <Label className="text-[11.5px] text-ink-secondary">Room type</Label>
                       <Select
                         value={offer.room_type}
                         onValueChange={(v) => updateOffer(i, { room_type: String(v) })}
@@ -248,171 +250,149 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
           </div>
 
           <Button
+            variant="brass"
             size="lg"
-            className="h-12 w-full text-base font-semibold shadow-sm"
+            className="w-full"
             onClick={run}
             disabled={running || !hydrated || !validWindow}
           >
             {running ? (
-              <RefreshCw className="size-5 animate-spin" />
+              <RefreshCw className="size-4 animate-spin" />
             ) : (
-              <Play className="size-5" />
+              <Play className="size-4" />
             )}
             {running ? "Solving LP…" : "Solve allocation"}
           </Button>
           {!validWindow ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[12px] text-ink-secondary">
               Add at least one offer and make sure the end date is on or after the
               start date.
             </p>
           ) : null}
 
           {error ? <ErrorNote message={error} /> : null}
-        </CardContent>
-      </Card>
+        </aside>
 
-      <div className="space-y-4 lg:col-span-2">
-        {!result && !running ? (
-          <Card className="h-full">
-            <CardContent className="flex h-full min-h-[320px] flex-col items-center justify-center gap-2 text-center">
-              <Layers className="size-10 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">
-                Enter the competing offers on the left and press “Solve
-                allocation”.
+        {/* ── Results ───────────────────────────────────────────── */}
+        <div className="space-y-10">
+          {!result && !running ? (
+            <div className="flex flex-col items-start gap-2 border-t border-hairline-strong pt-6">
+              <p className="font-display text-[18px] font-medium text-ink">
+                Competing offers go on the left
               </p>
-              <p className="max-w-md text-xs text-muted-foreground">
-                M3 solves a mixed-integer LP that accepts the revenue-maximising
-                offer set and reports the shadow price of every binding
-                room-night (the bid price).
+              <p className="max-w-xl text-[13.5px] leading-relaxed text-ink-secondary">
+                Enter the offers and press “Solve allocation”. M3 solves a
+                mixed-integer LP that accepts the revenue-maximising offer set and
+                reports the shadow price of every binding room-night (the bid
+                price).
               </p>
-            </CardContent>
-          </Card>
-        ) : null}
-
-        {result ? (
-          <>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <KpiCard
-                title="Optimal revenue"
-                value={formatEuro(result.optimal_revenue)}
-                sub="Objective value Z* of the LP"
-                hint="The maximum total revenue achievable by accepting a subset of the offers — every other combination earns less."
-                icon={Layers}
-              />
-              <KpiCard
-                title="Offers accepted"
-                value={`${result.offers.filter((o) => o.accepted).length} of ${result.offers.length}`}
-                sub="Accepted set of group requests"
-                hint="Which competing group requests the LP accepted — the revenue-maximising combination given capacity."
-                icon={Play}
-              />
-              <KpiCard
-                title="Window"
-                value={`${formatDateShort(result.window[0])} – ${formatDateShort(result.window[1])}`}
-                sub={`${result.hotel} · ${formatNumber(
-                  (new Date(result.window[1]).getTime() -
-                    new Date(result.window[0]).getTime()) /
-                    86_400_000 +
-                    1,
-                )} nights`}
-                hint="The stay window the offers compete over."
-                icon={CalendarRange}
-              />
             </div>
+          ) : null}
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Offer decisions</CardTitle>
-                <CardDescription>
+          {running ? (
+            <>
+              <LedgerSkeleton cells={3} />
+              <TableSkeleton rows={5} />
+              <ChartSkeleton height={300} />
+            </>
+          ) : null}
+
+          {result ? (
+            <>
+              <LedgerStrip cols={3}>
+                <LedgerCell
+                  label="Optimal revenue"
+                  value={formatEuro(result.optimal_revenue)}
+                  dominant
+                  sub="Objective value Z* of the LP"
+                  hint="The maximum total revenue achievable by accepting a subset of the offers — every other combination earns less."
+                />
+                <LedgerCell
+                  label="Offers accepted"
+                  value={`${result.offers.filter((o) => o.accepted).length} of ${result.offers.length}`}
+                  sub="Accepted set of group requests"
+                  hint="Which competing group requests the LP accepted — the revenue-maximising combination given capacity."
+                />
+                <LedgerCell
+                  label="Window"
+                  value={`${formatDateShort(result.window[0])} – ${formatDateShort(result.window[1])}`}
+                  sub={`${result.hotel} · ${formatNumber(
+                    (new Date(result.window[1]).getTime() -
+                      new Date(result.window[0]).getTime()) /
+                      86_400_000 +
+                    1,
+                  )} nights`}
+                  hint="The stay window the offers compete over."
+                />
+              </LedgerStrip>
+
+              <div>
+                <h3 className="font-display text-[18px] font-semibold tracking-tight text-ink">
+                  Offer decisions
+                </h3>
+                <p className="mb-4 mt-1 text-[13px] text-ink-secondary">
                   The LP accepted the revenue-maximising subset of group requests
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="overflow-hidden rounded-lg border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Offer</TableHead>
-                        <TableHead>Arrival</TableHead>
-                        <TableHead className="text-right">Nights</TableHead>
-                        <TableHead className="text-right">Rooms</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead className="text-right">Rate</TableHead>
-                        <TableHead className="text-right">Revenue</TableHead>
-                        <TableHead className="text-right">Decision</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {result.offers.map((row, i) => (
-                        <TableRow key={i}>
-                          <TableCell className="font-medium">#{i + 1}</TableCell>
-                          <TableCell>{formatDate(row.offer.arrival)}</TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {formatNumber(row.offer.nights)}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {formatNumber(row.offer.rooms)}
-                          </TableCell>
-                          <TableCell>{row.offer.room_type}</TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {formatEuro(row.offer.rate, { decimals: 2 })}
-                          </TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {formatEuro(row.revenue)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {row.accepted ? (
-                              <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                                Accepted
-                              </Badge>
-                            ) : (
-                              <Badge variant="outline">Rejected</Badge>
+                </p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Offer</TableHead>
+                      <TableHead>Arrival</TableHead>
+                      <TableHead className="text-right">Nights</TableHead>
+                      <TableHead className="text-right">Rooms</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead className="text-right">Rate</TableHead>
+                      <TableHead className="text-right">Revenue</TableHead>
+                      <TableHead className="text-right">Decision</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {result.offers.map((row, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="font-mono">#{i + 1}</TableCell>
+                        <TableCell className="font-mono">{formatDate(row.offer.arrival)}</TableCell>
+                        <TableCell className="text-right font-mono tabular-nums">
+                          {formatNumber(row.offer.nights)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums">
+                          {formatNumber(row.offer.rooms)}
+                        </TableCell>
+                        <TableCell className="font-mono">{row.offer.room_type}</TableCell>
+                        <TableCell className="text-right font-mono tabular-nums">
+                          {formatEuro(row.offer.rate, { decimals: 2 })}
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums">
+                          {formatEuro(row.revenue)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <span
+                            className={cn(
+                              "font-mono text-[11px] font-medium tracking-[0.04em]",
+                              row.accepted ? "text-up" : "text-ink-muted",
                             )}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </CardContent>
-            </Card>
+                          >
+                            {row.accepted ? "● ACCEPTED" : "○ REJECTED"}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Bid prices by night</CardTitle>
-                <CardDescription>
+              <div>
+                <h3 className="font-display text-[18px] font-semibold tracking-tight text-ink">
+                  Bid prices by night
+                </h3>
+                <p className="mb-4 mt-1 text-[13px] text-ink-secondary">
                   Shadow price of each binding capacity constraint — the marginal
                   value of one more room-night
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
+                </p>
                 <M3BidPriceChart bidPrices={result.bid_prices} />
-              </CardContent>
-            </Card>
-          </>
-        ) : null}
-
-        {running ? (
-          <>
-            <KpiGridSkeleton count={3} />
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Offer decisions</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <TableSkeleton rows={5} />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Bid prices by night</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ChartSkeleton height={300} />
-              </CardContent>
-            </Card>
-          </>
-        ) : null}
+              </div>
+            </>
+          ) : null}
+        </div>
       </div>
     </div>
   );

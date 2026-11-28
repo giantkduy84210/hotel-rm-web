@@ -34,27 +34,32 @@ function MonthlyTooltip({ active, payload }: RechartsTooltipProps) {
   );
 }
 
-/** Monthly revenue bars with the ADR line on a secondary axis. */
+/** Monthly revenue bars (viridian) with the ADR line (brass) above them. */
 export function MonthlyRevenueChart({ data }: { data: MonthlyRow[] }) {
   const chart = useChartTheme();
 
   return (
     <div className="h-[340px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="3 3" vertical={false} />
+        <ComposedChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+          <CartesianGrid
+            stroke={chart.grid}
+            strokeDasharray="2 4"
+            vertical={false}
+          />
           <XAxis
             dataKey="month"
             tickFormatter={(v: string) => formatMonth(v)}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
             minTickGap={30}
           />
           <YAxis
             yAxisId="revenue"
+            tickCount={4}
             tickFormatter={(v: number) => formatEuro(v, { compact: true })}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={false}
             width={56}
@@ -62,34 +67,40 @@ export function MonthlyRevenueChart({ data }: { data: MonthlyRow[] }) {
           <YAxis
             yAxisId="adr"
             orientation="right"
+            tickCount={4}
             tickFormatter={(v: number) => `€${v}`}
-            tick={{ fill: chart.axis, fontSize: 11 }}
+            tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={false}
             width={44}
           />
-          <Tooltip content={<MonthlyTooltip />} cursor={{ fill: chart.grid, opacity: 0.35 }} />
+          <Tooltip content={<MonthlyTooltip />} cursor={{ fill: chart.grid, opacity: 0.5 }} />
           <Legend
-            iconType="circle"
+            iconType="square"
             iconSize={8}
-            wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
+            wrapperStyle={{
+              fontSize: 11,
+              paddingTop: 8,
+              fontFamily: "var(--font-plex-mono), monospace",
+            }}
           />
           <Bar
             yAxisId="revenue"
             dataKey="revenue"
             name="Revenue"
-            fill={chart.series[0]}
-            radius={[3, 3, 0, 0]}
-            maxBarSize={26}
+            fill={chart.viridian}
+            radius={[1, 1, 0, 0]}
+            maxBarSize={22}
           />
           <Line
             yAxisId="adr"
             type="monotone"
             dataKey="adr"
             name="ADR"
-            stroke={chart.series[2]}
-            strokeWidth={2}
+            stroke={chart.brass}
+            strokeWidth={1.75}
             dot={false}
+            activeDot={{ r: 3, fill: chart.brass, stroke: chart.paper, strokeWidth: 1.5 }}
           />
         </ComposedChart>
       </ResponsiveContainer>

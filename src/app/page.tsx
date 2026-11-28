@@ -1,31 +1,35 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { fetchDashboard, fetchDayOfWeek, fetchGroupVsTransient, fetchHotels, fetchLeadTimes, fetchOlap, fetchSeasonalSummary, fetchShowupRates } from "@/lib/api";
+import type {
+  DashboardData,
+  Hotel,
+  OlapLevel,
+  OlapResponse,
+} from "@/lib/types";
 import {
-  BedDouble,
-  CalendarX2,
-  Layers,
-  LineChart as LineChartIcon,
-  Tag,
-} from "lucide-react";
-import { fetchDashboard, fetchHotels, fetchOlap } from "@/lib/api";
-import type { DashboardData, Hotel, OlapLevel, OlapResponse } from "@/lib/types";
-import { formatEuro, formatNumber, formatPercent, isoToDate } from "@/lib/format";
+  formatEuro,
+  formatMonth,
+  formatNumber,
+  formatPercent,
+  isoToDate,
+} from "@/lib/format";
+import { bySeasonOrder } from "@/lib/seasons";
 import { useSelectedHotel } from "@/hooks/use-hotel";
+import { useAnalytic } from "@/hooks/use-analytic";
 import { HotelSelect } from "@/components/hotel-select";
-import { KpiCard } from "@/components/kpi-card";
+import { LedgerCell, LedgerStrip } from "@/components/ledger";
 import { ErrorNote } from "@/components/error-note";
-import { ChartSkeleton, KpiGridSkeleton, TableSkeleton } from "@/components/loading";
+import { SectionHeading, BlockTitle } from "@/components/section-heading";
+import { ChartSkeleton, LedgerSkeleton, TableSkeleton } from "@/components/loading";
 import { MonthlyRevenueChart } from "@/components/charts/monthly-revenue-chart";
 import { SegmentPieChart } from "@/components/charts/segment-pie-chart";
 import { OccupancyScatterChart } from "@/components/charts/occupancy-scatter-chart";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { DayOfWeekChart } from "@/components/charts/day-of-week-chart";
+import { GroupTransientChart } from "@/components/charts/group-transient-chart";
+import { LeadTimeChart } from "@/components/charts/lead-time-chart";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -42,7 +46,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 
 const OLAP_LEVELS: { value: OlapLevel; label: string }[] = [
   { value: "year", label: "Year" },
@@ -73,6 +76,12 @@ export default function DashboardPage() {
   const [olap, setOlap] = useState<OlapResponse | null>(null);
   const [olapLoading, setOlapLoading] = useState(true);
   const [olapError, setOlapError] = useState<string | null>(null);
+
+  const dayOfWeek = useAnalytic(hotel, hydrated, fetchDayOfWeek);
+  const seasonal = useAnalytic(hotel, hydrated, fetchSeasonalSummary);
+  const groupTransient = useAnalytic(hotel, hydrated, fetchGroupVsTransient);
+  const leadTimes = useAnalytic(hotel, hydrated, fetchLeadTimes);
+  const showup = useAnalytic(hotel, hydrated, fetchShowupRates);
 
   useEffect(() => {
     fetchHotels()
@@ -146,19 +155,54 @@ export default function DashboardPage() {
 
   const kpis = dashboard?.kpis;
 
+  /* Sparkline series for the ledger strip — straight from the loaded data. */
+  const sparks = useMemo(() => {
+    const revenue = (dashboard?.monthly ?? []).map((m) => m.revenue ?? 0);
+    const adr = (dashboard?.monthly ?? []).map((m) => m.adr ?? 0);
+    const occupancy = (dashboard?.occupancy ?? [])
+      .filter((o) => o.capacity > 0)
+      .map((o) => (o.rooms / o.capacity) * 100);
+    return { revenue, adr, occupancy };
+  }, [dashboard]);
+
+  /* Decision-context facts for the right rail — derived, never invented. */
+  const context = useMemo(() => {
+    if (!dashboard) return null;
+    const total = dashboard.segments.reduce((acc, s) => acc + (s.revenue ?? 0), 0);
+    const top = [...dashboard.segments]
+      .filter((s) => s.revenue != null)
+      .sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0))[0];
+    const peak = [...dashboard.monthly]
+      .filter((m) => m.revenue != null)
+      .sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0))[0];
+    const revpar =
+      dashboard.kpis.capacity > 0 && dashboard.kpis.nights > 0
+        ? dashboard.kpis.revenue / (dashboard.kpis.capacity * dashboard.kpis.nights)
+        : null;
+    return {
+      topSegment: top,
+      topShare: top && total > 0 ? (top.revenue ?? 0) / total : null,
+      peak,
+      revpar,
+    };
+  }, [dashboard]);
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+    <div className="space-y-14">
+      {/* ── Document header ─────────────────────────────────────── */}
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="font-display text-[32px] font-semibold tracking-tight text-ink">
+            The ledger
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-ink-secondary">
             {activeHotel
               ? `${activeHotel.name} · ${activeHotel.city} · capacity ${formatNumber(activeHotel.capacity)} rooms`
               : "Hotel performance across the full analysis window"}
             {dataWindow ? ` · ${dataWindow}` : ""}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <HotelSelect
             hotels={hotels}
             value={hotel}
@@ -166,125 +210,326 @@ export default function DashboardPage() {
             className="w-full sm:w-[260px]"
           />
         </div>
-      </div>
+      </header>
 
       {dashError ? <ErrorNote message={dashError} /> : null}
 
+      {/* ── Ledger strip ─────────────────────────────────────────── */}
       {dashLoading ? (
-        <KpiGridSkeleton />
+        <LedgerSkeleton cells={4} />
       ) : kpis ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <KpiCard
-            title="Revenue"
+        <LedgerStrip>
+          <LedgerCell
+            label="Revenue"
             value={formatEuro(kpis.revenue)}
+            dominant
             sub="Realised revenue, kept bookings"
             hint="Total room revenue from bookings that were not cancelled, across the whole analysis window."
-            icon={LineChartIcon}
+            sparkline={sparks.revenue}
           />
-          <KpiCard
-            title="ADR"
+          <LedgerCell
+            label="ADR"
             value={formatEuro(kpis.adr, { decimals: 2 })}
             sub="Revenue per kept room-night"
             hint="Average Daily Rate — revenue divided by the number of kept (not cancelled) room-nights."
-            icon={Tag}
+            sparkline={sparks.adr}
           />
-          <KpiCard
-            title="Occupancy"
+          <LedgerCell
+            label="Occupancy"
             value={formatPercent(kpis.occupancy_pct)}
             sub={`Kept nights / ${formatNumber(kpis.capacity)} rooms × ${formatNumber(kpis.nights)} nights`}
             hint="Share of available room-nights that were actually sold. Hover the daily occupancy chart below for night-level detail."
-            icon={BedDouble}
+            sparkline={sparks.occupancy.slice(-120)}
           />
-          <KpiCard
-            title="Cancellation rate"
+          <LedgerCell
+            label="Cancellation rate"
             value={formatPercent(kpis.cancellation_pct)}
             sub="Cancelled share of booking-nights"
             hint="Room-nights cancelled as a share of all booked room-nights — the risk that drives the M4 overbooking policy."
-            icon={CalendarX2}
           />
-        </div>
+        </LedgerStrip>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base">Monthly revenue and ADR</CardTitle>
-            <CardDescription>
-              Realised revenue (bars, left axis) and average daily rate (line, right
-              axis)
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {dashLoading ? (
-              <ChartSkeleton height={340} />
-            ) : dashboard ? (
-              <MonthlyRevenueChart data={dashboard.monthly} />
-            ) : (
-              <p className="py-16 text-center text-sm text-muted-foreground">
-                No monthly data available.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+      {/* ── Hero: monthly ledger + decision rail ──────────────────── */}
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <section aria-labelledby="monthly-heading">
+          <BlockTitle className="mb-1">Monthly revenue and ADR</BlockTitle>
+          <p className="mb-4 text-[13px] text-ink-secondary">
+            Realised revenue in bars (left axis), average daily rate traced in
+            brass above them (right axis)
+          </p>
+          {dashLoading ? (
+            <ChartSkeleton height={340} />
+          ) : dashboard ? (
+            <MonthlyRevenueChart data={dashboard.monthly} />
+          ) : (
+            <p className="py-16 text-center text-[13px] text-ink-secondary">
+              No monthly ledger on file for this property.
+            </p>
+          )}
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Revenue by segment</CardTitle>
-            <CardDescription>Kept booking-nights by market segment</CardDescription>
-          </CardHeader>
-          <CardContent className="h-[420px]">
+        <aside className="space-y-8">
+          <div>
+            <p className="micro-label mb-4 border-t border-hairline-strong pt-3">
+              Decision context
+            </p>
             {dashLoading ? (
-              <ChartSkeleton height={340} />
+              <ChartSkeleton height={240} />
             ) : dashboard && dashboard.segments.length > 0 ? (
               <SegmentPieChart data={dashboard.segments} />
             ) : (
-              <p className="py-16 text-center text-sm text-muted-foreground">
-                No segment data available.
+              <p className="text-[13px] text-ink-secondary">
+                No segment revenue recorded — nothing to break down.
               </p>
             )}
-          </CardContent>
-        </Card>
+          </div>
+
+          {context && !dashLoading ? (
+            <dl className="space-y-3 border-t border-hairline pt-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[12px] text-ink-secondary">RevPAR</dt>
+                <dd className="font-mono text-[13px] font-medium text-ink">
+                  {context.revpar != null
+                    ? formatEuro(context.revpar, { decimals: 2 })
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[12px] text-ink-secondary">
+                  Strongest month
+                </dt>
+                <dd className="font-mono text-[13px] font-medium text-ink">
+                  {context.peak
+                    ? `${formatMonth(context.peak.month)} · ${formatEuro(context.peak.revenue ?? 0, { compact: true })}`
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[12px] text-ink-secondary">
+                  Top segment
+                </dt>
+                <dd className="font-mono text-[13px] font-medium text-ink">
+                  {context.topSegment
+                    ? `${context.topSegment.segment}${context.topShare != null ? ` · ${formatPercent(context.topShare * 100, 0)}` : ""}`
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[12px] text-ink-secondary">
+                  Room-nights on file
+                </dt>
+                <dd className="font-mono text-[13px] font-medium text-ink">
+                  {formatNumber(kpis?.nights ?? 0)}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+        </aside>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Daily occupancy</CardTitle>
-          <CardDescription>
-            Rooms sold as a share of capacity, colored by season (High = Jun–Aug,
-            Shoulder = Mar–May and Sep–Oct, Low = Nov–Feb)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      {/* ── 01 · Occupancy ───────────────────────────────────────── */}
+      <section aria-labelledby="occupancy-heading">
+        <SectionHeading
+          number="01"
+          title="Daily occupancy"
+          description="Rooms sold as a share of capacity, inked by season (High = Jun–Aug, Shoulder = Mar–May and Sep–Oct, Low = Nov–Feb)"
+        />
+        <div className="pt-5">
           {dashLoading ? (
             <ChartSkeleton height={320} />
           ) : dashboard && dashboard.occupancy.length > 0 ? (
             <OccupancyScatterChart data={dashboard.occupancy} />
           ) : (
-            <p className="py-16 text-center text-sm text-muted-foreground">
-              No occupancy data available.
+            <p className="py-16 text-center text-[13px] text-ink-secondary">
+              No occupancy history on file.
             </p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Layers className="size-4 text-primary" />
-            OLAP analysis
-          </CardTitle>
-          <CardDescription>
-            Slice and dice revenue, kept room-nights and ADR straight from the
-            room-night fact table — choose how to roll up and which segment to
-            focus on.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-3 rounded-lg border bg-muted/40 p-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Aggregate by</Label>
+      {/* ── 02 · Weekly rhythm ───────────────────────────────────── */}
+      <section aria-labelledby="rhythm-heading">
+        <SectionHeading
+          number="02"
+          title="Weekly rhythm"
+          description="How the house fills across the week, and how each season reads at its best and worst — Saturdays run the fullest, Sundays are the soft spot"
+        />
+        <div className="grid grid-cols-1 gap-10 pt-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div>
+            <BlockTitle className="mb-3">Average rooms sold by weekday</BlockTitle>
+            {dayOfWeek.error ? <ErrorNote message={dayOfWeek.error} /> : null}
+            {dayOfWeek.loading ? (
+              <ChartSkeleton height={300} />
+            ) : dayOfWeek.data && dayOfWeek.data.rows.length > 0 ? (
+              <DayOfWeekChart data={dayOfWeek.data.rows} />
+            ) : (
+              <p className="py-16 text-center text-[13px] text-ink-secondary">
+                No day-of-week pattern available.
+              </p>
+            )}
+          </div>
+          <div>
+            <BlockTitle className="mb-3">Seasonal summary</BlockTitle>
+            {seasonal.error ? <ErrorNote message={seasonal.error} /> : null}
+            {seasonal.loading ? (
+              <TableSkeleton rows={4} />
+            ) : seasonal.data && seasonal.data.rows.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Season</TableHead>
+                    <TableHead className="text-right">Avg occupancy</TableHead>
+                    <TableHead>Peak month</TableHead>
+                    <TableHead>Trough month</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {bySeasonOrder(seasonal.data.rows).map((row) => (
+                    <TableRow key={row.season}>
+                      <TableCell className="font-medium">{row.season}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {formatPercent(row.avg_occ_pct)}
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums">
+                        {formatMonth(row.peak_month)} ·{" "}
+                        <span className="font-medium">
+                          {formatPercent(row.peak_occ_pct)}
+                        </span>
+                      </TableCell>
+                      <TableCell className="font-mono tabular-nums">
+                        {formatMonth(row.trough_month)} ·{" "}
+                        <span className="font-medium">
+                          {formatPercent(row.trough_occ_pct)}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="py-12 text-center text-[13px] text-ink-secondary">
+                No seasonal summary available.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* ── 03 · Mix & booking window ───────────────────────────── */}
+      <section aria-labelledby="mix-heading">
+        <SectionHeading
+          number="03"
+          title="Mix and booking window"
+          description="Where the revenue comes from and how early it commits — group business peaks in the shoulder season and blocks rooms months ahead"
+        />
+        <div className="grid grid-cols-1 gap-10 pt-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div>
+            <BlockTitle className="mb-3">
+              Group vs transient revenue by season
+            </BlockTitle>
+            {groupTransient.error ? (
+              <ErrorNote message={groupTransient.error} />
+            ) : null}
+            {groupTransient.loading ? (
+              <ChartSkeleton height={300} />
+            ) : groupTransient.data &&
+              groupTransient.data.rows.length > 0 ? (
+              <GroupTransientChart data={groupTransient.data.rows} />
+            ) : (
+              <p className="py-16 text-center text-[13px] text-ink-secondary">
+                No group versus transient split available.
+              </p>
+            )}
+          </div>
+          <div>
+            <BlockTitle className="mb-3">Booking lead time by segment</BlockTitle>
+            {leadTimes.error ? <ErrorNote message={leadTimes.error} /> : null}
+            {leadTimes.loading ? (
+              <ChartSkeleton height={300} />
+            ) : leadTimes.data && leadTimes.data.rows.length > 0 ? (
+              <LeadTimeChart data={leadTimes.data.rows} />
+            ) : (
+              <p className="py-16 text-center text-[13px] text-ink-secondary">
+                No lead time data available.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* ── 04 · Overbooking inputs ─────────────────────────────── */}
+      <section aria-labelledby="showup-heading">
+        <SectionHeading
+          number="04"
+          title="Show-up rate by season"
+          description={`Share of ${hotel}&rsquo;s on-the-books bookings at cut-off h = 7 days before arrival that finally showed up — computed by the same estimator the M4 overbooking model uses`}
+        />
+        <div className="pt-5">
+          {showup.error ? <ErrorNote message={showup.error} /> : null}
+          {showup.loading ? (
+            <TableSkeleton rows={4} />
+          ) : showup.data && showup.data.rows.length > 0 ? (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Season</TableHead>
+                    <TableHead className="text-right">
+                      On the books (h = {showup.data.cutoff_days}d)
+                    </TableHead>
+                    <TableHead className="text-right">Showed up</TableHead>
+                    <TableHead className="text-right">Show-up rate</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {bySeasonOrder(showup.data.rows).map((row) => (
+                    <TableRow key={row.season}>
+                      <TableCell className="font-medium">{row.season}</TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {formatNumber(row.n_onbooks)}
+                      </TableCell>
+                      <TableCell className="text-right font-mono tabular-nums">
+                        {formatNumber(row.n_showed)}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-medium tabular-nums">
+                        {formatPercent(row.showup_pct)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <p className="mt-3 text-[12px] text-ink-secondary">
+                The M4 overbooking model derives its booking limit from these
+                probabilities — a lower show-up rate justifies more overbooking
+                headroom. Compare hotels by switching the selector above.
+              </p>
+            </>
+          ) : (
+            <p className="py-12 text-center text-[13px] text-ink-secondary">
+              No show-up data available for this property.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* ── 05 · Slice & dice ───────────────────────────────────── */}
+      <section aria-labelledby="olap-heading">
+        <SectionHeading
+          number="05"
+          title="Slice and dice"
+          description="Revenue, kept room-nights and ADR straight from the room-night fact table — choose how to roll up and which segment to focus on"
+          aside={
+            <div className="flex items-center gap-3">
+              <Label htmlFor="olap-level" className="text-[12px] text-ink-secondary">
+                Aggregate by
+              </Label>
               <Select value={level} onValueChange={(v) => { if (v) setLevel(v); }}>
-                <SelectTrigger className="h-10 w-full font-medium" aria-label="Aggregation level">
+                <SelectTrigger
+                  id="olap-level"
+                  className="h-8 w-[110px] font-medium"
+                  aria-label="Aggregation level"
+                >
                   <SelectValue placeholder="Level" />
                 </SelectTrigger>
                 <SelectContent>
@@ -295,14 +540,18 @@ export default function DashboardPage() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Market segment</Label>
+              <Label htmlFor="olap-segment" className="text-[12px] text-ink-secondary">
+                Segment
+              </Label>
               <Select
                 value={segment}
                 onValueChange={(v) => setSegment(v ?? "all")}
               >
-                <SelectTrigger className="h-10 w-full font-medium" aria-label="Market segment">
+                <SelectTrigger
+                  id="olap-segment"
+                  className="h-8 w-[150px] font-medium"
+                  aria-label="Market segment"
+                >
                   <SelectValue placeholder="All segments" />
                 </SelectTrigger>
                 <SelectContent>
@@ -315,16 +564,17 @@ export default function DashboardPage() {
                 </SelectContent>
               </Select>
             </div>
-          </div>
-
+          }
+        />
+        <div className="pt-5">
           {olapError ? <ErrorNote message={olapError} /> : null}
           {olapLoading ? (
             <TableSkeleton rows={6} />
           ) : olap && olap.rows.length > 0 ? (
             <>
-              <div className="max-h-72 overflow-y-auto rounded-lg border">
+              <div className="max-h-72 overflow-y-auto">
                 <Table>
-                  <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur">
+                  <TableHeader className="sticky top-0 z-10 bg-background">
                     <TableRow>
                       <TableHead>
                         {level === "year"
@@ -344,13 +594,13 @@ export default function DashboardPage() {
                         <TableCell className="font-medium">
                           {periodLabel(row.period)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">
+                        <TableCell className="text-right font-mono tabular-nums">
                           {formatEuro(row.revenue)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">
+                        <TableCell className="text-right font-mono tabular-nums">
                           {formatNumber(row.kept_nights)}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">
+                        <TableCell className="text-right font-mono tabular-nums">
                           {formatEuro(row.adr, { decimals: 2 })}
                         </TableCell>
                       </TableRow>
@@ -358,10 +608,8 @@ export default function DashboardPage() {
                   </TableBody>
                 </Table>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs text-muted-foreground">
-                  Available segments:
-                </span>
+              <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                <span className="micro-label mr-1">Segments on file</span>
                 {olap.available_segments.map((s) => (
                   <Badge
                     key={s}
@@ -374,12 +622,12 @@ export default function DashboardPage() {
               </div>
             </>
           ) : (
-            <p className="py-12 text-center text-sm text-muted-foreground">
+            <p className="py-12 text-center text-[13px] text-ink-secondary">
               No rows for this level and segment combination.
             </p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }
