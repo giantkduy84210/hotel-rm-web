@@ -12,12 +12,14 @@ export interface AnalyticState<T> {
  * Fetch a per-hotel analytical dataset, mirroring the loading/error handling
  * the dashboard already uses for its main query. The fetcher must be a stable
  * reference (module-level api.ts function) so the effect only re-runs when
- * the hotel selection changes.
+ * the hotel selection changes. An optional refreshKey forces a re-fetch
+ * (used by the dashboard's Refresh button) without remounting the page.
  */
 export function useAnalytic<T>(
   hotel: string,
   hydrated: boolean,
   fetcher: (hotel: string) => Promise<T>,
+  refreshKey: number = 0,
 ): AnalyticState<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,7 +47,7 @@ export function useAnalytic<T>(
     return () => {
       cancelled = true;
     };
-  }, [hotel, hydrated, fetcher]);
+  }, [hotel, hydrated, fetcher, refreshKey]);
 
   return { data, loading, error };
 }

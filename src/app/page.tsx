@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarRange, Database, LineChart, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, CalendarRange, Database, LineChart, RefreshCw, SlidersHorizontal } from "lucide-react";
 import {
   fetchDashboard,
   fetchDayOfWeek,
@@ -48,6 +48,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { cn } from "cn";
 
 /** Percent change vs a comparison period — shown on the KPI cards. */
 function pctDelta(current: number | null, previous: number | null): StatDelta | undefined {
@@ -87,11 +88,14 @@ export default function DashboardPage() {
   const [dashLoading, setDashLoading] = useState(true);
   const [dashError, setDashError] = useState<string | null>(null);
 
-  const dayOfWeek = useAnalytic(hotel, hydrated, fetchDayOfWeek);
-  const seasonal = useAnalytic(hotel, hydrated, fetchSeasonalSummary);
-  const groupTransient = useAnalytic(hotel, hydrated, fetchGroupVsTransient);
-  const leadTimes = useAnalytic(hotel, hydrated, fetchLeadTimes);
-  const showup = useAnalytic(hotel, hydrated, fetchShowupRates);
+  /* Bumped by the Refresh button — re-queries the warehouse in place. */
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const dayOfWeek = useAnalytic(hotel, hydrated, fetchDayOfWeek, refreshKey);
+  const seasonal = useAnalytic(hotel, hydrated, fetchSeasonalSummary, refreshKey);
+  const groupTransient = useAnalytic(hotel, hydrated, fetchGroupVsTransient, refreshKey);
+  const leadTimes = useAnalytic(hotel, hydrated, fetchLeadTimes, refreshKey);
+  const showup = useAnalytic(hotel, hydrated, fetchShowupRates, refreshKey);
 
   useEffect(() => {
     fetchHotels()
@@ -121,7 +125,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [hotel, hydrated]);
+  }, [hotel, hydrated, refreshKey]);
 
   const dataWindow = useMemo(() => {
     const dates = dashboard?.occupancy ?? [];
@@ -139,6 +143,15 @@ export default function DashboardPage() {
 
   /* Months in the analysis window (Jul 2015 – Aug 2017 = 26), not the
      monthly row count — fact_room_night spills a sliver past the window. */
+  /* True while any dataset on the page is loading — drives the Refresh spin. */
+  const refreshing =
+    dashLoading ||
+    dayOfWeek.loading ||
+    seasonal.loading ||
+    groupTransient.loading ||
+    leadTimes.loading ||
+    showup.loading;
+
   const monthsCount = useMemo(() => {
     const dates = dashboard?.occupancy ?? [];
     if (dates.length < 2) return dashboard?.monthly.length ?? 0;
@@ -272,6 +285,18 @@ export default function DashboardPage() {
                 <span className="whitespace-nowrap">{monthsCount} months</span>
               </div>
             ) : null}
+            <button
+              type="button"
+              onClick={() => setRefreshKey((k) => k + 1)}
+              disabled={refreshing}
+              aria-label="Refresh data"
+              title="Refresh — re-query the warehouse now"
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-colors hover:bg-muted/60 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={cn("size-4", refreshing && "animate-spin")}
+              />
+            </button>
           </>
         }
       />
