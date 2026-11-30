@@ -126,6 +126,11 @@ export interface M1Result {
   horizon: number;
   forecast: ForecastPoint[];
   total_rooms: number;
+  /** The KPI fact_scenario_run logs (total forecast rooms). */
+  headline_kpi: number;
+  /** Non-fatal notices, e.g. the auto method falling back to Holt-Winters
+   *  when no backtest winner is stored. */
+  warnings: string[];
 }
 
 export interface M1Params {
@@ -152,6 +157,11 @@ export interface M2Result {
   breakeven_rate: number;
   transient_share: number;
   season: string;
+  /** The KPI fact_scenario_run logs (total revenue difference). */
+  headline_kpi: number;
+  /** Non-fatal notices, e.g. sigma falling back to the hard-coded default
+   *  when no backtest is stored. */
+  warnings: string[];
 }
 
 export interface M2Params {
@@ -191,6 +201,10 @@ export interface M3Result {
   offers: M3OfferResult[];
   accepted_ids: number[];
   bid_prices: M3BidPrice[];
+  /** The KPI fact_scenario_run logs (optimal revenue). */
+  headline_kpi: number;
+  /** Non-fatal notices, e.g. a room type priced by the fallback rate. */
+  warnings: string[];
 }
 
 export interface M3Params {
@@ -228,6 +242,10 @@ export interface M4Result {
     walk_prob: number;
     walk_mean: number;
   };
+  /** The KPI fact_scenario_run logs (the booking limit B*). */
+  headline_kpi: number;
+  /** Reserved for future non-fatal notices (currently always empty). */
+  warnings: string[];
 }
 
 export interface M4Params {
@@ -269,6 +287,11 @@ interface M5Common {
   baseline: { occ_0: number; ADR_0: number; RevPAR_0: number };
   target_revpar: number;
   target_uplift: number;
+  /** The KPI fact_scenario_run logs (the required ADR; null when the
+   *  target is unreachable). */
+  headline_kpi: number | null;
+  /** Reserved for future non-fatal notices (currently always empty). */
+  warnings: string[];
 }
 
 export interface M5ReachableResult extends M5Common {
