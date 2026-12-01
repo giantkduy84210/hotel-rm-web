@@ -68,8 +68,10 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const rate = Number(rateInput);
-  const rateValid = Number.isFinite(rate) && rate > 0;
+  const rateTyped = Number(rateInput);
+  const rate = Math.min(1000, Math.max(1, rateTyped));
+  const rateClamped = Number.isFinite(rateTyped) && rate !== rateTyped;
+  const rateValid = Number.isFinite(rateTyped) && rateTyped > 0;
 
   /* Live context for the arrival date and the group rate. */
   const arrivalInfo = useMemo(() => arrivalContext(arrival), [arrival]);
@@ -213,6 +215,11 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               onChange={(e) => setRateInput(e.target.value)}
             />
             <p className="text-xs text-muted-foreground">per room, per night</p>
+            {rateClamped ? (
+              <p className="text-xs text-muted-foreground">
+                Group rate is capped at 1–1000 € per night — running {rate} €.
+              </p>
+            ) : null}
             {benchmark ? (
               <p className="text-xs text-muted-foreground">
                 Your normal rate for these dates:{" "}

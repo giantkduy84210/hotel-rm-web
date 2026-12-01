@@ -300,7 +300,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                         max={200}
                         value={offer.rooms}
                         onChange={(e) =>
-                          updateOffer(i, { rooms: Math.max(1, Number(e.target.value) || 1) })
+                          updateOffer(i, { rooms: Math.min(200, Math.max(1, Number(e.target.value) || 1)) })
                         }
                       />
                     </div>
