@@ -196,9 +196,11 @@ export function fetchSeasonalSummary(hotel: string): Promise<SeasonalSummaryResp
 export function fetchRuns(
   modelId?: string,
   limit = 50,
+  includeTests = false,
 ): Promise<RunRecord[]> {
   const qs = new URLSearchParams({ limit: String(limit) });
   if (modelId) qs.set("model_id", modelId);
+  if (includeTests) qs.set("include_tests", "true");
   return request<RunRecord[]>(`/api/runs?${qs.toString()}`);
 }
 

@@ -142,6 +142,7 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modelFilter, setModelFilter] = useState("all");
+  const [includeTests, setIncludeTests] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -155,6 +156,7 @@ export default function HistoryPage() {
         const data = await fetchRuns(
           modelFilter === "all" ? undefined : modelFilter,
           50,
+          includeTests,
         );
         if (cancelled) return;
         setRuns(data);
@@ -170,7 +172,7 @@ export default function HistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [modelFilter, refreshKey]);
+  }, [modelFilter, includeTests, refreshKey]);
 
   const toggleSelected = (index: number) => {
     setSelected((prev) => {
@@ -199,9 +201,20 @@ export default function HistoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Run history"
-        subtitle={runs.length > 0 ? `${runs.length} runs` : undefined}
+        subtitle={runs.length > 0 ? `latest ${runs.length} runs` : undefined}
         actions={
           <>
+            <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground">
+              <Checkbox
+                checked={includeTests}
+                onCheckedChange={(v) => {
+                  setIncludeTests(v === true);
+                  setSelected(new Set());
+                }}
+                aria-label="Include test runs"
+              />
+              Include test runs
+            </label>
             <Select
               value={modelFilter}
               onValueChange={(v) => {
