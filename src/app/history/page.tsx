@@ -266,7 +266,7 @@ export default function HistoryPage() {
             </p>
           ) : (
             <Table>
-              <TableHeader className="sticky top-14 z-10 bg-card">
+              <TableHeader>
                 <TableRow>
                   <TableHead className="w-8">
                     <span className="sr-only">Compare</span>
