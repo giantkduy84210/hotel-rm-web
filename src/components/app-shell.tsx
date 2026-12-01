@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
+  BookOpen,
   Boxes,
   History,
   LayoutDashboard,
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { href: "/olap", label: "OLAP", icon: Boxes },
   { href: "/what-if", label: "What-if", icon: SlidersHorizontal },
   { href: "/history", label: "History", icon: History },
+  { href: "/models", label: "Models", icon: BookOpen },
 ] as const;
 
 function ApiStatus() {
