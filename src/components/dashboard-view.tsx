@@ -57,8 +57,9 @@ import { cn } from "cn";
 function pctDelta(current: number | null, previous: number | null): StatDelta | undefined {
   if (current == null || previous == null || previous === 0) return undefined;
   const change = (current - previous) / previous;
-  if (Math.abs(change) < 0.001) return { direction: "flat", label: "flat vs prior year" };
-  const pct = `${Math.abs(change * 100).toFixed(1)}% vs prior year`;
+  if (Math.abs(change) < 0.001)
+    return { direction: "flat", label: "flat — last 12m vs prior 12m" };
+  const pct = `${Math.abs(change * 100).toFixed(1)}% last 12m vs prior 12m`;
   return { direction: change > 0 ? "up" : "down", label: pct };
 }
 
