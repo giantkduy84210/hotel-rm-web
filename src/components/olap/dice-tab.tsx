@@ -376,7 +376,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
                   Season
                 </Label>
                 <Select
-                  value={selectedSeason ?? undefined}
+                  value={selectedSeason}
                   onValueChange={(v) => setSeason(v ?? null)}
                 >
                   <SelectTrigger
@@ -401,7 +401,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
                 </Label>
                 <Select
                   value={
-                    selectedYear != null ? String(selectedYear) : undefined
+                    selectedYear != null ? String(selectedYear) : null
                   }
                   onValueChange={(v) => setYear(v ? Number(v) : null)}
                 >

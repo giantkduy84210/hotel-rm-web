@@ -90,7 +90,7 @@ export function DrilldownTab({ hotel, hydrated }: OlapTabProps) {
                 Month
               </Label>
               <Select
-                value={selectedMonth ?? undefined}
+                value={selectedMonth}
                 onValueChange={(v) => setMonth(v ?? null)}
               >
                 <SelectTrigger

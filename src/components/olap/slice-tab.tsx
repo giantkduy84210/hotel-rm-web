@@ -126,7 +126,7 @@ export function SliceTab({ hotel, hydrated }: OlapTabProps) {
                   Segment
                 </Label>
                 <Select
-                  value={selectedSegment ?? undefined}
+                  value={selectedSegment}
                   onValueChange={(v) => setSegment(v ?? null)}
                 >
                   <SelectTrigger
