@@ -36,10 +36,12 @@ The API base URL defaults to `http://localhost:8000`; override it with
 | `/forecast`| M1 demand forecast: horizon (7–56d), method selector, forecast chart, rolling-backtest comparison |
 | `/what-if`  | M2 group accept/reject, M3 offer allocation with bid prices, M4 overbooking limit, M5 required-ADR pricing with tornado sensitivity |
 | `/history` | Run log of every model execution with a side-by-side comparison of 2+ selected runs |
+| `/olap`    | OLAP explorer on the star schema: roll-up, drill-down, slice and dice |
+| `/models`  | Model catalog: the registry's purpose, method, assumptions and limitations per model |
 
 ## Stack
 
 - Next.js (App Router, TypeScript, src dir)
 - Tailwind CSS v4 + shadcn/ui components (Base UI primitives)
-- recharts for visualisation, next-themes for dark/light mode (dark by default)
+- recharts for visualisation, next-themes for dark/light mode (light by default)
 - lucide-react icons, Inter typeface
