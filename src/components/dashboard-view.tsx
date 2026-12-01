@@ -25,6 +25,7 @@ import { bySeasonOrder } from "@/lib/seasons";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
 import { HotelSelect } from "@/components/hotel-select";
+import { ToggleGroup } from "@/components/olap/toggle-group";
 import { StatCard, StatGrid, type StatDelta } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
@@ -86,6 +87,11 @@ export function DashboardView() {
   const { hotel, setHotel, hydrated } = useSelectedHotel();
 
   const [hotels, setHotels] = useState<Hotel[]>([]);
+
+  /* KPI period cut: the data's 'present' is Aug 2017 — 26 months (all,
+     the canonical window the report uses), 2017 year-to-date, or the
+     last complete month alone. */
+  const [kpiWindow, setKpiWindow] = useState<"all" | "ytd" | "month">("all");
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [dashLoading, setDashLoading] = useState(true);
   const [dashError, setDashError] = useState<string | null>(null);
@@ -112,7 +118,10 @@ export function DashboardView() {
       setDashLoading(true);
       setDashError(null);
       try {
-        const data = await fetchDashboard(hotel);
+        const data = await fetchDashboard(
+          hotel,
+          kpiWindow === "all" ? undefined : kpiWindow,
+        );
         if (cancelled) return;
         setDashboard(data);
         setDashLoading(false);
@@ -127,7 +136,7 @@ export function DashboardView() {
     return () => {
       cancelled = true;
     };
-  }, [hotel, hydrated, refreshKey]);
+  }, [hotel, hydrated, refreshKey, kpiWindow]);
 
   const dataWindow = useMemo(() => {
     const dates = dashboard?.occupancy ?? [];
@@ -140,7 +149,9 @@ export function DashboardView() {
         ? new Intl.DateTimeFormat("en", { month: "short", year: "numeric" }).format(d)
         : iso;
     };
-    return `${fmt(first)} – ${fmt(last)}`;
+    const f = fmt(first);
+    const l = fmt(last);
+    return f === l ? f : `${f} – ${l}`;
   }, [dashboard]);
 
   /* Months in the analysis window (Jul 2015 – Aug 2017 = 26), not the
@@ -287,6 +298,17 @@ export function DashboardView() {
               onChange={setHotel}
               className="w-full sm:w-[260px]"
             />
+            <ToggleGroup
+              ariaLabel="KPI period"
+              options={[
+                { value: "all", label: "26 months" },
+                { value: "ytd", label: "2017 YTD" },
+                { value: "month", label: "Aug 2017" },
+              ]}
+              value={kpiWindow}
+              onChange={(v) => setKpiWindow(v as "all" | "ytd" | "month")}
+              className="w-fit"
+            />
             {dataWindow ? (
               <div
                 className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
@@ -297,7 +319,9 @@ export function DashboardView() {
                 <span aria-hidden="true" className="text-muted-foreground/50">
                   ·
                 </span>
-                <span className="whitespace-nowrap">{monthsCount} months</span>
+                <span className="whitespace-nowrap">
+                  {monthsCount} {monthsCount === 1 ? "month" : "months"}
+                </span>
               </div>
             ) : null}
             <button
@@ -344,7 +368,7 @@ export function DashboardView() {
                 : "—"
             }
             dominant
-            sub={`${formatEuro(kpis.revenue, { compact: true })} over ${monthsCount} months`}
+            sub={`${formatEuro(kpis.revenue, { compact: true })} over ${monthsCount} ${monthsCount === 1 ? "month" : "months"}`}
             sparkline={sparks.revenue}
           />
           <StatCard

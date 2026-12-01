@@ -88,8 +88,14 @@ export function fetchHotels(): Promise<Hotel[]> {
   return request<Hotel[]>("/api/hotels");
 }
 
-export function fetchDashboard(hotel: string): Promise<DashboardData> {
-  return request<DashboardData>(`/api/dashboard/${encodeURIComponent(hotel)}`);
+export function fetchDashboard(
+  hotel: string,
+  window?: "ytd" | "month",
+): Promise<DashboardData> {
+  const qs = window ? `?window=${window}` : "";
+  return request<DashboardData>(
+    `/api/dashboard/${encodeURIComponent(hotel)}${qs}`,
+  );
 }
 
 export function fetchOlap(
