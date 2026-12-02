@@ -9,6 +9,7 @@ import { M4Overbooking } from "@/components/what-if/m4-overbooking";
 import { M5Pricing } from "@/components/what-if/m5-pricing";
 import { PageHeader } from "@/components/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSelectedHotel } from "@/hooks/use-hotel";
 
 const TABS = [
   { value: "m2", label: "Group decision", short: "Groups" },
@@ -18,6 +19,7 @@ const TABS = [
 ] as const;
 
 export default function WhatIfPage() {
+  const { hotel } = useSelectedHotel();
   const [hotels, setHotels] = useState<Hotel[]>([]);
 
   useEffect(() => {
@@ -45,7 +47,7 @@ export default function WhatIfPage() {
         {TABS.map((tab) => (
           <TabsContent key={tab.value} value={tab.value} className="mt-4">
             {tab.value === "m2" ? <M2GroupDecision hotels={hotels} /> : null}
-            {tab.value === "m3" ? <M3Allocation /> : null}
+            {tab.value === "m3" ? <M3Allocation key={hotel} /> : null}
             {tab.value === "m4" ? <M4Overbooking /> : null}
             {tab.value === "m5" ? <M5Pricing /> : null}
           </TabsContent>

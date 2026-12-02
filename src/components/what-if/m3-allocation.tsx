@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { CalendarRange, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { runM3 } from "@/lib/api";
-import type { M3Offer, M3Params, M3Result } from "@/lib/types";
+import { fetchM3Context, runM3 } from "@/lib/api";
+import type { M3Context, M3Offer, M3Params, M3Result } from "@/lib/types";
 import { formatEuro, formatDate, formatDateShort, formatNumber, isoToDate } from "@/lib/format";
-import { ROOM_TYPES } from "@/lib/rooms";
 import { useSelectedHotel } from "@/hooks/use-hotel";
+import { useAnalytic } from "@/hooks/use-analytic";
 import { AdornedInput } from "@/components/adorned-input";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
@@ -47,41 +47,48 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-/* Default week: a quiet January week where the pre-filled mix has both
-   accepted and rejected offers (verified against the API: the two type-A
-   offers at EUR 55/50 are accepted, the cheap type-B blocks are not). */
+/* Default offers: A and D have observed capacity at both hotels (H1 K_A=141,
+   K_D=64; H2 K_A=217, K_D=63), so the demo is decided by price/capacity, not
+   by an impossible room type. The window is derived from these offers. */
 const DEFAULT_START = "2017-01-09";
-const DEFAULT_END = "2017-01-15";
+const LAST_NIGHT = "2017-08-31";
 
 const DEFAULT_OFFERS: M3Offer[] = [
   { arrival: "2017-01-09", nights: 5, rooms: 12, room_type: "A", rate: 55 },
   { arrival: "2017-01-12", nights: 3, rooms: 15, room_type: "A", rate: 50 },
-  { arrival: "2017-01-11", nights: 4, rooms: 25, room_type: "B", rate: 38 },
-  { arrival: "2017-01-09", nights: 6, rooms: 40, room_type: "B", rate: 30 },
+  { arrival: "2017-01-11", nights: 4, rooms: 25, room_type: "D", rate: 40 },
+  { arrival: "2017-01-09", nights: 6, rooms: 40, room_type: "D", rate: 35 },
 ];
 
-function newOffer(start: string): M3Offer {
-  return { arrival: start, nights: 2, rooms: 10, room_type: "A", rate: 45 };
+function newOffer(start: string, type = "A"): M3Offer {
+  return { arrival: start, nights: 2, rooms: 10, room_type: type, rate: 45 };
 }
 
-/** Pull an offer arrival back inside the window (nearest edge) — offers that
-    land outside the week consume no window capacity and the API rejects them
-    with 422, so the form clamps instead of erroring. */
-function clampOffer(offer: M3Offer, start: string, end: string): M3Offer {
-  if (!start || !end || start > end) return offer;
-  if (offer.arrival >= start && offer.arrival <= end) return offer;
-  return { ...offer, arrival: offer.arrival < start ? start : end };
+/** Add whole days to a YYYY-MM-DD string without timezone drift. */
+function addDays(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(
+    dt.getDate(),
+  ).padStart(2, "0")}`;
 }
 
-/** Compact window label: "7–13 Aug" (falls back across month breaks). */
+function nightsBetween(start: string, end: string): number {
+  const s = new Date(`${start}T00:00:00`);
+  const e = new Date(`${end}T00:00:00`);
+  return Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
+}
+
+/** Compact window label: "9–14 Jan 2017". */
 function windowLabel(start: string, end: string): string | null {
   const s = isoToDate(start);
   const e = isoToDate(end);
   if (!s || !e) return null;
-  if (s.getMonth() === e.getMonth()) {
-    const day = new Intl.DateTimeFormat("en", { day: "numeric" });
-    const month = new Intl.DateTimeFormat("en", { month: "short" });
-    return `${day.format(s)}–${day.format(e)} ${month.format(e)}`;
+  const month = new Intl.DateTimeFormat("en", { month: "short" });
+  const day = new Intl.DateTimeFormat("en", { day: "numeric" });
+  const year = new Intl.DateTimeFormat("en", { year: "numeric" });
+  if (s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) {
+    return `${day.format(s)}–${day.format(e)} ${month.format(e)} ${year.format(e)}`;
   }
   return `${formatDateShort(start)} – ${formatDateShort(end)}`;
 }
@@ -89,8 +96,6 @@ function windowLabel(start: string, end: string): string | null {
 export function M3Allocation() {
   const { hotel, hydrated } = useSelectedHotel();
 
-  const [startDate, setStartDate] = useState(DEFAULT_START);
-  const [endDate, setEndDate] = useState(DEFAULT_END);
   const [offers, setOffers] = useState<M3Offer[]>(DEFAULT_OFFERS);
 
   const [lastRun, setLastRun] = useState<M3Result | null>(null);
@@ -101,19 +106,62 @@ export function M3Allocation() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /* The LP window is not an independent input: every offer must fit inside
+     it, and nights with no offer only add constant non-group revenue. Derive
+     it from the offers instead of asking the manager for two dates. */
+  const windowStart = useMemo(
+    () => (offers.length ? [...offers.map((o) => o.arrival)].sort()[0] : null),
+    [offers],
+  );
+  const windowEnd = useMemo(
+    () =>
+      offers.length
+        ? offers
+            .map((o) => addDays(o.arrival, o.nights - 1))
+            .sort()
+            .at(-1) ?? null
+        : null,
+    [offers],
+  );
+
   const currentParams = useMemo<M3Params>(
     () => ({
       hotel,
-      start_date: startDate,
-      end_date: endDate,
+      start_date: windowStart ?? "",
+      end_date: windowEnd ?? "",
       offers,
     }),
-    [hotel, startDate, endDate, offers],
+    [hotel, windowStart, windowEnd, offers],
   );
 
   const inputsDirty =
     lastRunParams != null &&
     JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
+
+  /* Warehouse inputs the model will use for the derived window. */
+  const contextFetcher = useCallback(
+    (h: string) =>
+      windowStart && windowEnd
+        ? fetchM3Context(h, windowStart, windowEnd)
+        : Promise.resolve(null),
+    [windowStart, windowEnd],
+  );
+  const contextState = useAnalytic<M3Context | null>(
+    hotel,
+    hydrated,
+    contextFetcher,
+  );
+  const context = contextState.data;
+  const contextLoading = contextState.loading;
+  const contextError = contextState.error;
+
+  const availableTypes = context?.room_types ?? [];
+  const typeCapacity = (type: string) =>
+    availableTypes.find((t) => t.type === type)?.capacity ?? null;
+  const maxRoomsFor = (type: string) =>
+    Math.max(1, Math.min(context?.capacity ?? 226, typeCapacity(type) ?? 226));
+  const maxNightsFor = (arrival: string) =>
+    Math.max(1, Math.min(30, nightsBetween(arrival, LAST_NIGHT)));
 
   const updateOffer = (index: number, patch: Partial<M3Offer>) => {
     setOffers((prev) =>
@@ -121,43 +169,47 @@ export function M3Allocation() {
     );
   };
 
-  /* Window changes clamp existing offer arrivals into the new window, so
-     narrowing the week never strands an offer outside it (the API would
-     reject the whole run with 422). */
-  const changeStartDate = (value: string) => {
-    setStartDate(value);
-    if (value) {
-      setOffers((prev) => prev.map((o) => clampOffer(o, value, endDate)));
-    }
+  /* Keep every edit inside the derived window and the type's capacity. */
+  const changeArrival = (index: number, value: string) => {
+    const arrival = value > LAST_NIGHT || !value ? LAST_NIGHT : value;
+    setOffers((prev) =>
+      prev.map((offer, i) =>
+        i === index
+          ? {
+              ...offer,
+              arrival,
+              nights: Math.min(offer.nights, maxNightsFor(arrival)),
+            }
+          : offer,
+      ),
+    );
   };
-  const changeEndDate = (value: string) => {
-    setEndDate(value);
-    if (value) {
-      setOffers((prev) => prev.map((o) => clampOffer(o, startDate, value)));
-    }
+  const changeType = (index: number, type: string) => {
+    setOffers((prev) =>
+      prev.map((offer, i) =>
+        i === index
+          ? {
+              ...offer,
+              room_type: type,
+              rooms: Math.min(offer.rooms, maxRoomsFor(type)),
+            }
+          : offer,
+      ),
+    );
   };
 
-  /* Period chip above the offers — nights, live from the dates. */
+  /* Period chip above the offers — nights, live from the derived window. */
   const windowInfo = useMemo(() => {
-    if (startDate > endDate) return null;
-    const s = isoToDate(startDate);
-    const e = isoToDate(endDate);
-    if (!s || !e) return null;
+    if (!windowStart || !windowEnd) return null;
     return {
-      label: windowLabel(startDate, endDate),
-      nights: Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1,
+      label: windowLabel(windowStart, windowEnd),
+      nights: nightsBetween(windowStart, windowEnd),
     };
-  }, [startDate, endDate]);
+  }, [windowStart, windowEnd]);
 
   const run = () => {
-    // validate on submit as well: every arrival must sit inside the window
-    const outOfWindow = offers.filter(
-      (o) => o.arrival < startDate || o.arrival > endDate,
-    );
-    if (outOfWindow.length > 0) {
-      setError(
-        "Move every offer arrival inside the window (or widen the window) before comparing offers.",
-      );
+    if (!windowStart || !windowEnd) {
+      setError("Add at least one offer before comparing them.");
       return;
     }
     setRunning(true);
@@ -177,7 +229,14 @@ export function M3Allocation() {
       });
   };
 
-  const validWindow = startDate <= endDate && offers.length > 0;
+  const validWindow =
+    offers.length > 0 &&
+    offers.every(
+      (o) =>
+        o.nights >= 1 &&
+        o.arrival <= LAST_NIGHT &&
+        addDays(o.arrival, o.nights - 1) <= LAST_NIGHT,
+    );
 
   /* The LP objective is the whole window's revenue: forecast non-group
      revenue plus the offers it accepts. Split it so the headline cannot be
@@ -199,46 +258,30 @@ export function M3Allocation() {
           <CardDescription>Which offers should we take?</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label htmlFor="m3-start">Start date</Label>
-              <Input
-                id="m3-start"
-                type="date"
-                value={startDate}
-                min="2015-10-01"
-                max="2017-08-31"
-                onChange={(e) => changeStartDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="m3-end">End date</Label>
-              <Input
-                id="m3-end"
-                type="date"
-                value={endDate}
-                min={startDate}
-                max="2017-08-31"
-                onChange={(e) => changeEndDate(e.target.value)}
-              />
-            </div>
+          <div className="space-y-2">
+            <Label className="text-xs text-muted-foreground">
+              Window · derived from the offers
+            </Label>
+            {windowInfo && windowInfo.label ? (
+              <div
+                className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
+                title="Nights in the window."
+              >
+                <CalendarRange className="size-3.5 shrink-0 text-primary" />
+                <span className="whitespace-nowrap">{windowInfo.label}</span>
+                <span aria-hidden="true" className="text-muted-foreground/50">
+                  ·
+                </span>
+                <span className="whitespace-nowrap tabular-nums">
+                  {formatNumber(windowInfo.nights)} nights
+                </span>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Add an offer to define the window.
+              </p>
+            )}
           </div>
-
-          {windowInfo && windowInfo.label ? (
-            <div
-              className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
-              title="Nights in the window."
-            >
-              <CalendarRange className="size-3.5 shrink-0 text-primary" />
-              <span className="whitespace-nowrap">{windowInfo.label}</span>
-              <span aria-hidden="true" className="text-muted-foreground/50">
-                ·
-              </span>
-              <span className="whitespace-nowrap tabular-nums">
-                {formatNumber(windowInfo.nights)} nights
-              </span>
-            </div>
-          ) : null}
 
           <div className="space-y-2.5 border-t pt-5">
             <div className="flex items-center justify-between">
@@ -251,9 +294,18 @@ export function M3Allocation() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  setOffers((prev) => [...prev, newOffer(startDate)])
-                }
+                onClick={() => {
+                  const seed = windowStart ?? DEFAULT_START;
+                  const type = availableTypes[0]?.type ?? "A";
+                  setOffers((prev) => [
+                    ...prev,
+                    {
+                      ...newOffer(seed, type),
+                      nights: Math.min(2, maxNightsFor(seed)),
+                      rooms: Math.min(10, maxRoomsFor(type)),
+                    },
+                  ]);
+                }}
               >
                 <Plus className="size-3.5" />
                 Add another offer
@@ -291,11 +343,9 @@ export function M3Allocation() {
                         id={`offer-arrival-${i}`}
                         type="date"
                         value={offer.arrival}
-                        min={startDate}
-                        max={endDate}
-                        onChange={(e) =>
-                          updateOffer(i, { arrival: e.target.value })
-                        }
+                        min="2015-10-01"
+                        max={LAST_NIGHT}
+                        onChange={(e) => changeArrival(i, e.target.value)}
                       />
                     </div>
                     <div className="space-y-1">
@@ -306,12 +356,12 @@ export function M3Allocation() {
                         id={`offer-nights-${i}`}
                         type="number"
                         min={1}
-                        max={30}
+                        max={maxNightsFor(offer.arrival)}
                         value={offer.nights}
                         onChange={(e) =>
                           updateOffer(i, {
                             nights: Math.min(
-                              30,
+                              maxNightsFor(offer.arrival),
                               Math.max(1, Number(e.target.value) || 1),
                             ),
                           })
@@ -326,10 +376,15 @@ export function M3Allocation() {
                         id={`offer-rooms-${i}`}
                         type="number"
                         min={1}
-                        max={200}
+                        max={maxRoomsFor(offer.room_type)}
                         value={offer.rooms}
                         onChange={(e) =>
-                          updateOffer(i, { rooms: Math.min(200, Math.max(1, Number(e.target.value) || 1)) })
+                          updateOffer(i, {
+                            rooms: Math.min(
+                              maxRoomsFor(offer.room_type),
+                              Math.max(1, Number(e.target.value) || 1),
+                            ),
+                          })
                         }
                       />
                     </div>
@@ -362,15 +417,21 @@ export function M3Allocation() {
                       <Select
                         value={offer.room_type}
                         items={Object.fromEntries(
-                          ROOM_TYPES.map((t) => [t, `Type ${t}`]),
+                          (availableTypes.length
+                            ? availableTypes.map((t) => t.type)
+                            : ["A", "D"]
+                          ).map((t) => [t, `Type ${t}`]),
                         )}
-                        onValueChange={(v) => updateOffer(i, { room_type: String(v) })}
+                        onValueChange={(v) => changeType(i, String(v))}
                       >
                         <SelectTrigger className="w-full" size="sm" aria-label={`Room type offer ${i + 1}`}>
                           <SelectValue placeholder="Type" />
                         </SelectTrigger>
                         <SelectContent>
-                          {ROOM_TYPES.map((t) => (
+                          {(availableTypes.length
+                            ? availableTypes.map((t) => t.type)
+                            : ["A", "D"]
+                          ).map((t) => (
                             <SelectItem key={t} value={t}>
                               Type {t}
                             </SelectItem>
@@ -393,9 +454,91 @@ export function M3Allocation() {
               ))}
             </div>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Changing the window pulls offer arrivals inside it. Each offer:
-              nights 1–30, rooms 1–200, rate up to €1,000 per room-night.
+              The window follows the offers. Each offer: nights up to 30 and
+              inside the data window, rooms up to its type&apos;s observed
+              capacity, rate up to €1,000 per room-night.
             </p>
+          </div>
+
+          {/* Read-only warehouse inputs for the derived window. */}
+          <div className="space-y-2 border-t pt-5">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs text-muted-foreground">
+                Model inputs (read-only)
+              </Label>
+              {contextLoading ? (
+                <RefreshCw className="size-3.5 animate-spin text-muted-foreground" />
+              ) : null}
+            </div>
+            {contextError ? (
+              <p className="text-xs font-medium text-warn-ink">
+                Model inputs unavailable — the run still computes them on the
+                server.
+              </p>
+            ) : context ? (
+              <>
+                <div className="flex items-baseline justify-between text-xs">
+                  <span className="text-muted-foreground">Hotel capacity</span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatNumber(context.capacity)} rooms
+                  </span>
+                </div>
+                <div className="max-h-64 overflow-y-auto rounded-lg border">
+                  <Table scrollLabel="Per-type capacity and rate">
+                    <TableHeader className="sticky top-0 z-10 bg-card">
+                      <TableRow>
+                        <TableHead>Type</TableHead>
+                        <TableHead className="text-right">Rooms</TableHead>
+                        <TableHead className="text-right">Rate</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {context.room_types.map((t) => {
+                        const vals = t.rates
+                          .map((r) => r.rate)
+                          .filter((v): v is number => v != null);
+                        const rateLabel =
+                          vals.length === 0
+                            ? "—"
+                            : vals.length === 1
+                              ? formatEuro(vals[0], { decimals: 2 })
+                              : `${formatEuro(Math.min(...vals), {
+                                  decimals: 2,
+                                })}–${formatEuro(Math.max(...vals), {
+                                  decimals: 2,
+                                })}`;
+                        return (
+                          <TableRow key={t.type}>
+                            <TableCell className="font-medium">
+                              Type {t.type}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {formatNumber(t.capacity)}
+                            </TableCell>
+                            <TableCell className="text-right tabular-nums">
+                              {rateLabel}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Forecast demand by night:{" "}
+                  {context.nights
+                    .map(
+                      (n) =>
+                        `${formatDateShort(n.date)} ${formatNumber(
+                          n.demand_bound,
+                        )}`,
+                    )
+                    .join(" · ")}
+                </p>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">Loading…</p>
+            )}
           </div>
 
           <Button
@@ -413,7 +556,7 @@ export function M3Allocation() {
           </Button>
           {!validWindow ? (
             <p className="text-xs text-muted-foreground">
-              Add at least one offer and keep the end date on or after the start date.
+              Add at least one offer that fits inside the data window.
             </p>
           ) : null}
 
@@ -466,7 +609,9 @@ export function M3Allocation() {
               <StatCard
                 label="Window"
                 value={`${formatDateShort(result.window[0])} – ${formatDateShort(result.window[1])}`}
-                sub={result.hotel}
+                sub={`${formatNumber(
+                  nightsBetween(result.window[0], result.window[1]),
+                )} nights`}
               />
             </StatGrid>
 

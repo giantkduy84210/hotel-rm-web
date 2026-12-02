@@ -219,6 +219,27 @@ export interface M3Params {
   offers: M3Offer[];
 }
 
+export interface M3ContextType {
+  type: string;
+  capacity: number;
+  share: number;
+  rates: { month: number; rate: number | null }[];
+}
+
+export interface M3ContextNight {
+  date: string;
+  demand_bound: number;
+}
+
+export interface M3Context {
+  hotel: string;
+  start_date: string;
+  end_date: string;
+  capacity: number;
+  room_types: M3ContextType[];
+  nights: M3ContextNight[];
+}
+
 export interface M4Result {
   model_id: "M4";
   hotel: string;

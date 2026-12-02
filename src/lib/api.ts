@@ -19,6 +19,7 @@ import type {
   M2Result,
   M3Params,
   M3Result,
+  M3Context,
   M4Params,
   M4Result,
   M5Params,
@@ -250,6 +251,17 @@ export function fetchM2Defaults(
 
 export function runM2(params: M2Params): Promise<M2Result> {
   return runModel<M2Params, M2Result>("M2", params);
+}
+
+export function fetchM3Context(
+  hotel: string,
+  start: string,
+  end: string,
+): Promise<M3Context> {
+  const qs = new URLSearchParams({ start, end });
+  return request<M3Context>(
+    `/api/m3/context/${encodeURIComponent(hotel)}?${qs.toString()}`,
+  );
 }
 
 export function runM3(params: M3Params): Promise<M3Result> {
