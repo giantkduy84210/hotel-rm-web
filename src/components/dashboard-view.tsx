@@ -7,10 +7,8 @@ import {
   API_BASE,
   fetchDashboard,
   fetchDayOfWeek,
-  fetchLeadTimes,
-  fetchRoomsBySegment,
 } from "@/lib/api";
-import type { DashboardData, RoomsBySegmentRow, SegmentRow } from "@/lib/types";
+import type { DashboardData, SegmentRow } from "@/lib/types";
 import {
   formatEuro,
   formatNumber,
@@ -35,8 +33,6 @@ import { MonthlyRevenueChart } from "@/components/charts/monthly-revenue-chart";
 import { SegmentPieChart } from "@/components/charts/segment-pie-chart";
 import { OccupancyScatterChart } from "@/components/charts/occupancy-scatter-chart";
 import { DayOfWeekChart } from "@/components/charts/day-of-week-chart";
-import { LeadTimeChart } from "@/components/charts/lead-time-chart";
-import { RoomsBySegmentChart } from "@/components/charts/rooms-by-segment-chart";
 import { cn } from "cn";
 
 const DECIDE_NEXT = [
@@ -116,13 +112,6 @@ export function DashboardView() {
     ),
     refreshKey,
   );
-  const roomsBySegment = useAnalytic(
-    hotel,
-    hydrated,
-    fetchRoomsBySegment,
-    refreshKey,
-  );
-  const leadTimes = useAnalytic(hotel, hydrated, fetchLeadTimes, refreshKey);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -232,9 +221,7 @@ export function DashboardView() {
   const refreshing =
     dashLoading ||
     kpiCutLoading ||
-    dayOfWeek.loading ||
-    roomsBySegment.loading ||
-    leadTimes.loading;
+    dayOfWeek.loading;
 
   const kpis =
     kpiWindow === "all" ? dashboard?.kpis : kpiCut?.kpis;
@@ -287,25 +274,6 @@ export function DashboardView() {
     return rest > 0 ? [...major, { segment: "Other", revenue: rest }] : major;
   }, [kpiSource]);
 
-  /* Same 1% tail fold as the revenue donut so both charts name the same
-     segments (H1 has Complementary, H2 has Aviation — both under 1%). */
-  const roomsMix = useMemo<RoomsBySegmentRow[]>(() => {
-    const rows = roomsBySegment.data?.rows ?? [];
-    const total = rows.reduce((acc, r) => acc + r.rooms_booked, 0);
-    if (total <= 0) return rows;
-    const major = rows.filter((r) => r.rooms_booked / total >= 0.01);
-    const rest = rows.filter((r) => r.rooms_booked / total < 0.01);
-    if (rest.length === 0) return rows;
-    return [
-      ...major,
-      {
-        segment: "Other",
-        rooms_booked: rest.reduce((acc, r) => acc + r.rooms_booked, 0),
-        rooms_kept: rest.reduce((acc, r) => acc + r.rooms_kept, 0),
-      },
-    ];
-  }, [roomsBySegment.data]);
-
   /* When the backend is down, all datasets fail with the same "cannot
      reach the API" error — one page-level banner instead of stacked
      alerts. Individual inline notes stay for run-time failures of a
@@ -313,9 +281,7 @@ export function DashboardView() {
   const allOffline = Boolean(
     dashError &&
       (kpiWindow === "all" || kpiCutError) &&
-      dayOfWeek.error &&
-      roomsBySegment.error &&
-      leadTimes.error,
+      dayOfWeek.error,
   );
 
   return (
@@ -555,60 +521,6 @@ export function DashboardView() {
               ) : (
                 <p className="py-16 text-center text-sm text-muted-foreground">
                   No day-of-week data yet.
-                </p>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* ── Who books, and do they show up? ─────────────────────── */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Who books, and do they show up?</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div>
-              <p className="mb-2 text-[13px] font-medium text-foreground">
-                Rooms booked by segment
-              </p>
-              {!allOffline && roomsBySegment.error ? (
-                <ErrorNote message={roomsBySegment.error} />
-              ) : null}
-              {roomsBySegment.loading ? (
-                <ChartSkeleton height={260} />
-              ) : roomsMix.length > 0 ? (
-                <>
-                  <RoomsBySegmentChart data={roomsMix} />
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Room-nights booked, cancellations included.
-                  </p>
-                </>
-              ) : (
-                <p className="py-16 text-center text-sm text-muted-foreground">
-                  No segment data yet.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <p className="mb-2 text-[13px] font-medium text-foreground">
-                Booking lead time
-              </p>
-              {!allOffline && leadTimes.error ? <ErrorNote message={leadTimes.error} /> : null}
-              {leadTimes.loading ? (
-                <ChartSkeleton height={260} />
-              ) : leadTimes.data && leadTimes.data.rows.length > 0 ? (
-                <>
-                  <LeadTimeChart data={leadTimes.data.rows} />
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Median days between booking and arrival, by segment.
-                  </p>
-                </>
-              ) : (
-                <p className="py-16 text-center text-sm text-muted-foreground">
-                  No data yet.
                 </p>
               )}
             </div>

@@ -27,7 +27,6 @@ import type {
   OlapMeasure,
   RollupLevel,
   RollupResponse,
-  RoomsBySegmentResponse,
   RunRecord,
   ShowupResponse,
   SliceResponse,
@@ -167,14 +166,6 @@ export function fetchGroupVsTransient(
 ): Promise<GroupTransientResponse> {
   return request<GroupTransientResponse>(
     `/api/dashboard/${encodeURIComponent(hotel)}/group-vs-transient`,
-  );
-}
-
-export function fetchRoomsBySegment(
-  hotel: string,
-): Promise<RoomsBySegmentResponse> {
-  return request<RoomsBySegmentResponse>(
-    `/api/dashboard/${encodeURIComponent(hotel)}/rooms-by-segment`,
   );
 }
 

@@ -76,18 +76,6 @@ export interface LeadTimeResponse {
   rows: LeadTimeRow[];
 }
 
-export interface RoomsBySegmentRow {
-  segment: string;
-  /** Room-nights booked, cancellations included. */
-  rooms_booked: number;
-  /** Room-nights of those bookings that were not cancelled. */
-  rooms_kept: number;
-}
-
-export interface RoomsBySegmentResponse {
-  rows: RoomsBySegmentRow[];
-}
-
 export interface ShowupRow {
   month: number;
   month_name: string;
