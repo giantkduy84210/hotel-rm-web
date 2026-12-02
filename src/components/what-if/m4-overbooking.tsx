@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { fetchMonthlySummary, fetchShowupRates, runM4 } from "@/lib/api";
-import type { Hotel, M4Result } from "@/lib/types";
+import type { Hotel, M4Params, M4Result } from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
 import { MONTHS, monthLabel } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
@@ -12,6 +12,8 @@ import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
+import { ResultWarnings } from "@/components/result-warnings";
+import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton, StatGridSkeleton } from "@/components/loading";
 import { M4ProfitCurve } from "@/components/charts/m4-profit-curve";
 import { ToggleGroup } from "@/components/olap/toggle-group";
@@ -43,7 +45,7 @@ import {
 /* Cost of walking a guest, as a multiple of the month's average rate. */
 const WALK_COST_PRESETS = [
   { value: "1", label: "×1" },
-  { value: "1.5", label: "×1.5 · Standard" },
+  { value: "1.5", label: "×1.5 · Default" },
   { value: "2", label: "×2" },
 ];
 
@@ -57,9 +59,10 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
   const [overridePct, setOverridePct] = useState("94.0");
 
   const [lastRun, setLastRun] = useState<M4Result | null>(null);
+  const [lastRunParams, setLastRunParams] = useState<M4Params | null>(null);
 
-  // Drop stale results when the hotel changes (derived at render time).
-  const result = lastRun && lastRun.hotel === hotel ? lastRun : null;
+  // Keep the old result visible when an input changes, but mark it stale.
+  const result = lastRun;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,10 +87,8 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
     overrideClampedPct != null &&
     Math.abs(overrideClampedPct - overrideTyped) > 1e-9;
 
-  const run = () => {
-    setRunning(true);
-    setError(null);
-    const params: Parameters<typeof runM4>[0] = {
+  const currentParams = useMemo<M4Params>(() => {
+    const params: M4Params = {
       hotel,
       month,
       cutoff,
@@ -96,14 +97,34 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
     if (overrideUsable && overrideClampedPct != null) {
       params.showup_override = overrideClampedPct / 100;
     }
+    return params;
+  }, [
+    hotel,
+    month,
+    cutoff,
+    walkCostMultiple,
+    overrideUsable,
+    overrideClampedPct,
+  ]);
+
+  const inputsDirty =
+    lastRunParams != null &&
+    JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
+
+  const run = () => {
+    setRunning(true);
+    setError(null);
+    const params = currentParams;
     runM4(params)
       .then((data) => {
         setLastRun(data);
+        setLastRunParams(params);
         setRunning(false);
       })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Model run failed.");
         setLastRun(null);
+        setLastRunParams(null);
         setRunning(false);
       });
   };
@@ -229,8 +250,9 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                     className="max-w-[240px] text-xs leading-relaxed"
                   >
                     Compensation and goodwill lost per walked guest, as a
-                    multiple of the month&apos;s average rate. Typical 1–2×;
-                    model range 0.5–5.0.
+                    multiple of the month&apos;s average rate. Default 1.5×;
+                    model range 0.5–5.0; the literature treats the walk cost as
+                    subjective.
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
@@ -385,7 +407,12 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
           </>
         ) : null}
 
-        {result ? (
+        {!running && result && inputsDirty ? <StaleResultNote /> : null}
+        {!running && result ? (
+          <ResultWarnings warnings={result.warnings} />
+        ) : null}
+
+        {!running && result ? (
           <>
             {/* The answer */}
             <Card>
@@ -429,10 +456,13 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                     <div className="grid gap-x-10 gap-y-3 sm:grid-cols-3 md:text-right">
                       <div>
                         <p className="text-xs text-muted-foreground">
-                          Rooms in hotel
+                          Rooms in hotel (est.)
                         </p>
                         <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
                           {formatNumber(result.capacity)} rooms
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          lower-bound estimate
                         </p>
                       </div>
                       <div>
@@ -497,6 +527,27 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                 sub="Per arrival night"
               />
             </StatGrid>
+
+            <p className="text-xs text-muted-foreground">
+              {result.capacity < 200 ? (
+                <>
+                  Capacity {formatNumber(result.capacity)} is a lower-bound
+                  estimate; at 200 rooms the {result.month_name} limit would be
+                  ≈
+                  {formatNumber(
+                    Math.round(
+                      result.B_star + (200 - result.capacity),
+                    ),
+                  )}
+                  .
+                </>
+              ) : (
+                <>
+                  Capacity {formatNumber(result.capacity)} is an estimate; the
+                  source paper says both hotels have more than 200 rooms.
+                </>
+              )}
+            </p>
 
             <Card>
               <CardHeader>

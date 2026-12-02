@@ -210,10 +210,23 @@ async function runModel<TParams, TResult>(
   modelId: string,
   params: TParams,
 ): Promise<TResult> {
-  return request<TResult>(`/api/run/${modelId}`, {
-    method: "POST",
-    body: JSON.stringify({ params }),
-  });
+  try {
+    return await request<TResult>(`/api/run/${modelId}`, {
+      method: "POST",
+      body: JSON.stringify({ params }),
+    });
+  } catch (error) {
+    /* A server-side model failure is not an offline backend: give the user
+       an actionable message and keep the technical detail in the API layer. */
+    if (
+      error instanceof ApiError &&
+      error.status != null &&
+      error.status >= 500
+    ) {
+      throw new ApiError("The model run failed — try again.", error.status);
+    }
+    throw error;
+  }
 }
 
 export function runM1(params: M1Params): Promise<M1Result> {

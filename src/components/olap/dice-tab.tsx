@@ -286,7 +286,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
         {cubeComplete && !cubeLoading ? (
           <CardContent>
             <div className="rounded-lg border">
-              <Table>
+              <Table scrollLabel="Room-nights by hotel and year result table">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Hotel</TableHead>
@@ -423,8 +423,13 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
                   <span>{formatEuro(maxRevenue)}</span>
                 </span>
               </div>
-              <div className="mt-4 overflow-x-auto rounded-lg border">
-                <Table>
+              <div
+                className="mt-4 overflow-x-auto rounded-lg border"
+                tabIndex={0}
+                role="region"
+                aria-label="Revenue by room type and month result table"
+              >
+                <Table scrollLabel="Revenue by room type and month table columns">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Room type</TableHead>

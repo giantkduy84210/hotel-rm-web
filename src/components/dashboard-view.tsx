@@ -241,15 +241,31 @@ export function DashboardView() {
   const kpiLoading = kpiWindow === "all" ? dashLoading : kpiCutLoading;
   const kpiError = kpiWindow === "all" ? null : kpiCutError;
   const kpiSource = kpiWindow === "all" ? dashboard : kpiCut;
+  const kpiPeriodPhrase =
+    kpiWindow === "all"
+      ? "over the data window"
+      : kpiWindow === "ytd"
+        ? `in ${dataEndYear} YTD`
+        : `in ${dataEndMonth}`;
 
-  /* Sparkline series for the KPI cards — from the same period as the KPI. */
+  /* Sparkline series for the KPI cards — from the same period as the KPI.
+     RevPAR uses the daily occupancy capacity so the card's trend measures
+     the same ratio as its headline figure. */
   const sparks = useMemo(() => {
-    const revenue = (kpiSource?.monthly ?? []).map((m) => m.revenue ?? 0);
     const adr = (kpiSource?.monthly ?? []).map((m) => m.adr ?? 0);
     const occupancy = (kpiSource?.occupancy ?? [])
       .filter((o) => o.capacity > 0)
       .map((o) => (o.rooms / o.capacity) * 100);
-    return { revenue, adr, occupancy };
+    const revpar = (kpiSource?.monthly ?? []).flatMap((month) => {
+      const days = (kpiSource?.occupancy ?? []).filter(
+        (o) => o.date.slice(0, 7) === month.month,
+      );
+      const capacityNights = days.reduce((sum, day) => sum + day.capacity, 0);
+      return capacityNights > 0 && month.revenue != null
+        ? [month.revenue / capacityNights]
+        : [];
+    });
+    return { adr, occupancy, revpar };
   }, [kpiSource]);
 
   /* Context facts — derived, never invented. Uses the same cut as the KPI
@@ -408,8 +424,8 @@ export function DashboardView() {
                 : "—"
             }
             dominant
-            sub={`${formatEuro(kpis.revenue, { compact: true })} revenue`}
-            sparkline={sparks.revenue}
+            sub={`${formatEuro(kpis.revenue, { compact: true })} revenue ${kpiPeriodPhrase}`}
+            sparkline={sparks.revpar}
           />
           <StatCard
             label="ADR"
@@ -420,7 +436,7 @@ export function DashboardView() {
           <StatCard
             label="Occupancy"
             value={formatPercent(kpis.occupancy_pct)}
-            sub={`Of ${formatNumber(kpis.capacity)} rooms`}
+            sub={`Of ~${formatNumber(kpis.capacity)} rooms (estimated)`}
             sparkline={sparks.occupancy.slice(-120)}
           />
           <StatCard
@@ -542,8 +558,13 @@ export function DashboardView() {
                   <DayOfWeekChart data={dayOfWeek.data.rows} />
                   {weekendGap != null ? (
                     <p className="mt-3 text-xs text-muted-foreground">
-                      In {selectedOccupancyYear}, weekends (Sat–Sun) average ~
-                      {Math.round(weekendGap)} more rooms than weekdays.
+                      In {selectedOccupancyYear}, weekends (Sat–Sun) average{" "}
+                      {Math.abs(Math.round(weekendGap)) <= 1
+                        ? "about the same as"
+                        : Math.round(weekendGap) > 0
+                          ? `~${Math.round(weekendGap)} more rooms than`
+                          : `~${Math.abs(Math.round(weekendGap))} fewer rooms than`}{" "}
+                      weekdays.
                     </p>
                   ) : null}
                 </>
@@ -573,7 +594,7 @@ export function DashboardView() {
               <TableSkeleton rows={12} />
             ) : scorecard.length > 0 ? (
               <>
-                <Table>
+                <Table scrollLabel="Month-of-year scorecard">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Month</TableHead>

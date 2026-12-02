@@ -147,3 +147,23 @@ export const MODEL_TASK: Record<string, string> = {
 export function modelTask(modelId: string | null | undefined): string {
   return (modelId && MODEL_TASK[modelId]) || modelId || "—";
 }
+
+const MODEL_CODE_TASK: Record<string, string> = {
+  M1: "demand forecast",
+  M2: "group decision",
+  M3: "allocation",
+  M4: "overbooking",
+  M5: "pricing",
+};
+
+/**
+ * Registry text arrives with internal model codes and ASCII double hyphens.
+ * Present it in the product's task language instead.
+ */
+export function tidyModelText(text: string): string {
+  return text
+    .replace(/\bM1\/M2\b/g, "demand forecast and group decision")
+    .replace(/\bM[1-5]\b/g, (code) => MODEL_CODE_TASK[code] ?? code)
+    .replace(/\bEUR\s?([\d.,]+)/g, "€$1")
+    .replace(/\s*--\s*/g, " — ");
+}

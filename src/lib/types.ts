@@ -96,6 +96,8 @@ export interface MonthlySummaryRow {
   avg_adr: number | null;
   /** Revenue per available room for the month-of-year (exact ratio-of-sums). */
   revpar: number | null;
+  /** Mean kept ADR of non-group booking-nights (the M2 displacement rate). */
+  non_group_adr: number | null;
 }
 
 export interface MonthlySummaryResponse {

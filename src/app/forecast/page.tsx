@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Play, RefreshCw } from "lucide-react";
 import { fetchBacktest, fetchDashboard, fetchHotels, runM1 } from "@/lib/api";
-import type { BacktestResponse, Hotel, M1Result } from "@/lib/types";
+import type { BacktestResponse, Hotel, M1Params, M1Result } from "@/lib/types";
 import { formatDate, formatNumber, methodLabel } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { HotelSelect } from "@/components/hotel-select";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
+import { ResultWarnings } from "@/components/result-warnings";
+import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton, StatGridSkeleton, TableSkeleton } from "@/components/loading";
 import { ForecastChart } from "@/components/charts/forecast-chart";
 import { Badge } from "@/components/ui/badge";
@@ -72,9 +74,18 @@ export default function ForecastPage() {
   const [method, setMethod] = useState("auto");
 
   const [run, setRun] = useState<M1Result | null>(null);
+  const [lastRunParams, setLastRunParams] = useState<M1Params | null>(null);
 
-  // Drop stale results when the hotel changes (derived at render time).
-  const result = run && run.hotel === hotel ? run : null;
+  /* Keep the old result visible when an input changes, but mark it stale.
+     The snapshot is the exact request that produced the result. */
+  const result = run;
+  const currentParams = useMemo<M1Params>(
+    () => ({ hotel, horizon, method }),
+    [hotel, horizon, method],
+  );
+  const inputsDirty =
+    lastRunParams != null &&
+    JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
 
@@ -136,14 +147,17 @@ export default function ForecastPage() {
   const runForecast = () => {
     setRunning(true);
     setRunError(null);
-    runM1({ hotel, horizon, method })
+    const params: M1Params = { hotel, horizon, method };
+    runM1(params)
       .then((data) => {
         setRun(data);
+        setLastRunParams(params);
         setRunning(false);
       })
       .catch((err: unknown) => {
         setRunError(err instanceof Error ? err.message : "Forecast failed.");
         setRun(null);
+        setLastRunParams(null);
         setRunning(false);
       });
   };
@@ -162,7 +176,12 @@ export default function ForecastPage() {
     };
   }, [result]);
 
-  const capacity = hotels.find((h) => h.code === hotel)?.capacity;
+  const capacity = hotels.find((h) => h.code === (result?.hotel ?? hotel))?.capacity;
+
+  const backtestMaxWape = Math.max(
+    0.0001,
+    ...(backtest?.metrics ?? []).map((m) => m.WAPE),
+  );
 
   return (
     <div className="space-y-6">
@@ -292,6 +311,13 @@ export default function ForecastPage() {
       </Card>
 
       <div className="space-y-4">
+          {!running && result && inputsDirty ? (
+            <StaleResultNote />
+          ) : null}
+          {!running && result ? (
+            <ResultWarnings warnings={result.warnings} />
+          ) : null}
+
           {running ? (
             <StatGridSkeleton cells={4} />
           ) : result && stats ? (
@@ -305,7 +331,7 @@ export default function ForecastPage() {
               <StatCard
                 label="Method used"
                 value={methodLabel(result.method).split(" (")[0]}
-                sub={method === "auto" ? "Selected by backtest" : "Your selection"}
+                sub={lastRunParams?.method === "auto" ? "Selected by backtest" : "Your selection"}
               />
               <StatCard
                 label="Average per night"
@@ -319,16 +345,7 @@ export default function ForecastPage() {
                 sub={formatDate(stats.peakDate)}
               />
             </StatGrid>
-          ) : (
-            <div className="rounded-xl border border-dashed bg-card p-6">
-              <p className="text-sm font-medium text-foreground">
-                No forecast yet
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Pick a horizon, then press Run forecast.
-              </p>
-            </div>
-          )}
+          ) : null}
 
           <Card>
             <CardHeader>
@@ -349,7 +366,7 @@ export default function ForecastPage() {
                   <ForecastChart
                     data={result.forecast}
                     capacity={capacity}
-                    history={actuals}
+                    history={result.hotel === hotel ? actuals : []}
                   />
                   <p className="mt-2 text-xs text-muted-foreground">
                     Nightly rooms sold leading into the forecast; the dashed
@@ -357,8 +374,11 @@ export default function ForecastPage() {
                   </p>
                 </>
               ) : (
-                <div className="flex h-[320px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-                  No forecast yet.
+                <div className="flex h-[320px] flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-center text-sm">
+                  <p className="font-medium text-foreground">No forecast yet</p>
+                  <p className="text-muted-foreground">
+                    Pick a length and method, then press Run forecast.
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -408,7 +428,7 @@ export default function ForecastPage() {
                     ahead from each. Lower WAPE is better; the winner is the
                     method the Recommended option uses.
                   </p>
-                  <Table>
+                  <Table scrollLabel="Backtest comparison table">
                     <TableHeader>
                       <TableRow>
                         <TableHead>Method</TableHead>
@@ -460,7 +480,28 @@ export default function ForecastPage() {
                                 isWinner && "font-semibold",
                               )}
                             >
-                              {(row.WAPE * 100).toFixed(1)}%
+                              <span className="flex items-center justify-end gap-2">
+                                <span
+                                  aria-hidden="true"
+                                  className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-muted"
+                                >
+                                  <span
+                                    className={cn(
+                                      "block h-full rounded-full",
+                                      isWinner
+                                        ? "bg-primary"
+                                        : "bg-muted-foreground/50",
+                                    )}
+                                    style={{
+                                      width: `${Math.max(
+                                        4,
+                                        (row.WAPE / backtestMaxWape) * 100,
+                                      )}%`,
+                                    }}
+                                  />
+                                </span>
+                                <span>{(row.WAPE * 100).toFixed(1)}%</span>
+                              </span>
                             </TableCell>
                             <TableCell
                               className={cn(

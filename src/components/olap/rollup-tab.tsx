@@ -171,8 +171,13 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
           {loading ? (
             <TableSkeleton rows={8} />
           ) : rows.length > 0 ? (
-            <div className="max-h-96 overflow-y-auto rounded-lg border">
-              <Table>
+            <div
+              className="max-h-96 overflow-y-auto rounded-lg border"
+              tabIndex={0}
+              role="region"
+              aria-label="Roll-up result table"
+            >
+              <Table scrollLabel="Roll-up result table columns">
                 <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow>
                     <TableHead>{PERIOD_LABEL[level]}</TableHead>

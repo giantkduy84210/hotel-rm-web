@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fetchModelCatalog } from "@/lib/api";
+import { tidyModelText } from "@/lib/format";
 import type { ModelCatalogEntry } from "@/lib/types";
 import { ErrorNote } from "@/components/error-note";
 import { PageHeader } from "@/components/page-header";
@@ -16,22 +17,8 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** The registry stores plain text with ASCII double hyphens and model codes
-    in a few places; display it in the product's own words. */
-const CODE_TASK: Record<string, string> = {
-  M1: "demand forecast",
-  M2: "group decision",
-  M3: "allocation",
-  M4: "overbooking",
-  M5: "pricing",
-};
-
-function tidy(text: string): string {
-  return text
-    .replace(/\bM1\/M2\b/g, "demand forecast and group decision")
-    .replace(/\bM[1-5]\b/g, (code) => CODE_TASK[code] ?? code)
-    .replace(/\s*--\s*/g, " — ");
-}
+/* The registry stores plain text with ASCII double hyphens and model codes
+   in a few places; tidyModelText presents it in the product's own words. */
 
 /** The API sends assumptions as a JSON object string; degrade gracefully
     to a single raw line if it ever arrives in another shape. */
@@ -56,12 +43,16 @@ function ModelCard({ model }: { model: ModelCatalogEntry }) {
     .split(";")
     .map((c) => c.trim())
     .filter(Boolean);
+  const modelGroups = model.model_group
+    .split(",")
+    .map((group) => group.trim())
+    .filter(Boolean);
 
   return (
     <Card className="flex flex-col">
       <CardHeader>
         <CardTitle>{model.name}</CardTitle>
-        <CardDescription>{tidy(model.purpose)}</CardDescription>
+        <CardDescription>{tidyModelText(model.purpose)}</CardDescription>
         <CardAction>
           <span className="font-mono text-xs text-muted-foreground">
             v{model.version}
@@ -70,9 +61,20 @@ function ModelCard({ model }: { model: ModelCatalogEntry }) {
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
         <div className="flex flex-wrap gap-1.5">
-          <Badge>{model.model_group}</Badge>
+          {modelGroups.map((group) => (
+            <Badge
+              key={group}
+              className="h-auto max-w-full whitespace-normal break-words py-0.5 text-left leading-tight"
+            >
+              {group}
+            </Badge>
+          ))}
           {classification.map((c) => (
-            <Badge key={c} variant="outline">
+            <Badge
+              key={c}
+              variant="outline"
+              className="h-auto max-w-full whitespace-normal break-words py-0.5 text-left leading-tight"
+            >
               {c}
             </Badge>
           ))}
@@ -81,7 +83,7 @@ function ModelCard({ model }: { model: ModelCatalogEntry }) {
         <div>
           <p className="text-xs font-medium text-muted-foreground">Method</p>
           <p className="mt-1 text-[13px] leading-relaxed text-foreground">
-            {tidy(model.method)}
+            {tidyModelText(model.method)}
           </p>
         </div>
 
@@ -98,7 +100,7 @@ function ModelCard({ model }: { model: ModelCatalogEntry }) {
                     {key}
                   </span>
                 ) : null}
-                <span>{tidy(text)}</span>
+                <span>{tidyModelText(text)}</span>
               </li>
             ))}
           </ul>
@@ -107,7 +109,7 @@ function ModelCard({ model }: { model: ModelCatalogEntry }) {
         <div className="mt-auto border-t pt-3">
           <p className="text-xs font-medium text-muted-foreground">Limitations</p>
           <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            {tidy(model.limitations)}
+            {tidyModelText(model.limitations)}
           </p>
         </div>
       </CardContent>

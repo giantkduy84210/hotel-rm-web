@@ -142,7 +142,7 @@ export function DrilldownTab({ hotel, hydrated }: OlapTabProps) {
             <TableSkeleton rows={7} />
           ) : rows.length > 0 ? (
             <>
-            <Table>
+            <Table scrollLabel="Segment revenue result table">
               <TableHeader>
                 <TableRow>
                   <TableHead>Market segment</TableHead>

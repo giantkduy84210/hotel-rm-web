@@ -126,7 +126,7 @@ const PARAM_LABELS: Record<string, string> = {
   rooms: "Rooms",
   rate: "Group rate (€)",
   p_L: "Group rate (€)",
-  p_H: "Individual-guest rate (€)",
+  p_H: "Non-group rate (€)",
   mu: "Forecast demand (rooms)",
   sigma: "Forecast swing (rooms)",
   cutoff: "Decision lead (days)",
@@ -163,6 +163,74 @@ function formatParamValue(key: string, value: unknown): string {
   return String(value);
 }
 
+/** M3 records its offers as an array; show the actual rows, not "4 items". */
+function OfferTable({ offers }: { offers: unknown[] }) {
+  const rows = offers.filter(
+    (offer): offer is Record<string, unknown> =>
+      offer != null && typeof offer === "object" && !Array.isArray(offer),
+  );
+  if (rows.length === 0) {
+    return <p className="text-xs text-muted-foreground">No offers recorded.</p>;
+  }
+  const asNumber = (value: unknown) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  return (
+    <div
+      className="mt-1 overflow-x-auto rounded-md border"
+      tabIndex={0}
+      role="region"
+      aria-label="Offers recorded with this run"
+    >
+      <table className="w-full text-[11px]">
+        <thead>
+          <tr className="border-b bg-muted/50 text-muted-foreground">
+            <th className="px-1.5 py-1 text-left font-medium">Arrival</th>
+            <th className="px-1.5 py-1 text-right font-medium">Nights</th>
+            <th className="px-1.5 py-1 text-right font-medium">Rooms</th>
+            <th className="px-1.5 py-1 text-left font-medium">Type</th>
+            <th className="px-1.5 py-1 text-right font-medium">Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((offer, index) => {
+            const nights = asNumber(offer.nights);
+            const rooms = asNumber(offer.rooms);
+            const rate = asNumber(offer.rate);
+            return (
+              <tr key={index} className="border-b last:border-0">
+                <td className="whitespace-nowrap px-1.5 py-1">
+                  {typeof offer.arrival === "string"
+                    ? formatDate(offer.arrival)
+                    : "—"}
+                </td>
+                <td className="px-1.5 py-1 text-right tabular-nums">
+                  {nights != null ? formatNumber(nights) : "—"}
+                </td>
+                <td className="px-1.5 py-1 text-right tabular-nums">
+                  {rooms != null ? formatNumber(rooms) : "—"}
+                </td>
+                <td className="px-1.5 py-1">
+                  {typeof offer.room_type === "string"
+                    ? offer.room_type
+                    : "—"}
+                </td>
+                <td className="px-1.5 py-1 text-right tabular-nums">
+                  {rate != null
+                    ? formatEuro(rate, { decimals: 2 })
+                    : "—"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function ParamList({ params }: { params: Record<string, unknown> }) {
   const entries = Object.entries(params).filter(
     ([, v]) => v !== null && v !== undefined && v !== "",
@@ -172,16 +240,38 @@ function ParamList({ params }: { params: Record<string, unknown> }) {
   }
   return (
     <dl className="space-y-1">
-      {entries.map(([key, value]) => (
-        <div key={key} className="flex justify-between gap-4 text-xs">
-          <dt className="text-muted-foreground">{PARAM_LABELS[key] ?? key}</dt>
-          <dd className="text-right font-medium tabular-nums text-foreground">
-            {formatParamValue(key, value)}
-          </dd>
-        </div>
-      ))}
+      {entries.map(([key, value]) => {
+        if (key === "offers" && Array.isArray(value)) {
+          return (
+            <div key={key} className="space-y-0.5 text-xs">
+              <dt className="text-muted-foreground">
+                Offers ({value.length})
+              </dt>
+              <dd>
+                <OfferTable offers={value} />
+              </dd>
+            </div>
+          );
+        }
+        return (
+          <div key={key} className="flex justify-between gap-4 text-xs">
+            <dt className="text-muted-foreground">{PARAM_LABELS[key] ?? key}</dt>
+            <dd className="text-right font-medium tabular-nums text-foreground">
+              {formatParamValue(key, value)}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
+}
+
+/** Stable selection key. run_id is the database key; the fallback keeps the
+    UI usable if an older record arrives without one. */
+function runKey(run: RunRecord, index: number): string {
+  return run.run_id != null
+    ? `run-${run.run_id}`
+    : `fallback-${run.model_id}-${run.run_at}-${index}`;
 }
 
 export default function HistoryPage() {
@@ -190,7 +280,7 @@ export default function HistoryPage() {
   const [error, setError] = useState<string | null>(null);
   const [modelFilter, setModelFilter] = useState("all");
   const [includeTests, setIncludeTests] = useState(false);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -221,26 +311,33 @@ export default function HistoryPage() {
     };
   }, [modelFilter, includeTests, refreshKey]);
 
-  const toggleSelected = (index: number) => {
+  /* Drop selections whose run_id disappeared after a refresh. */
+  useEffect(() => {
+    if (loading) return;
+    const valid = new Set(runs.map((run, index) => runKey(run, index)));
+    /* eslint-disable-next-line react-hooks/set-state-in-effect -- reconciliation
+       after a server refresh; the next render must not keep dead ids */
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((key) => valid.has(key)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [runs, loading]);
+
+  const toggleSelected = (key: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(index)) {
-        next.delete(index);
+      if (next.has(key)) {
+        next.delete(key);
       } else {
-        next.add(index);
+        next.add(key);
       }
       return next;
     });
   };
 
-  const selectedRuns = useMemo(
-    () =>
-      Array.from(selected)
-        .sort((a, b) => a - b)
-        .map((i) => runs[i])
-        .filter(Boolean),
-    [selected, runs],
-  );
+  const selectedRuns = useMemo(() => {
+    return runs.filter((run, index) => selected.has(runKey(run, index)));
+  }, [selected, runs]);
 
   return (
     <div className="space-y-6">
@@ -283,10 +380,7 @@ export default function HistoryPage() {
             </Select>
             <Button
               variant="outline"
-              onClick={() => {
-                setSelected(new Set());
-                setRefreshKey((k) => k + 1);
-              }}
+              onClick={() => setRefreshKey((k) => k + 1)}
               disabled={loading}
             >
               <RefreshCw className={cn("size-4", loading && "animate-spin")} />
@@ -316,7 +410,7 @@ export default function HistoryPage() {
               No runs yet. Run a model from Forecast or What-if.
             </p>
           ) : error && runs.length === 0 ? null : (
-            <Table>
+            <Table scrollLabel="Run history table">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8">
@@ -331,16 +425,18 @@ export default function HistoryPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {runs.map((run, i) => (
+                {runs.map((run, i) => {
+                  const key = runKey(run, i);
+                  return (
                   <TableRow
-                    key={run.run_id ?? i}
-                    className={cn(selected.has(i) && "bg-accent/60")}
+                    key={key}
+                    className={cn(selected.has(key) && "bg-accent/60")}
                   >
                     <TableCell>
                       <Checkbox
-                        aria-label={`Select run ${i + 1} for comparison`}
-                        checked={selected.has(i)}
-                        onCheckedChange={() => toggleSelected(i)}
+                        aria-label={`Select run ${run.run_id ?? i + 1} for comparison`}
+                        checked={selected.has(key)}
+                        onCheckedChange={() => toggleSelected(key)}
                       />
                     </TableCell>
                     <TableCell className="hidden text-[12px] text-muted-foreground sm:table-cell">
@@ -372,7 +468,8 @@ export default function HistoryPage() {
                       {formatDateTime(run.run_at)}
                     </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}
@@ -401,7 +498,12 @@ export default function HistoryPage() {
             </CardAction>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
+            <div
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label="Run comparison table"
+            >
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className="border-b">

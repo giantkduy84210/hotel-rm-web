@@ -6,11 +6,22 @@ import { cn } from "cn"
 /* Tables — clean header row, comfortable rows, subtle separators,
    numbers right-aligned and tabular by the pages that render them. */
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  scrollLabel,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /** When set, the horizontal scroll container becomes a keyboard-reachable,
+      labelled region. */
+  scrollLabel?: string;
+}) {
   return (
     <div
       data-slot="table-container"
       className="relative w-full overflow-x-auto"
+      tabIndex={scrollLabel ? 0 : undefined}
+      role={scrollLabel ? "region" : undefined}
+      aria-label={scrollLabel}
     >
       <table
         data-slot="table"

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { CalendarRange, ChevronDown, Play, RefreshCw } from "lucide-react";
 import { fetchMonthlySummary, runM2 } from "@/lib/api";
-import type { Hotel, M2Result } from "@/lib/types";
+import type { Hotel, M2Params, M2Result } from "@/lib/types";
 import { formatEuro, formatDate, formatNumber, formatPercent } from "@/lib/format";
 import { monthLabel, monthNameOfDate } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
@@ -12,6 +12,8 @@ import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
+import { ResultWarnings } from "@/components/result-warnings";
+import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton, StatGridSkeleton } from "@/components/loading";
 import { M2DistributionChart } from "@/components/charts/m2-distribution-chart";
 import { Badge } from "@/components/ui/badge";
@@ -66,17 +68,18 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const [lastRun, setLastRun] = useState<M2Result | null>(null);
-  // Whether the last run sent an individual-guest rate override.
+  const [lastRunParams, setLastRunParams] = useState<M2Params | null>(null);
+  // Whether the last run sent a non-group rate override.
   const [lastRunUsedOverride, setLastRunUsedOverride] = useState(false);
 
-  // Drop stale results when the hotel changes (derived at render time).
-  const result = lastRun && lastRun.hotel === hotel ? lastRun : null;
+  // Keep the old result visible when an input changes, but mark it stale.
+  const result = lastRun;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   /* The two sides of the comparison, in revenue terms. The backend returns
      the group revenue implicitly (rooms × nights × rate) and the difference;
-     individual-guest revenue is the other side of that difference. */
+     non-group revenue is the other side of that difference. */
   const groupRevenue = result
     ? result.rooms * result.nights * result.p_L
     : null;
@@ -98,18 +101,10 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
   const rateClamped = Number.isFinite(rateTyped) && rate !== rateTyped;
   const rateValid = Number.isFinite(rateTyped) && rateTyped > 0;
 
-  /* Live context for the arrival month and the group rate — fetched once
-     per hotel, read for the month the arrival date falls in. */
-  const monthly = useAnalytic(hotel, hydrated, fetchMonthlySummary);
-  const arrivalInfo = useMemo(() => arrivalContext(arrival), [arrival]);
-  const benchmark = arrivalInfo
-    ? (monthly.data?.rows.find((r) => r.month === arrivalInfo.month) ?? null)
-    : null;
-
-  const run = () => {
-    setRunning(true);
-    setError(null);
-    const params: Parameters<typeof runM2>[0] = {
+  /* The exact request the form would send now. Same shape/order as the
+     snapshot stored when a run succeeds, so the comparison is stable. */
+  const currentParams = useMemo<M2Params>(() => {
+    const params: M2Params = {
       hotel,
       arrival_date: arrival,
       nights,
@@ -120,15 +115,39 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
     if (pHighOverride !== "" && Number.isFinite(pHigh) && pHigh > 0) {
       params.p_H = pHigh;
     }
+    return params;
+  }, [hotel, arrival, nights, roomCount, rate, pHighOverride]);
+
+  const inputsDirty =
+    lastRunParams != null &&
+    JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
+
+  /* Live context for the arrival month and the group rate — fetched once
+     per hotel, read for the month the arrival date falls in. */
+  const monthly = useAnalytic(hotel, hydrated, fetchMonthlySummary);
+  const arrivalInfo = useMemo(() => arrivalContext(arrival), [arrival]);
+  const benchmark = arrivalInfo
+    ? (monthly.data?.rows.find((r) => r.month === arrivalInfo.month) ?? null)
+    : null;
+  /* p_H is the mean kept non-group booking rate for the arrival month. */
+  const nonGroupRate =
+    benchmark?.non_group_adr ?? benchmark?.avg_adr ?? null;
+
+  const run = () => {
+    setRunning(true);
+    setError(null);
+    const params = currentParams;
     setLastRunUsedOverride(params.p_H != null);
     runM2(params)
       .then((data) => {
         setLastRun(data);
+        setLastRunParams(params);
         setRunning(false);
       })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Model run failed.");
         setLastRun(null);
+        setLastRunParams(null);
         setRunning(false);
       });
   };
@@ -164,12 +183,6 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               >
                 <CalendarRange className="size-3.5 shrink-0 text-primary" />
                 <span className="whitespace-nowrap">{arrivalInfo.label}</span>
-                <span aria-hidden="true" className="text-muted-foreground/50">
-                  ·
-                </span>
-                <span className="whitespace-nowrap">
-                  {monthLabel(arrivalInfo.month)}
-                </span>
               </div>
             ) : null}
           </div>
@@ -229,7 +242,8 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              1–{hotelCapacity} rooms — this hotel&apos;s capacity.
+              1–{hotelCapacity} rooms — estimated capacity (max rooms sold; the
+              source paper says both hotels have more than 200 rooms).
             </p>
             {roomsClamped ? (
               <p className="text-xs font-medium text-warn-ink">
@@ -277,7 +291,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               <div className="rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    {monthLabel(benchmark.month)} normal rate
+                    {monthLabel(benchmark.month)} non-group rate
                     <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger
@@ -295,24 +309,23 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                           side="top"
                           className="max-w-[260px] text-xs leading-relaxed"
                         >
-                          Mean rate of kept bookings for{" "}
-                          {monthLabel(benchmark.month)} stays over the
-                          26-month window (
-                          {formatEuro(benchmark.avg_adr, { decimals: 2 })}).
-                          The model compares the group rate against it.
+                          Mean kept non-group booking rate over the 26-month
+                          window (
+                          {formatEuro(nonGroupRate, { decimals: 2 })}). The
+                          model uses this month non-group rate.
                         </TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
                   </span>
                   <span className="text-[13px] font-semibold tabular-nums text-foreground">
-                    {formatEuro(benchmark.avg_adr, { decimals: 2 })}
+                    {formatEuro(nonGroupRate, { decimals: 2 })}
                   </span>
                 </div>
               </div>
             ) : null}
           </div>
 
-          {/* Advanced — the individual-guest rate override. */}
+          {/* Advanced — the non-group rate override. */}
           <div className="space-y-2 border-t pt-5">
             <button
               type="button"
@@ -334,7 +347,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="m2-ph" className="flex items-center gap-1.5">
-                    Individual-guest rate
+                    Non-group rate
                     <span className="font-normal text-muted-foreground">
                       (optional)
                     </span>
@@ -345,7 +358,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                             <button
                               type="button"
                               className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
-                              aria-label="What this rate is"
+                              aria-label="What the non-group rate is"
                             >
                               i
                             </button>
@@ -356,12 +369,12 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                           className="max-w-[260px] text-xs leading-relaxed"
                         >
                           The rate the group&apos;s rooms would otherwise earn
-                          from individual guests. Empty uses the{" "}
+                          from non-group guests. Empty uses the{" "}
                           {benchmark ? monthLabel(benchmark.month) : "month"}{" "}
-                          benchmark — the mean kept-booking rate over the
-                          26-month window
-                          {benchmark
-                            ? ` (${formatEuro(benchmark.avg_adr, { decimals: 2 })})`
+                          non-group rate — the mean kept non-group booking rate
+                          over the 26-month window
+                          {nonGroupRate != null
+                            ? ` (${formatEuro(nonGroupRate, { decimals: 2 })})`
                             : ""}
                           . Override it only with better evidence for these
                           dates (an event, competitor pressure).
@@ -375,7 +388,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                       className="text-xs font-medium text-primary-ink underline-offset-2 hover:underline"
                       onClick={() => setPHighOverride("")}
                     >
-                      Reset to month average
+                      Reset to non-group rate
                     </button>
                   ) : null}
                 </div>
@@ -387,19 +400,19 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                   max={1000}
                   step={1}
                   inputMode="decimal"
-                  placeholder="Month average"
+                  placeholder="Month non-group rate"
                   value={pHighOverride}
                   onChange={(e) => setPHighOverride(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
                   {pHighOverride === ""
                     ? benchmark
-                      ? `Using the ${monthLabel(benchmark.month)} benchmark: ${formatEuro(benchmark.avg_adr, { decimals: 2 })}`
-                      : "Using the month benchmark"
+                      ? `Using the ${monthLabel(benchmark.month)} non-group rate (${formatEuro(nonGroupRate, { decimals: 2 })})`
+                      : "Using the month's non-group rate"
                     : Number.isFinite(Number(pHighOverride)) &&
                         Number(pHighOverride) > 0
                       ? `Using your ${formatEuro(Number(pHighOverride), { decimals: 0 })} instead`
-                      : "Enter a rate, or reset to the benchmark."}
+                      : "Enter a rate, or reset to the non-group rate."}
                 </p>
               </div>
             ) : null}
@@ -444,7 +457,12 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
           </>
         ) : null}
 
-        {result ? (
+        {!running && result && inputsDirty ? <StaleResultNote /> : null}
+        {!running && result ? (
+          <ResultWarnings warnings={result.warnings} />
+        ) : null}
+
+        {!running && result ? (
           <>
             {/* Decision */}
             <Card>
@@ -458,8 +476,8 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                   </Badge>
                   <p className="text-[15px] font-medium text-foreground">
                     {result.accept
-                      ? `Taking the group is expected to earn ${formatEuro(result.delta_revenue)} more than keeping these rooms for individual guests.`
-                      : `Keeping these rooms for individual guests is expected to earn ${formatEuro(Math.abs(result.delta_revenue))} more than taking the group.`}
+                      ? `Taking the group is expected to earn ${formatEuro(result.delta_revenue)} more than keeping these rooms for non-group guests.`
+                      : `Keeping these rooms for non-group guests is expected to earn ${formatEuro(Math.abs(result.delta_revenue))} more than taking the group.`}
                   </p>
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -470,7 +488,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                     {formatEuro(result.breakeven_rate, { decimals: 2 })}
                   </span>{" "}
                   minimum worth accepting — the rate at which taking the group
-                  and holding the rooms for individual guests{" "}
+                  and holding the rooms for non-group guests{" "}
                   {result.accept ? "earns the same" : "earn the same"}.
                 </p>
               </CardContent>
@@ -485,21 +503,21 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                 )} nights × ${formatEuro(result.p_L, { decimals: 2 })}`}
               />
               <StatCard
-                label="Individual-guest revenue expected"
+                label="Non-group revenue expected"
                 value={
                   individualRevenue != null
                     ? formatEuro(individualRevenue)
                     : "—"
                 }
-                sub="If the rooms are held for individual guests"
+                sub="If the rooms are held for non-group guests"
               />
               <StatCard
-                label="Rate used for individual guests"
+                label="Non-group rate used"
                 value={formatEuro(result.p_H, { decimals: 2 })}
                 sub={
                   lastRunUsedOverride
                     ? "Your entered rate"
-                    : `${result.month_name} average`
+                    : `${result.month_name} non-group rate`
                 }
               />
             </StatGrid>
@@ -507,7 +525,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
             <Card>
               <CardHeader>
                 <CardTitle>
-                  Expected individual bookings on the arrival night
+                  Expected non-group bookings on the arrival night
                   <span className="ml-2 text-[13px] font-normal text-muted-foreground">
                     {formatDate(result.arrival_date)}
                   </span>
@@ -516,19 +534,21 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               <CardContent>
                 <M2DistributionChart result={result} />
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Expected individual-guest demand on the arrival night; the
-                  dashed lines mark expected demand, rooms kept, and hotel
-                  capacity.
+                  Expected non-group demand on the arrival night; the dashed
+                  lines mark expected demand, rooms kept, and estimated hotel
+                  capacity. Rooms in hotel is a lower-bound estimate (max rooms
+                  sold; the source paper says both hotels have more than 200
+                  rooms).
                 </p>
                 <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 border-t pt-4 text-xs text-muted-foreground sm:grid-cols-3">
                   <span>
-                    Typical swing (±):{" "}
+                    Forecast error σ (1σ):{" "}
                     <span className="font-medium tabular-nums text-foreground">
                       {formatNumber(result.sigma, 1)} rooms
                     </span>
                   </span>
                   <span>
-                    Individual-guest share:{" "}
+                    Non-group share:{" "}
                     <span className="font-medium tabular-nums text-foreground">
                       {formatPercent(result.transient_share * 100)}
                     </span>

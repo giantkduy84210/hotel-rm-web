@@ -48,7 +48,7 @@ CANONICAL = {
                     "revenue": 11_524_246.0, "revpar": 77.71},
     "m1_h1_28d": {"first_date": "2017-09-01", "total_rooms": 4827.0,
                   "method": "holt_winters"},
-    "m2_h1": {"accept": False, "delta": -1016.0, "breakeven": 113.55,
+    "m2_h1": {"accept": False, "delta": -1017.0, "breakeven": 113.56,
               "y_star": 180.1},
 }
 
@@ -231,7 +231,7 @@ def verify_web(api_refs: dict) -> None:
         page.get_by_role("button", name="Evaluate this group").click()
         page.wait_for_selector(f"text={verdict}", timeout=120_000)
         text = page.inner_text("body")
-        expected_delta = f"€{abs(m2['delta_revenue']):,.0f}"     # -€1,016 -> €1,016 in prose
+        expected_delta = f"€{abs(m2['delta_revenue']):,.0f}"     # -€1,017 -> €1,017 in prose
         expected_breakeven = f"€{m2['breakeven_rate']:.2f}"       # €113.55
         ok = (verdict in text and expected_delta in text
               and expected_breakeven in text)

@@ -5,6 +5,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -21,9 +22,9 @@ import {
 
 interface TornadoRow extends M5TornadoRow {
   label: string;
-  offset: number;
-  lowSpan: number;
-  highSpan: number;
+  /** Endpoint minus base — the bar length drawn from the base line. */
+  lowDelta: number | null;
+  highDelta: number | null;
 }
 
 /* Plain-words labels for the backend's parameter names. */
@@ -49,11 +50,17 @@ function TornadoTooltip({ active, payload }: RechartsTooltipProps) {
         { label: "Base", value: formatEuro(row.base, { decimals: 2 }) },
         {
           label: "At −20%",
-          value: row.low != null ? formatEuro(row.low, { decimals: 2 }) : "not reachable",
+          value:
+            row.low != null
+              ? formatEuro(row.low, { decimals: 2 })
+              : "not reachable",
         },
         {
           label: "At +20%",
-          value: row.high != null ? formatEuro(row.high, { decimals: 2 }) : "not reachable",
+          value:
+            row.high != null
+              ? formatEuro(row.high, { decimals: 2 })
+              : "not reachable",
         },
       ]}
     />
@@ -61,36 +68,40 @@ function TornadoTooltip({ active, payload }: RechartsTooltipProps) {
 }
 
 /**
- * Classic tornado — the required ADR at −20% (neutral) and +20% (amber)
- * of each input, anchored on the dashed base line.
+ * Classic tornado — the required ADR at −20% and +20% of each input,
+ * anchored on the dashed base line. Bars are plotted as deltas from the
+ * base so they can extend either side without clipping; the x-axis labels
+ * add the base back, so the axis and the tooltip show the same actual rate.
  */
 export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
   const chart = useChartTheme();
 
-  const { data, domain, base } = useMemo(() => {
-    const finiteLows = tornado
-      .filter((r) => r.low != null)
-      .map((r) => r.low as number);
-    const finiteHighs = tornado
-      .filter((r) => r.high != null)
-      .map((r) => r.high as number);
+  const { data, domain, ticks, base } = useMemo(() => {
     const baseValue = tornado[0]?.base ?? 0;
-    const lo = Math.min(...finiteLows, baseValue);
-    const hi = Math.max(...finiteHighs, baseValue);
-    const rows: TornadoRow[] = tornado.map((r) => {
-      const low = r.low ?? r.base;
-      const high = r.high ?? r.base;
-      return {
-        ...r,
-        label: parameterLabel(r.parameter),
-        offset: low - lo,
-        lowSpan: r.base - low,
-        highSpan: high - r.base,
-      };
-    });
+    const rows: TornadoRow[] = tornado.map((row) => ({
+      ...row,
+      label: parameterLabel(row.parameter),
+      lowDelta: row.low != null ? row.low - row.base : null,
+      highDelta: row.high != null ? row.high - row.base : null,
+    }));
+    const deltas = rows.flatMap((row) => [row.lowDelta, row.highDelta]);
+    const finite = deltas.filter((v): v is number => v != null);
+    const minDelta = Math.min(0, ...finite);
+    const maxDelta = Math.max(0, ...finite);
+    const pad = Math.max(1, (maxDelta - minDelta) * 0.05);
+    const candidateTicks = [
+      minDelta,
+      minDelta / 2,
+      0,
+      maxDelta / 2,
+      maxDelta,
+    ]
+      .filter((value, index, list) => list.indexOf(value) === index)
+      .sort((a, b) => a - b);
     return {
       data: rows,
-      domain: [lo, hi] as [number, number],
+      domain: [minDelta - pad, maxDelta + pad] as [number, number],
+      ticks: candidateTicks,
       base: baseValue,
     };
   }, [tornado]);
@@ -104,7 +115,7 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
   }
 
   return (
-    <div className="h-[260px] w-full">
+    <div className="h-[280px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={data}
@@ -119,17 +130,16 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
           <XAxis
             type="number"
             domain={domain}
-            tickCount={5}
-            tickFormatter={(v: number) => formatEuro(v, { decimals: 0 })}
+            ticks={ticks}
+            tickFormatter={(v: number) =>
+              formatEuro(v + base, { decimals: 0 })
+            }
             tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
           />
           {/* Wide enough for the longest plain-words label ("Guest price
-              sensitivity") to sit on one line instead of wrapping — recharts
-              measures with its default theme font (larger than the 10.5px
-              tick font), so the column needs headroom above the rendered
-              text width. */}
+              sensitivity") to sit on one line instead of wrapping. */}
           <YAxis
             type="category"
             dataKey="label"
@@ -142,26 +152,40 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
             content={<TornadoTooltip />}
             cursor={{ fill: chart.grid, opacity: 0.5 }}
           />
+          <Legend
+            iconType="square"
+            iconSize={8}
+            wrapperStyle={{
+              fontSize: 11,
+              paddingTop: 8,
+              fontFamily: "var(--font-inter), sans-serif",
+            }}
+          />
           <ReferenceLine
-            x={base}
+            x={0}
             stroke={chart.neutral}
             strokeDasharray="4 4"
             label={{
-              value: "base",
+              value: `base ${formatEuro(base, { decimals: 0 })}`,
               position: "top",
               fill: chart.neutral,
               fontSize: 10,
             }}
           />
           <Bar
-            dataKey="offset"
-            stackId="t"
-            fill="transparent"
+            dataKey="lowDelta"
+            name="At −20%"
+            fill={chart.neutral}
+            maxBarSize={14}
             isAnimationActive={false}
-            name="offset"
           />
-          <Bar dataKey="lowSpan" stackId="t" fill={chart.neutral} name="At −20%" />
-          <Bar dataKey="highSpan" stackId="t" fill={chart.accent} name="At +20%" />
+          <Bar
+            dataKey="highDelta"
+            name="At +20%"
+            fill={chart.accent}
+            maxBarSize={14}
+            isAnimationActive={false}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>

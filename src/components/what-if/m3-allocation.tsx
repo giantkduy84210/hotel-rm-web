@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { CalendarRange, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { runM3 } from "@/lib/api";
-import type { Hotel, M3Offer, M3Result } from "@/lib/types";
+import type { Hotel, M3Offer, M3Params, M3Result } from "@/lib/types";
 import { formatEuro, formatDate, formatDateShort, formatNumber, isoToDate } from "@/lib/format";
 import { ROOM_TYPES } from "@/lib/rooms";
 import { useSelectedHotel } from "@/hooks/use-hotel";
@@ -11,6 +11,8 @@ import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
+import { ResultWarnings } from "@/components/result-warnings";
+import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton, StatGridSkeleton, TableSkeleton } from "@/components/loading";
 import { M3BidPriceChart } from "@/components/charts/m3-bid-price-chart";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +41,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 /* Default week: a quiet January week where the pre-filled mix has both
    accepted and rejected offers (verified against the API: the two type-A
@@ -87,11 +95,26 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
   const [offers, setOffers] = useState<M3Offer[]>(DEFAULT_OFFERS);
 
   const [lastRun, setLastRun] = useState<M3Result | null>(null);
+  const [lastRunParams, setLastRunParams] = useState<M3Params | null>(null);
 
-  // Drop stale results when the hotel changes (derived at render time).
-  const result = lastRun && lastRun.hotel === hotel ? lastRun : null;
+  // Keep the old result visible when an input changes, but mark it stale.
+  const result = lastRun;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const currentParams = useMemo<M3Params>(
+    () => ({
+      hotel,
+      start_date: startDate,
+      end_date: endDate,
+      offers,
+    }),
+    [hotel, startDate, endDate, offers],
+  );
+
+  const inputsDirty =
+    lastRunParams != null &&
+    JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
 
   const updateOffer = (index: number, patch: Partial<M3Offer>) => {
     setOffers((prev) =>
@@ -140,21 +163,24 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
     }
     setRunning(true);
     setError(null);
-    runM3({ hotel, start_date: startDate, end_date: endDate, offers })
+    const params = currentParams;
+    runM3(params)
       .then((data) => {
         setLastRun(data);
+        setLastRunParams(params);
         setRunning(false);
       })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Model run failed.");
         setLastRun(null);
+        setLastRunParams(null);
         setRunning(false);
       });
   };
 
   const validWindow = startDate <= endDate && offers.length > 0;
 
-  /* The LP objective is the whole window's revenue: forecast individual-guest
+  /* The LP objective is the whole window's revenue: forecast non-group
      revenue plus the offers it accepts. Split it so the headline cannot be
      mistaken for the accepted offers alone. */
   const acceptedRevenue =
@@ -422,14 +448,19 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
           </>
         ) : null}
 
-        {result ? (
+        {!running && result && inputsDirty ? <StaleResultNote /> : null}
+        {!running && result ? (
+          <ResultWarnings warnings={result.warnings} />
+        ) : null}
+
+        {!running && result ? (
           <>
             <StatGrid cols={3}>
               <StatCard
                 label="Window revenue"
                 value={formatEuro(result.optimal_revenue)}
                 dominant
-                sub={`${formatEuro(transientRevenue)} individual guests + ${formatEuro(
+                sub={`${formatEuro(transientRevenue)} non-group guests + ${formatEuro(
                   acceptedRevenue,
                 )} accepted offers`}
               />
@@ -445,12 +476,18 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
               />
             </StatGrid>
 
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Per-type capacity = observed maximum rooms sold per type — a
+              limit, not a physical room count (H1 January: type B = 1 room,
+              type L = 0).
+            </p>
+
             <Card>
               <CardHeader>
                 <CardTitle>Offer decisions</CardTitle>
               </CardHeader>
               <CardContent>
-                <Table>
+                <Table scrollLabel="Offer decisions table">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Offer</TableHead>
@@ -499,7 +536,30 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
 
             <Card>
               <CardHeader>
-                <CardTitle>Minimum worthwhile rate, by night</CardTitle>
+                <CardTitle className="flex items-center gap-1.5">
+                  Minimum worthwhile rate, by night
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <button
+                            type="button"
+                            className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
+                            aria-label="What the minimum worthwhile rate includes"
+                          >
+                            i
+                          </button>
+                        }
+                      />
+                      <TooltipContent
+                        side="top"
+                        className="max-w-[260px] text-xs leading-relaxed"
+                      >
+                        Room-type dual + hotel-night dual (the full bid price).
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </CardTitle>
                 <CardDescription>
                   On busy nights each room should earn at least this much —
                   below it you&apos;re better off leaving the room empty.

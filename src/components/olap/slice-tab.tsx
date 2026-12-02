@@ -204,8 +204,13 @@ export function SliceTab({ hotel, hydrated }: OlapTabProps) {
           {loading ? (
             <TableSkeleton rows={9} />
           ) : rows.length > 0 ? (
-            <div className="max-h-96 overflow-y-auto rounded-lg border">
-              <Table>
+            <div
+              className="max-h-96 overflow-y-auto rounded-lg border"
+              tabIndex={0}
+              role="region"
+              aria-label="Segment trend result table"
+            >
+              <Table scrollLabel="Segment trend result table columns">
                 <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow>
                     <TableHead>Month</TableHead>

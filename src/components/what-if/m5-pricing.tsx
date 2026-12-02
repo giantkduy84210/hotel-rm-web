@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { fetchMonthlySummary, runM5 } from "@/lib/api";
-import type { Hotel, M5ReachableResult, M5UnreachableResult } from "@/lib/types";
+import type {
+  Hotel,
+  M5Params,
+  M5ReachableResult,
+  M5UnreachableResult,
+} from "@/lib/types";
 import { formatEuro, formatPercent } from "@/lib/format";
 import { MONTHS, monthLabel } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
@@ -11,6 +16,8 @@ import { useAnalytic } from "@/hooks/use-analytic";
 import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
 import { ErrorNote } from "@/components/error-note";
+import { ResultWarnings } from "@/components/result-warnings";
+import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton } from "@/components/loading";
 import { M5TornadoChart } from "@/components/charts/m5-tornado-chart";
 import { M5SensitivityChart } from "@/components/charts/m5-sensitivity-chart";
@@ -45,7 +52,7 @@ import { cn } from "cn";
 /* Guest price sensitivity — radio cards over the exact elasticity values. */
 const SENSITIVITY_CARDS = [
   { value: -0.5, name: "Low", desc: "Guests barely react to price" },
-  { value: -0.8, name: "Medium", desc: "Normal mixed demand" },
+  { value: -0.8, name: "Medium", desc: "Default assumption" },
   { value: -0.95, name: "High", desc: "Price-sensitive bookers" },
 ];
 
@@ -73,10 +80,14 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   const [lastBlocked, setLastBlocked] = useState<M5UnreachableResult | null>(
     null,
   );
+  const [lastRunParams, setLastRunParams] = useState<M5Params | null>(null);
+  const [lastBlockedParams, setLastBlockedParams] = useState<M5Params | null>(
+    null,
+  );
 
-  // Drop stale results when the hotel changes (derived at render time).
-  const result = lastRun && lastRun.hotel === hotel ? lastRun : null;
-  const blocked = lastBlocked && lastBlocked.hotel === hotel ? lastBlocked : null;
+  // Keep the old result visible when an input changes, but mark it stale.
+  const result = lastRun;
+  const blocked = lastBlocked;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,6 +138,17 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     targetMode === "revpar" &&
     (baselineRevpar == null || !(targetRevpar > baselineRevpar));
 
+  const currentParams = useMemo<M5Params>(
+    () => ({ hotel, month, elasticity, target_uplift: uplift }),
+    [hotel, month, elasticity, uplift],
+  );
+  const inputsDirty =
+    lastRunParams != null &&
+    JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
+  const blockedDirty =
+    lastBlockedParams != null &&
+    JSON.stringify(lastBlockedParams) !== JSON.stringify(currentParams);
+
   const switchTargetMode = (mode: string) => {
     if (mode === targetMode) return;
     if (mode === "revpar" && baselineRevpar != null) {
@@ -140,21 +162,26 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   const run = () => {
     setRunning(true);
     setError(null);
-    runM5({ hotel, month, elasticity, target_uplift: uplift })
+    const params = currentParams;
+    runM5(params)
       .then((data) => {
         if (data.reachable) {
           setLastRun(data);
+          setLastRunParams(params);
           setLastBlocked(null);
+          setLastBlockedParams(null);
         } else {
           // unreachable target: show the plain-language reason, keep the
           // previous result on the page
           setLastBlocked(data);
+          setLastBlockedParams(params);
         }
         setRunning(false);
       })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Model run failed.");
         setLastRun(null);
+        setLastRunParams(null);
         setRunning(false);
       });
   };
@@ -299,7 +326,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                   At {elasticity.toFixed(2)}, a 10% rate rise cuts demand by
                   about {Math.round(Math.abs(elasticity) * 10)}%.
                   {elasticityClamped
-                    ? " The value is capped to the model's range."
+                    ? " The value is capped to the UI range."
                     : ""}
                 </p>
               )}
@@ -447,19 +474,27 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
 
       {/* ── Results ──────────────────────────────────────────────── */}
       <div className="space-y-4">
-        {blocked ? (
-          <Alert className="border-warn/40 bg-warn/[0.04]">
-            <TriangleAlert className="text-warn-ink" />
-            <AlertTitle className="text-foreground">
-              This target can&apos;t be reached
-            </AlertTitle>
-            <AlertDescription className="text-muted-foreground">
-              {blocked.message}
-              {result
-                ? " Your previous result is still shown below."
-                : " Try a lower target or a lower guest price sensitivity, then run again."}
-            </AlertDescription>
-          </Alert>
+        {!running && result && inputsDirty ? <StaleResultNote /> : null}
+        {!running && result ? (
+          <ResultWarnings warnings={result.warnings} />
+        ) : null}
+
+        {!running && blocked && !blockedDirty ? (
+          <>
+            <Alert className="border-warn/40 bg-warn/[0.04]">
+              <TriangleAlert className="text-warn-ink" />
+              <AlertTitle className="text-foreground">
+                This target can&apos;t be reached
+              </AlertTitle>
+              <AlertDescription className="text-muted-foreground">
+                {blocked.message}
+                {result
+                  ? " Your previous result is still shown below."
+                  : " Try a lower target or a lower guest price sensitivity, then run again."}
+              </AlertDescription>
+            </Alert>
+            <ResultWarnings warnings={blocked.warnings} />
+          </>
         ) : null}
 
         {!result && !running ? (
@@ -482,7 +517,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
           </>
         ) : null}
 
-        {result ? (
+        {!running && result ? (
           <>
             {/* The answer */}
             <Card>

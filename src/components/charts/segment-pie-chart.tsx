@@ -90,7 +90,11 @@ export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
                   {formatEuro(row.revenue, { compact: true })}
                 </span>
                 <span className="ml-2 text-muted-foreground">
-                  {share != null ? formatPercent(share, 0) : "—"}
+                  {share != null
+                    ? row.segment === "Other" && share > 0 && share < 1
+                      ? "<1%"
+                      : formatPercent(share, 0)
+                    : "—"}
                 </span>
               </span>
             </li>

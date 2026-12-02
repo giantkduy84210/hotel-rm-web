@@ -55,7 +55,7 @@ function DistTooltip({
   if (!point) return null;
   return (
     <ChartTooltip
-      title={`Individual-guest demand = ${formatNumber(point.x, 1)} rooms`}
+      title={`Non-group demand = ${formatNumber(point.x, 1)} rooms`}
       items={[
         { label: "Chance demand is higher", value: formatPercent(normalSf(point.x, mu, sigma) * 100) },
       ]}
@@ -64,9 +64,9 @@ function DistTooltip({
 }
 
 /**
- * Individual-guest demand distribution N(mu, sigma) — one primary blue curve,
+ * Non-group demand distribution N(mu, sigma) — one primary blue curve,
  * with the decision markers as reference lines: expected demand dashed gray,
- * rooms kept for individual guests amber, rooms in hotel brick.
+ * rooms kept for non-group guests amber, estimated rooms brick.
  */
 export function M2DistributionChart({ result }: { result: M2Result }) {
   const chart = useChartTheme();
@@ -98,12 +98,12 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
       dashed: true,
     },
     {
-      label: `Kept for individual guests ${formatNumber(result.y_star, 1)}`,
+      label: `Rooms kept for non-group guests ${formatNumber(result.y_star, 1)}`,
       color: chart.accent,
       dashed: true,
     },
     {
-      label: `Rooms in hotel ${formatNumber(result.capacity)}`,
+      label: `Estimated rooms ${formatNumber(result.capacity)}`,
       color: chart.negative,
       dashed: false,
     },

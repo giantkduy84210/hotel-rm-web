@@ -57,8 +57,9 @@ export function M3BidPriceChart({ bidPrices }: { bidPrices: M3BidPrice[] }) {
   if (data.length === 0) {
     return (
       <p className="py-12 text-center text-[13px] text-muted-foreground">
-        Plenty of spare capacity in this window — there is no minimum rate to
-        beat, so take any offer worth having.
+        Plenty of spare capacity in this window — no room type has a positive
+        minimum rate. Offers can still be infeasible when per-type capacity is
+        exhausted.
       </p>
     );
   }
