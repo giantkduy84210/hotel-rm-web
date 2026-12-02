@@ -89,59 +89,81 @@ export function OccupancyScatterChart({
     new Date(year, i, 1).getTime(),
   );
 
+  /* Above-average days are the story: amber dots over the dark dashed
+     average; the rest stay blue. */
+  const above = avg == null ? [] : points.filter((p) => p.occupancy > avg);
+  const rest = avg == null ? points : points.filter((p) => p.occupancy <= avg);
+  const averageLine = chart.isDark ? "#cbd5e1" : "#1e293b";
+
   return (
-    <div className="h-[320px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <ScatterChart margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
-          <XAxis
-            type="number"
-            dataKey="t"
-            scale="time"
-            domain={[yearStart, yearEnd]}
-            ticks={monthTicks}
-            tickFormatter={(v: number) => {
-              const d = new Date(v);
-              return monthShortLabel(d.getMonth() + 1);
-            }}
-            tick={{ fill: chart.axis, fontSize: 10 }}
-            tickLine={false}
-            axisLine={{ stroke: chart.grid }}
-            interval={0}
+    <div className="w-full">
+      {avg != null ? (
+        <div className="mb-1.5 flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
+          <span
+            aria-hidden="true"
+            className="inline-block w-5 border-t border-dashed"
+            style={{ borderColor: averageLine }}
           />
-          <YAxis
-            type="number"
-            dataKey="occupancy"
-            domain={[0, 100]}
-            ticks={[0, 50, 100]}
-            tickFormatter={(v: number) => `${v}%`}
-            tick={{ fill: chart.axis, fontSize: 10 }}
-            tickLine={false}
-            axisLine={false}
-            width={44}
-          />
-          <Tooltip content={<OccupancyTooltip />} />
-          {avg != null ? (
-            <ReferenceLine
-              y={avg}
-              stroke={chart.neutral}
-              strokeDasharray="5 4"
-              label={{
-                value: `avg ${avg.toFixed(0)}%`,
-                position: "insideTopRight",
-                fill: chart.neutral,
-                fontSize: 10,
+          <span className="tabular-nums">
+            Average {formatPercent(avg, 0)}
+          </span>
+        </div>
+      ) : null}
+      <div className="h-[320px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <ScatterChart margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+            <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
+            <XAxis
+              type="number"
+              dataKey="t"
+              scale="time"
+              domain={[yearStart, yearEnd]}
+              ticks={monthTicks}
+              tickFormatter={(v: number) => {
+                const d = new Date(v);
+                return monthShortLabel(d.getMonth() + 1);
               }}
+              tick={{ fill: chart.axis, fontSize: 10 }}
+              tickLine={false}
+              axisLine={{ stroke: chart.grid }}
+              interval={0}
             />
-          ) : null}
-          <Scatter
-            name="Daily occupancy"
-            data={points}
-            fill={chart.primary}
-            fillOpacity={0.55}
-          />
-        </ScatterChart>
-      </ResponsiveContainer>
+            <YAxis
+              type="number"
+              dataKey="occupancy"
+              domain={[0, 100]}
+              ticks={[0, 50, 100]}
+              tickFormatter={(v: number) => `${v}%`}
+              tick={{ fill: chart.axis, fontSize: 10 }}
+              tickLine={false}
+              axisLine={false}
+              width={44}
+            />
+            <Tooltip content={<OccupancyTooltip />} />
+            {avg != null ? (
+              <ReferenceLine
+                y={avg}
+                stroke={averageLine}
+                strokeDasharray="5 4"
+              />
+            ) : null}
+            <Scatter
+              name="Daily occupancy"
+              data={rest}
+              fill={chart.primary}
+              fillOpacity={0.55}
+            />
+            {above.length > 0 ? (
+              <Scatter
+                name="Above average"
+                data={above}
+                fill={chart.accent}
+                fillOpacity={0.9}
+              />
+            ) : null}
+          </ScatterChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

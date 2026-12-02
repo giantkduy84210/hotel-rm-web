@@ -296,24 +296,6 @@ export function DashboardView() {
     return rest > 0 ? [...major, { segment: "Other", revenue: rest }] : major;
   }, [kpiSource]);
 
-  /* Weekend vs midweek gap in rooms sold — Saturday and Sunday are the
-     amber bars in the weekday chart, so the caption must use the same two
-     days. */
-  const weekendGap = useMemo(() => {
-    const rows = dayOfWeek.data?.rows ?? [];
-    if (rows.length < 7) return null;
-    const mean = (xs: typeof rows) =>
-      xs.length ? xs.reduce((a, r) => a + r.avg_rooms, 0) / xs.length : null;
-    const weekend = mean(
-      rows.filter((r) => r.day === "Saturday" || r.day === "Sunday"),
-    );
-    const midweek = mean(
-      rows.filter((r) => r.day !== "Saturday" && r.day !== "Sunday"),
-    );
-    if (weekend == null || midweek == null) return null;
-    return weekend - midweek;
-  }, [dayOfWeek.data]);
-
   /* Month by month: monthly summary + show-up rate joined by month. */
   const scorecard = useMemo(() => {
     const monthlyRows = monthly.data?.rows ?? [];
@@ -533,10 +515,7 @@ export function DashboardView() {
           <CardTitle>When are we full?</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">
-              One year at a time — the charts share the same year switch
-            </p>
+          <div className="flex flex-wrap items-center justify-end gap-3">
             {occupancyYears.length > 0 && selectedOccupancyYear != null ? (
               <ToggleGroup
                 ariaLabel="Year"
@@ -560,17 +539,10 @@ export function DashboardView() {
               ) : dashboard &&
                 selectedOccupancyYear != null &&
                 dashboard.occupancy.length > 0 ? (
-                <>
-                  <OccupancyScatterChart
-                    data={dashboard.occupancy}
-                    year={selectedOccupancyYear}
-                  />
-                  <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                    Daily rooms sold as a share of capacity in{" "}
-                    {selectedOccupancyYear}; the dashed line is the year
-                    average. Only months inside the data window are shown.
-                  </p>
-                </>
+                <OccupancyScatterChart
+                  data={dashboard.occupancy}
+                  year={selectedOccupancyYear}
+                />
               ) : (
                 <p className="py-16 text-center text-sm text-muted-foreground">
                   No occupancy data yet.
@@ -585,20 +557,7 @@ export function DashboardView() {
               {dayOfWeek.loading ? (
                 <ChartSkeleton height={300} />
               ) : dayOfWeek.data && dayOfWeek.data.rows.length > 0 ? (
-                <>
-                  <DayOfWeekChart data={dayOfWeek.data.rows} />
-                  {weekendGap != null ? (
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      In {selectedOccupancyYear}, weekends (Sat–Sun) average{" "}
-                      {Math.abs(Math.round(weekendGap)) <= 1
-                        ? "about the same as"
-                        : Math.round(weekendGap) > 0
-                          ? `~${Math.round(weekendGap)} more rooms than`
-                          : `~${Math.abs(Math.round(weekendGap))} fewer rooms than`}{" "}
-                      weekdays.
-                    </p>
-                  ) : null}
-                </>
+                <DayOfWeekChart data={dayOfWeek.data.rows} />
               ) : (
                 <p className="py-16 text-center text-sm text-muted-foreground">
                   No day-of-week data yet.
