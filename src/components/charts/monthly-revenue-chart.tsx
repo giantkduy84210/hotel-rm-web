@@ -90,7 +90,7 @@ export function MonthlyRevenueChart({ data }: { data: MonthlyRow[] }) {
             name="Revenue"
             fill={chart.primary}
             radius={[1, 1, 0, 0]}
-            maxBarSize={22}
+            maxBarSize={data.length === 1 ? 64 : 22}
           />
           <Line
             yAxisId="adr"
@@ -99,7 +99,11 @@ export function MonthlyRevenueChart({ data }: { data: MonthlyRow[] }) {
             name="ADR"
             stroke={chart.accent}
             strokeWidth={1.75}
-            dot={false}
+            dot={
+              data.length === 1
+                ? { r: 3, fill: chart.accent, stroke: chart.surface, strokeWidth: 1.5 }
+                : false
+            }
             activeDot={{ r: 3, fill: chart.accent, stroke: chart.surface, strokeWidth: 1.5 }}
           />
         </ComposedChart>

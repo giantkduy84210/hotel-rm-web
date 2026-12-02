@@ -283,17 +283,18 @@ export function DashboardView() {
     return { revpar };
   }, [kpis]);
 
-  /* Donut: keep named segments ≥1% of revenue, fold the rest into "Other". */
+  /* Donut: keep named segments ≥1% of revenue, fold the rest into "Other".
+     Uses the KPI period cut, so the mix matches the selected tab. */
   const segments = useMemo<SegmentRow[]>(() => {
-    if (!dashboard) return [];
-    const total = dashboard.segments.reduce((acc, s) => acc + (s.revenue ?? 0), 0);
-    if (total <= 0) return dashboard.segments;
-    const major = dashboard.segments.filter((s) => (s.revenue ?? 0) / total >= 0.01);
-    const rest = dashboard.segments
+    if (!kpiSource) return [];
+    const total = kpiSource.segments.reduce((acc, s) => acc + (s.revenue ?? 0), 0);
+    if (total <= 0) return kpiSource.segments;
+    const major = kpiSource.segments.filter((s) => (s.revenue ?? 0) / total >= 0.01);
+    const rest = kpiSource.segments
       .filter((s) => (s.revenue ?? 0) / total < 0.01)
       .reduce((acc, s) => acc + (s.revenue ?? 0), 0);
     return rest > 0 ? [...major, { segment: "Other", revenue: rest }] : major;
-  }, [dashboard]);
+  }, [kpiSource]);
 
   /* Weekend vs midweek gap in rooms sold — Saturday and Sunday are the
      amber bars in the weekday chart, so the caption must use the same two
@@ -451,19 +452,13 @@ export function DashboardView() {
             <CardTitle>Monthly revenue and ADR</CardTitle>
           </CardHeader>
           <CardContent>
-            {dashLoading ? (
+            {kpiLoading ? (
               <ChartSkeleton height={320} />
-            ) : dashboard ? (
-              <>
-                <MonthlyRevenueChart data={dashboard.monthly} />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Calendar months in the data window — bars are realised
-                  revenue, the line is ADR.
-                </p>
-              </>
+            ) : kpiSource ? (
+              <MonthlyRevenueChart data={kpiSource.monthly} />
             ) : (
               <p className="py-16 text-center text-sm text-muted-foreground">
-                No monthly data yet.
+                No monthly data for this period.
               </p>
             )}
           </CardContent>
@@ -474,18 +469,13 @@ export function DashboardView() {
             <CardTitle>Revenue by segment</CardTitle>
           </CardHeader>
           <CardContent>
-            {dashLoading ? (
+            {kpiLoading ? (
               <ChartSkeleton height={240} />
             ) : segments.length > 0 ? (
-              <>
-                <SegmentPieChart data={segments} />
-                <p className="mt-3 text-xs text-muted-foreground">
-                  Share of realised revenue in the data window.
-                </p>
-              </>
+              <SegmentPieChart data={segments} />
             ) : (
               <p className="py-16 text-center text-sm text-muted-foreground">
-                No segment data yet.
+                No segment data for this period.
               </p>
             )}
           </CardContent>

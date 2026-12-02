@@ -9,6 +9,8 @@ import { useTheme } from "next-themes";
  * muted complementary categoricals, subtle gridlines.
  */
 export interface ChartTheme {
+  /** True when the resolved theme is dark (for fixed semantic ramps). */
+  isDark: boolean;
   /** Subtle gridlines. */
   grid: string;
   /** Tick label color (muted slate). */
@@ -28,6 +30,7 @@ export interface ChartTheme {
 }
 
 const LIGHT: ChartTheme = {
+  isDark: false,
   grid: "#e8ecf4",
   axis: "#94a3b8",
   neutral: "#94a3b8",
@@ -49,6 +52,7 @@ const LIGHT: ChartTheme = {
 };
 
 const DARK: ChartTheme = {
+  isDark: true,
   grid: "#243350",
   axis: "#94a3b8",
   neutral: "#94a3b8",
