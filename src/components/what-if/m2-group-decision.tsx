@@ -490,8 +490,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                   Expected non-group demand on the arrival night. The amber
                   line is the Littlewood protection level y* — a marginal-room
                   threshold; the verdict uses the block expected-revenue
-                  comparison, so y* and the accepted block can disagree. Rooms
-                  in hotel is a lower-bound estimate.
+                  comparison, so y* and the accepted block can disagree.
                 </p>
               </CardContent>
             </Card>
