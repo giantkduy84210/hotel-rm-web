@@ -429,21 +429,44 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                   </Badge>
                   <p className="text-[15px] font-medium text-foreground">
                     {result.accept
-                      ? `Taking the group is expected to earn ${formatEuro(result.delta_revenue)} more than keeping these rooms for non-group guests.`
-                      : `Keeping these rooms for non-group guests is expected to earn ${formatEuro(Math.abs(result.delta_revenue))} more than taking the group.`}
+                      ? "Taking the group earns more than holding the rooms."
+                      : "Holding the rooms earns more than taking the group."}
                   </p>
                 </div>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {result.accept
-                    ? "Your group rate is at or above the "
-                    : "Your group rate is below the "}
-                  <span className="font-medium tabular-nums text-foreground">
-                    {formatEuro(result.breakeven_rate, { decimals: 2 })}
-                  </span>{" "}
-                  minimum worth accepting — the rate at which taking the group
-                  and holding the rooms for non-group guests{" "}
-                  {result.accept ? "earns the same" : "earn the same"}.
-                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg border border-primary/20 bg-primary/[0.06] p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Expected gain from{" "}
+                      {result.accept ? "accepting" : "rejecting"}
+                    </p>
+                    <p className="mt-1 text-[26px] font-semibold tabular-nums text-primary-ink">
+                      {formatEuro(Math.abs(result.delta_revenue))}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      vs {result.accept ? "rejecting" : "accepting"}, over{" "}
+                      {formatNumber(result.nights)}{" "}
+                      {result.nights === 1 ? "night" : "nights"}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border bg-muted/30 p-3">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Breakeven group rate
+                    </p>
+                    <p className="mt-1 text-[26px] font-semibold tabular-nums text-foreground">
+                      {formatEuro(result.breakeven_rate, { decimals: 2 })}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {Math.abs(result.p_L - result.breakeven_rate) < 0.005
+                        ? "Your rate is at breakeven"
+                        : `Your ${formatEuro(result.p_L, {
+                            decimals: 2,
+                          })} is ${formatEuro(
+                            Math.abs(result.p_L - result.breakeven_rate),
+                            { decimals: 2 },
+                          )} ${result.accept ? "above" : "below"}`}
+                    </p>
+                  </div>
+                </div>
               </CardContent>
             </Card>
 
@@ -486,12 +509,6 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               </CardHeader>
               <CardContent>
                 <M2DistributionChart result={result} />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Expected non-group demand on the arrival night. The amber
-                  line is the room count left for non-group guests if the group
-                  is accepted (C − G); the red line is available rooms (C). The
-                  verdict compares expected revenue at these two caps.
-                </p>
               </CardContent>
             </Card>
           </>
