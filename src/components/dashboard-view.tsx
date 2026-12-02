@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarRange, Database, LineChart, RefreshCw, SlidersHorizontal, WifiOff } from "lucide-react";
 import {
@@ -10,7 +10,7 @@ import {
   fetchGroupVsTransient,
   fetchHotels,
   fetchLeadTimes,
-  fetchSeasonalSummary,
+  fetchMonthlySummary,
   fetchShowupRates,
 } from "@/lib/api";
 import type { DashboardData, Hotel, SegmentRow } from "@/lib/types";
@@ -21,12 +21,11 @@ import {
   formatPercent,
   isoToDate,
 } from "@/lib/format";
-import { bySeasonOrder } from "@/lib/seasons";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
 import { HotelSelect } from "@/components/hotel-select";
 import { ToggleGroup } from "@/components/olap/toggle-group";
-import { StatCard, StatGrid, type StatDelta } from "@/components/stat-card";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -53,16 +52,6 @@ import {
 } from "@/components/ui/table";
 import { cn } from "cn";
 
-/** Percent change vs a comparison period — shown on the KPI cards. */
-function pctDelta(current: number | null, previous: number | null): StatDelta | undefined {
-  if (current == null || previous == null || previous === 0) return undefined;
-  const change = (current - previous) / previous;
-  if (Math.abs(change) < 0.001)
-    return { direction: "flat", label: "flat — last 12m vs prior 12m" };
-  const pct = `${Math.abs(change * 100).toFixed(1)}% last 12m vs prior 12m`;
-  return { direction: change > 0 ? "up" : "down", label: pct };
-}
-
 const DECIDE_NEXT = [
   {
     href: "/forecast",
@@ -80,7 +69,7 @@ const DECIDE_NEXT = [
     href: "/olap",
     icon: Database,
     title: "Explore the data",
-    desc: "Slice and dice the warehouse",
+    desc: "Revenue by month, segment and room type",
   },
 ] as const;
 
@@ -89,19 +78,60 @@ export function DashboardView() {
 
   const [hotels, setHotels] = useState<Hotel[]>([]);
 
-  /* KPI period cut: the data's 'present' is Aug 2017 — 26 months (all,
-     the canonical window the report uses), 2017 year-to-date, or the
-     last complete month alone. */
+  /* KPI period cut: the data's 'present' is Aug 2017 — all data (the
+     canonical 26-month window the report uses), 2017 year-to-date, or the
+     last complete month alone. This cuts the KPI strip only; the charts
+     below always keep the full window so the year switch and the monthly
+     series stay meaningful. */
   const [kpiWindow, setKpiWindow] = useState<"all" | "ytd" | "month">("all");
+  const [occupancyYear, setOccupancyYear] = useState<number | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [dashLoading, setDashLoading] = useState(true);
   const [dashError, setDashError] = useState<string | null>(null);
 
+  /* The windowed copy behind the KPI strip (null while 'all', where the full
+     dashboard's KPIs are used directly). */
+  const [kpiCut, setKpiCut] = useState<DashboardData | null>(null);
+  const [kpiCutLoading, setKpiCutLoading] = useState(false);
+  const [kpiCutError, setKpiCutError] = useState<string | null>(null);
+
   /* Bumped by the Refresh button — re-queries the warehouse in place. */
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const dayOfWeek = useAnalytic(hotel, hydrated, fetchDayOfWeek, refreshKey);
-  const seasonal = useAnalytic(hotel, hydrated, fetchSeasonalSummary, refreshKey);
+  /* Year switcher for "When are we full?" — one year at a time, Jan–Dec.
+     It drives both the daily scatter and the weekday pattern. */
+  const occupancyYears = useMemo(() => {
+    const years = new Set<number>();
+    for (const row of dashboard?.occupancy ?? []) {
+      if (row.date) years.add(Number(row.date.slice(0, 4)));
+    }
+    return [...years].sort((a, b) => a - b);
+  }, [dashboard]);
+
+  const occupancyYearDefault = useMemo(() => {
+    for (const y of [...occupancyYears].reverse()) {
+      const months = new Set(
+        (dashboard?.occupancy ?? [])
+          .filter((r) => r.date.slice(0, 4) === String(y))
+          .map((r) => r.date.slice(5, 7)),
+      );
+      if (months.size === 12) return y;
+    }
+    return occupancyYears[occupancyYears.length - 1] ?? null;
+  }, [occupancyYears, dashboard]);
+
+  const selectedOccupancyYear = occupancyYear ?? occupancyYearDefault;
+
+  const dayOfWeek = useAnalytic(
+    hotel,
+    hydrated,
+    useCallback(
+      (h: string) => fetchDayOfWeek(h, selectedOccupancyYear ?? undefined),
+      [selectedOccupancyYear],
+    ),
+    refreshKey,
+  );
+  const monthly = useAnalytic(hotel, hydrated, fetchMonthlySummary, refreshKey);
   const groupTransient = useAnalytic(hotel, hydrated, fetchGroupVsTransient, refreshKey);
   const leadTimes = useAnalytic(hotel, hydrated, fetchLeadTimes, refreshKey);
   const showup = useAnalytic(hotel, hydrated, fetchShowupRates, refreshKey);
@@ -119,10 +149,7 @@ export function DashboardView() {
       setDashLoading(true);
       setDashError(null);
       try {
-        const data = await fetchDashboard(
-          hotel,
-          kpiWindow === "all" ? undefined : kpiWindow,
-        );
+        const data = await fetchDashboard(hotel);
         if (cancelled) return;
         setDashboard(data);
         setDashLoading(false);
@@ -137,7 +164,33 @@ export function DashboardView() {
     return () => {
       cancelled = true;
     };
-  }, [hotel, hydrated, refreshKey, kpiWindow]);
+  }, [hotel, hydrated, refreshKey]);
+
+  /* The KPI cut is a second, small request so the charts never follow it. */
+  useEffect(() => {
+    if (!hydrated || kpiWindow === "all") return;
+    let cancelled = false;
+    void (async () => {
+      setKpiCutLoading(true);
+      setKpiCutError(null);
+      setKpiCut(null);
+      try {
+        const data = await fetchDashboard(hotel, kpiWindow);
+        if (cancelled) return;
+        setKpiCut(data);
+        setKpiCutLoading(false);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        setKpiCutError(
+          err instanceof Error ? err.message : "Failed to load the KPI period.",
+        );
+        setKpiCutLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hotel, hydrated, kpiWindow, refreshKey]);
 
   const dataWindow = useMemo(() => {
     const dates = dashboard?.occupancy ?? [];
@@ -160,8 +213,9 @@ export function DashboardView() {
   /* True while any dataset on the page is loading — drives the Refresh spin. */
   const refreshing =
     dashLoading ||
+    kpiCutLoading ||
     dayOfWeek.loading ||
-    seasonal.loading ||
+    monthly.loading ||
     groupTransient.loading ||
     leadTimes.loading ||
     showup.loading;
@@ -178,65 +232,36 @@ export function DashboardView() {
     );
   }, [dashboard]);
 
-  const kpis = dashboard?.kpis;
+  const dataEnd = dashboard?.occupancy.at(-1)?.date ?? null;
+  const dataEndYear = dataEnd?.slice(0, 4) ?? "2017";
+  const dataEndMonth = dataEnd ? formatMonth(dataEnd.slice(0, 7)) : "Aug 2017";
 
-  /* Sparkline series for the KPI cards — straight from the loaded data. */
+  const kpis =
+    kpiWindow === "all" ? dashboard?.kpis : kpiCut?.kpis;
+  const kpiLoading = kpiWindow === "all" ? dashLoading : kpiCutLoading;
+  const kpiError = kpiWindow === "all" ? null : kpiCutError;
+  const kpiSource = kpiWindow === "all" ? dashboard : kpiCut;
+
+  /* Sparkline series for the KPI cards — from the same period as the KPI. */
   const sparks = useMemo(() => {
-    const revenue = (dashboard?.monthly ?? []).map((m) => m.revenue ?? 0);
-    const adr = (dashboard?.monthly ?? []).map((m) => m.adr ?? 0);
-    const occupancy = (dashboard?.occupancy ?? [])
+    const revenue = (kpiSource?.monthly ?? []).map((m) => m.revenue ?? 0);
+    const adr = (kpiSource?.monthly ?? []).map((m) => m.adr ?? 0);
+    const occupancy = (kpiSource?.occupancy ?? [])
       .filter((o) => o.capacity > 0)
       .map((o) => (o.rooms / o.capacity) * 100);
     return { revenue, adr, occupancy };
-  }, [dashboard]);
+  }, [kpiSource]);
 
-  /* Context facts — derived, never invented. */
+  /* Context facts — derived, never invented. Uses the same cut as the KPI
+     strip, so RevPAR and revenue always describe the same period. */
   const context = useMemo(() => {
-    if (!dashboard) return null;
-    const total = dashboard.segments.reduce((acc, s) => acc + (s.revenue ?? 0), 0);
-    const top = [...dashboard.segments]
-      .filter((s) => s.revenue != null)
-      .sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0))[0];
-    const peak = [...dashboard.monthly]
-      .filter((m) => m.revenue != null)
-      .sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0))[0];
+    if (!kpis) return null;
     const revpar =
-      dashboard.kpis.capacity > 0 && dashboard.kpis.nights > 0
-        ? dashboard.kpis.revenue / (dashboard.kpis.capacity * dashboard.kpis.nights)
+      kpis.capacity > 0 && kpis.nights > 0
+        ? kpis.revenue / (kpis.capacity * kpis.nights)
         : null;
-    return {
-      topSegment: top,
-      topShare: top && total > 0 ? (top.revenue ?? 0) / total : null,
-      peak,
-      revpar,
-    };
-  }, [dashboard]);
-
-  /* Deltas: last 12 months vs the 12 before (ADR), last 365 nights vs the
-     365 before (occupancy). Both computed from data already on the page. */
-  const deltas = useMemo(() => {
-    if (!dashboard) return { adr: undefined, occupancy: undefined } as {
-      adr?: StatDelta;
-      occupancy?: StatDelta;
-    };
-    // Anchor to the analysis window: monthly spills a sliver month past it.
-    const lastOcc = dashboard.occupancy[dashboard.occupancy.length - 1];
-    const windowEnd = lastOcc ? lastOcc.date.slice(0, 7) : "9999-12";
-    const monthly = dashboard.monthly.filter((m) => m.month <= windowEnd);
-    const meanAdr = (rows: typeof monthly) => {
-      const vals = rows.map((m) => m.adr).filter((v): v is number => v != null);
-      return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-    };
-    const occRates = dashboard.occupancy
-      .filter((o) => o.capacity > 0)
-      .map((o) => (o.rooms / o.capacity) * 100);
-    const meanOcc = (rows: number[]) =>
-      rows.length ? rows.reduce((a, b) => a + b, 0) / rows.length : null;
-    return {
-      adr: pctDelta(meanAdr(monthly.slice(-12)), meanAdr(monthly.slice(-24, -12))),
-      occupancy: pctDelta(meanOcc(occRates.slice(-365)), meanOcc(occRates.slice(-730, -365))),
-    };
-  }, [dashboard]);
+    return { revpar };
+  }, [kpis]);
 
   /* Donut: keep named segments ≥1% of revenue, fold the rest into "Other". */
   const segments = useMemo<SegmentRow[]>(() => {
@@ -250,38 +275,47 @@ export function DashboardView() {
     return rest > 0 ? [...major, { segment: "Other", revenue: rest }] : major;
   }, [dashboard]);
 
-  /* Weekend vs midweek gap in rooms sold — plain-words caption. */
+  /* Weekend vs midweek gap in rooms sold — Saturday and Sunday are the
+     amber bars in the weekday chart, so the caption must use the same two
+     days. */
   const weekendGap = useMemo(() => {
     const rows = dayOfWeek.data?.rows ?? [];
     if (rows.length < 7) return null;
     const mean = (xs: typeof rows) =>
       xs.length ? xs.reduce((a, r) => a + r.avg_rooms, 0) / xs.length : null;
-    const weekend = mean(rows.filter((r) => r.day === "Friday" || r.day === "Saturday"));
-    const midweek = mean(rows.filter((r) => r.day !== "Friday" && r.day !== "Saturday"));
+    const weekend = mean(
+      rows.filter((r) => r.day === "Saturday" || r.day === "Sunday"),
+    );
+    const midweek = mean(
+      rows.filter((r) => r.day !== "Saturday" && r.day !== "Sunday"),
+    );
     if (weekend == null || midweek == null) return null;
     return weekend - midweek;
   }, [dayOfWeek.data]);
 
-  /* Season scorecard: seasonal summary + show-up rate joined by season. */
+  /* Month by month: monthly summary + show-up rate joined by month. */
   const scorecard = useMemo(() => {
-    const seasonalRows = seasonal.data?.rows ?? [];
+    const monthlyRows = monthly.data?.rows ?? [];
     const showupRows = showup.data?.rows ?? [];
-    return bySeasonOrder(seasonalRows).map((row) => ({
-      ...row,
-      showup: showupRows.find((u) => u.season === row.season) ?? null,
-    }));
-  }, [seasonal.data, showup.data]);
+    return [...monthlyRows]
+      .sort((a, b) => a.month - b.month)
+      .map((row) => ({
+        ...row,
+        showup: showupRows.find((u) => u.month === row.month) ?? null,
+      }));
+  }, [monthly.data, showup.data]);
 
-  const scorecardLoading = seasonal.loading || showup.loading;
+  const scorecardLoading = monthly.loading || showup.loading;
 
-  /* When the backend is down, all six datasets fail with the same
-     "cannot reach the API" error — one page-level banner instead of six
+  /* When the backend is down, all seven datasets fail with the same
+     "cannot reach the API" error — one page-level banner instead of seven
      stacked alerts. Individual inline notes stay for run-time failures
      of a single dataset. */
   const allOffline = Boolean(
     dashError &&
+      (kpiWindow === "all" || kpiCutError) &&
       dayOfWeek.error &&
-      seasonal.error &&
+      monthly.error &&
       groupTransient.error &&
       leadTimes.error &&
       showup.error,
@@ -302,9 +336,9 @@ export function DashboardView() {
             <ToggleGroup
               ariaLabel="KPI period"
               options={[
-                { value: "all", label: "26 months" },
-                { value: "ytd", label: "2017 YTD" },
-                { value: "month", label: "Aug 2017" },
+                { value: "all", label: "All data" },
+                { value: "ytd", label: `${dataEndYear} YTD` },
+                { value: "month", label: dataEndMonth },
               ]}
               value={kpiWindow}
               onChange={(v) => setKpiWindow(v as "all" | "ytd" | "month")}
@@ -312,8 +346,10 @@ export function DashboardView() {
             />
             {dataWindow ? (
               <div
+                role="note"
+                aria-label={`Data window: ${dataWindow}, ${monthsCount} months. The KPI period is a cut of this window.`}
                 className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
-                title={`Analysis window — every figure on this page is computed over these ${monthsCount} months.`}
+                title={`The charts and month-of-year tables below cover these ${monthsCount} months. The KPI period above is a cut of this window.`}
               >
                 <CalendarRange className="size-3.5 shrink-0 text-primary" />
                 <span className="whitespace-nowrap tabular-nums">{dataWindow}</span>
@@ -343,7 +379,7 @@ export function DashboardView() {
 
       {allOffline ? (
         <Alert className="border-warn/40 bg-warn/[0.04]">
-          <WifiOff className="text-warn" />
+          <WifiOff className="text-warn-ink" />
           <AlertTitle className="text-foreground">
             The backend is offline
           </AlertTitle>
@@ -352,12 +388,15 @@ export function DashboardView() {
             comes from it. Start the FastAPI backend, then press Refresh.
           </AlertDescription>
         </Alert>
-      ) : dashError ? (
-        <ErrorNote message={dashError} />
-      ) : null}
+      ) : (
+        <>
+          {dashError ? <ErrorNote message={dashError} /> : null}
+          {kpiError ? <ErrorNote message={kpiError} /> : null}
+        </>
+      )}
 
       {/* ── How are we doing? — KPI strip ───────────────────────── */}
-      {dashLoading ? (
+      {kpiLoading ? (
         <StatGridSkeleton cells={4} />
       ) : kpis ? (
         <StatGrid>
@@ -369,21 +408,19 @@ export function DashboardView() {
                 : "—"
             }
             dominant
-            sub={`${formatEuro(kpis.revenue, { compact: true })} over ${monthsCount} ${monthsCount === 1 ? "month" : "months"}`}
+            sub={`${formatEuro(kpis.revenue, { compact: true })} revenue`}
             sparkline={sparks.revenue}
           />
           <StatCard
             label="ADR"
             value={formatEuro(kpis.adr, { decimals: 2 })}
             sub="Average rate per night sold"
-            delta={deltas.adr}
             sparkline={sparks.adr}
           />
           <StatCard
             label="Occupancy"
             value={formatPercent(kpis.occupancy_pct)}
             sub={`Of ${formatNumber(kpis.capacity)} rooms`}
-            delta={deltas.occupancy}
             sparkline={sparks.occupancy.slice(-120)}
           />
           <StatCard
@@ -405,7 +442,13 @@ export function DashboardView() {
             {dashLoading ? (
               <ChartSkeleton height={320} />
             ) : dashboard ? (
-              <MonthlyRevenueChart data={dashboard.monthly} />
+              <>
+                <MonthlyRevenueChart data={dashboard.monthly} />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Calendar months in the data window — bars are realised
+                  revenue, the line is ADR.
+                </p>
+              </>
             ) : (
               <p className="py-16 text-center text-sm text-muted-foreground">
                 No monthly data yet.
@@ -422,36 +465,17 @@ export function DashboardView() {
             {dashLoading ? (
               <ChartSkeleton height={240} />
             ) : segments.length > 0 ? (
-              <SegmentPieChart data={segments} />
+              <>
+                <SegmentPieChart data={segments} />
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Share of realised revenue in the data window.
+                </p>
+              </>
             ) : (
               <p className="py-16 text-center text-sm text-muted-foreground">
                 No segment data yet.
               </p>
             )}
-            {context && !dashLoading ? (
-              <dl className="mt-4 space-y-2.5 border-t pt-4">
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-[13px] text-muted-foreground">
-                    Strongest month
-                  </dt>
-                  <dd className="text-[13px] font-medium tabular-nums text-foreground">
-                    {context.peak
-                      ? `${formatMonth(context.peak.month)} · ${formatEuro(context.peak.revenue ?? 0, { compact: true })}`
-                      : "—"}
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-[13px] text-muted-foreground">
-                    Top segment
-                  </dt>
-                  <dd className="text-[13px] font-medium tabular-nums text-foreground">
-                    {context.topSegment
-                      ? `${context.topSegment.segment}${context.topShare != null ? ` · ${formatPercent(context.topShare * 100, 0)}` : ""}`
-                      : "—"}
-                  </dd>
-                </div>
-              </dl>
-            ) : null}
           </CardContent>
         </Card>
       </div>
@@ -461,13 +485,45 @@ export function DashboardView() {
         <CardHeader>
           <CardTitle>When are we full?</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">
+              One year at a time — the charts share the same year switch
+            </p>
+            {occupancyYears.length > 0 && selectedOccupancyYear != null ? (
+              <ToggleGroup
+                ariaLabel="Year"
+                options={occupancyYears.map((y) => ({
+                  value: String(y),
+                  label: String(y),
+                }))}
+                value={String(selectedOccupancyYear)}
+                onChange={(v) => setOccupancyYear(Number(v))}
+                className="w-fit"
+              />
+            ) : null}
+          </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div>
+              <p className="mb-2 text-[13px] font-medium text-foreground">
+                Daily occupancy
+              </p>
               {dashLoading ? (
                 <ChartSkeleton height={320} />
-              ) : dashboard && dashboard.occupancy.length > 0 ? (
-                <OccupancyScatterChart data={dashboard.occupancy} />
+              ) : dashboard &&
+                selectedOccupancyYear != null &&
+                dashboard.occupancy.length > 0 ? (
+                <>
+                  <OccupancyScatterChart
+                    data={dashboard.occupancy}
+                    year={selectedOccupancyYear}
+                  />
+                  <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                    Daily rooms sold as a share of capacity in{" "}
+                    {selectedOccupancyYear}; the dashed line is the year
+                    average. Only months inside the data window are shown.
+                  </p>
+                </>
               ) : (
                 <p className="py-16 text-center text-sm text-muted-foreground">
                   No occupancy data yet.
@@ -475,6 +531,9 @@ export function DashboardView() {
               )}
             </div>
             <div>
+              <p className="mb-2 text-[13px] font-medium text-foreground">
+                Rooms sold by weekday
+              </p>
               {!allOffline && dayOfWeek.error ? <ErrorNote message={dayOfWeek.error} /> : null}
               {dayOfWeek.loading ? (
                 <ChartSkeleton height={300} />
@@ -483,8 +542,8 @@ export function DashboardView() {
                   <DayOfWeekChart data={dayOfWeek.data.rows} />
                   {weekendGap != null ? (
                     <p className="mt-3 text-xs text-muted-foreground">
-                      Weekends run ~{Math.round(weekendGap)} more rooms than
-                      midweek.
+                      In {selectedOccupancyYear}, weekends (Sat–Sun) average ~
+                      {Math.round(weekendGap)} more rooms than weekdays.
                     </p>
                   ) : null}
                 </>
@@ -504,80 +563,100 @@ export function DashboardView() {
           <CardTitle>Who books, and do they show up?</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-            <div>
-              {!allOffline && seasonal.error ? <ErrorNote message={seasonal.error} /> : null}
-              {!allOffline && showup.error ? <ErrorNote message={showup.error} /> : null}
-              {scorecardLoading ? (
-                <TableSkeleton rows={4} />
-              ) : scorecard.length > 0 ? (
-                <>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Season</TableHead>
-                        <TableHead className="text-right">Avg occupancy</TableHead>
-                        <TableHead>Peak month</TableHead>
-                        <TableHead className="text-right">Show-up rate</TableHead>
+          <div>
+            {!allOffline && monthly.error ? <ErrorNote message={monthly.error} /> : null}
+            {!allOffline && showup.error ? <ErrorNote message={showup.error} /> : null}
+            <p className="mb-2 text-[13px] font-medium text-foreground">
+              Average by month of year
+            </p>
+            {scorecardLoading ? (
+              <TableSkeleton rows={12} />
+            ) : scorecard.length > 0 ? (
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Month</TableHead>
+                      <TableHead className="text-right">Avg occupancy</TableHead>
+                      <TableHead className="text-right">Avg ADR</TableHead>
+                      <TableHead className="text-right">Show-up rate</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {scorecard.map((row) => (
+                      <TableRow key={row.month}>
+                        <TableCell className="font-medium">
+                          {row.month_name}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatPercent(row.avg_occ_pct)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {row.avg_adr != null
+                            ? formatEuro(row.avg_adr, { decimals: 2 })
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {row.showup?.showup_rate != null
+                            ? formatPercent(row.showup.showup_rate * 100)
+                            : "—"}
+                        </TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {scorecard.map((row) => (
-                        <TableRow key={row.season}>
-                          <TableCell className="font-medium">{row.season}</TableCell>
-                          <TableCell className="text-right tabular-nums">
-                            {formatPercent(row.avg_occ_pct)}
-                          </TableCell>
-                          <TableCell className="tabular-nums">
-                            {formatMonth(row.peak_month)} ·{" "}
-                            <span className="font-medium">
-                              {formatPercent(row.peak_occ_pct)}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-right font-medium tabular-nums">
-                            {row.showup
-                              ? formatPercent(row.showup.showup_pct)
-                              : "—"}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Show-up: share of on-the-books bookings 7+ days out that
-                    finally arrived — the input Overbooking works from.
-                  </p>
-                </>
-              ) : (
-                <p className="py-12 text-center text-sm text-muted-foreground">
-                  No seasonal data yet.
+                    ))}
+                  </TableBody>
+                </Table>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Month-of-year averages over the full data window. Show-up
+                  rate is the share of on-the-books bookings 7+ days out that
+                  finally arrived — the input Overbooking works from.
                 </p>
-              )}
-            </div>
-
-            <div>
-              {!allOffline && groupTransient.error ? (
-                <ErrorNote message={groupTransient.error} />
-              ) : null}
-              {groupTransient.loading ? (
-                <ChartSkeleton height={300} />
-              ) : groupTransient.data &&
-                groupTransient.data.rows.length > 0 ? (
-                <GroupTransientChart data={groupTransient.data.rows} />
-              ) : (
-                <p className="py-16 text-center text-sm text-muted-foreground">
-                  No data yet.
-                </p>
-              )}
-            </div>
+              </>
+            ) : (
+              <p className="py-12 text-center text-sm text-muted-foreground">
+                No monthly data yet.
+              </p>
+            )}
           </div>
 
           <div>
+            <p className="mb-2 text-[13px] font-medium text-foreground">
+              Group share by month
+            </p>
+            {!allOffline && groupTransient.error ? (
+              <ErrorNote message={groupTransient.error} />
+            ) : null}
+            {groupTransient.loading ? (
+              <ChartSkeleton height={300} />
+            ) : groupTransient.data &&
+              groupTransient.data.rows.length > 0 ? (
+              <>
+                <GroupTransientChart data={groupTransient.data.rows} />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Group revenue as a share of each month-of-year&apos;s total;
+                  the rest is transient and other.
+                </p>
+              </>
+            ) : (
+              <p className="py-16 text-center text-sm text-muted-foreground">
+                No group data yet.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <p className="mb-2 text-[13px] font-medium text-foreground">
+              Booking lead time
+            </p>
             {!allOffline && leadTimes.error ? <ErrorNote message={leadTimes.error} /> : null}
             {leadTimes.loading ? (
               <ChartSkeleton height={260} />
             ) : leadTimes.data && leadTimes.data.rows.length > 0 ? (
-              <LeadTimeChart data={leadTimes.data.rows} />
+              <>
+                <LeadTimeChart data={leadTimes.data.rows} />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Median days between booking and arrival, by segment.
+                </p>
+              </>
             ) : (
               <p className="py-16 text-center text-sm text-muted-foreground">
                 No data yet.

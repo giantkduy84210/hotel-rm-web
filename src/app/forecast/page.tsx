@@ -23,6 +23,12 @@ import {
 import { Label } from "@/components/ui/label";
 import { ToggleGroup } from "@/components/olap/toggle-group";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Table,
   TableBody,
   TableCell,
@@ -42,7 +48,7 @@ const HORIZONS = [
 const METHODS: { value: string; name: string; desc: string }[] = [
   { value: "auto", name: "Recommended", desc: "Best scorer on this hotel's history" },
   { value: "holt_winters", name: "Holt-Winters", desc: "Level, trend and weekly pattern" },
-  { value: "snaive7", name: "Seasonal naive", desc: "Repeats last week's pattern" },
+  { value: "snaive7", name: "Repeat last week", desc: "Copies the same weekday pattern from the previous week" },
   { value: "yoy_snaive364", name: "Same week last year", desc: "Repeats last year's matching week" },
 ];
 
@@ -56,10 +62,13 @@ export default function ForecastPage() {
   // Visible when the typed value gets clamped (e.g. 100 -> 56), instead of
   // silently running a different horizon than the one on screen.
   const horizonTyped = Number(horizonInput);
+  const horizonInvalid =
+    horizonInput.trim() === "" ||
+    !Number.isFinite(horizonTyped) ||
+    horizonTyped < 1;
+  const horizonCapped = !horizonInvalid && horizonTyped > 56;
   const horizonClamped =
-    horizonInput !== "" &&
-    Number.isFinite(horizonTyped) &&
-    Math.round(horizonTyped) !== horizon;
+    !horizonInvalid && horizonTyped !== horizon;
   const [method, setMethod] = useState("auto");
 
   const [run, setRun] = useState<M1Result | null>(null);
@@ -170,63 +179,61 @@ export default function ForecastPage() {
         }
       />
 
-      {/* ── Controls: horizon row, then method row ──────────────── */}
+      {/* ── Controls: length row, method row, then run ──────────── */}
       <Card>
         <CardContent className="space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">
-                Forecast horizon
-              </Label>
-              <div className="flex flex-wrap items-center gap-3">
-                <ToggleGroup
-                  ariaLabel="Forecast horizon"
-                  options={HORIZONS.map((h) => ({ value: h.value, label: h.label }))}
-                  value={String(horizon)}
-                  onChange={(v) => setHorizonInput(v)}
-                  className="w-fit"
+          <div className="space-y-2">
+            <Label className="text-xs text-muted-foreground">
+              Forecast length
+            </Label>
+            <div className="flex flex-wrap items-center gap-3">
+              <ToggleGroup
+                ariaLabel="Forecast length preset"
+                options={HORIZONS.map((h) => ({ value: h.value, label: h.label }))}
+                value={String(horizon)}
+                onChange={(v) => setHorizonInput(v)}
+                className="w-fit"
+              />
+              <span className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min={1}
+                  max={56}
+                  value={horizonInput}
+                  onChange={(e) => setHorizonInput(e.target.value)}
+                  aria-label="Forecast length in nights"
+                  aria-invalid={horizonInvalid}
+                  className="h-9 w-[72px] rounded-lg border border-input bg-background px-2.5 text-center text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
                 />
-                <span className="flex items-center gap-1.5">
-                  <input
-                    type="number"
-                    min={1}
-                    max={56}
-                    value={horizonInput}
-                    onChange={(e) => setHorizonInput(e.target.value)}
-                    aria-label="Forecast horizon in days"
-                    className="h-9 w-[72px] rounded-lg border border-input bg-background px-2.5 text-center text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
-                  />
-                  <span className="text-xs text-muted-foreground">days</span>
-                </span>
-              </div>
-              {horizonClamped ? (
-                <p className="text-xs font-medium text-warn">
-                  Forecast length is capped at 1–56 days — running{" "}
-                  {horizon} {horizon === 1 ? "day" : "days"}.
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">1–56 days</p>
-              )}
+                <span className="text-xs text-muted-foreground">nights</span>
+              </span>
             </div>
-
-            <Button
-              size="lg"
-              className="w-full sm:w-auto"
-              onClick={runForecast}
-              disabled={running || !hydrated}
-            >
-              {running ? (
-                <RefreshCw className="size-4 animate-spin" />
-              ) : (
-                <Play className="size-4" />
-              )}
-              {running ? "Forecasting…" : "Run forecast"}
-            </Button>
+            {horizonInvalid ? (
+              <p className="text-xs font-medium text-warn-ink">
+                Enter a forecast length between 1 and 56 nights.
+              </p>
+            ) : horizonCapped ? (
+              <p className="text-xs font-medium text-warn-ink">
+                Forecast length is capped at 1–56 nights — running{" "}
+                {horizon} nights.
+              </p>
+            ) : horizonClamped ? (
+              <p className="text-xs font-medium text-warn-ink">
+                Whole nights only — forecast length is rounded to {horizon}{" "}
+                nights.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">1–56 nights</p>
+            )}
           </div>
 
           <div className="space-y-2 border-t pt-4">
             <Label className="text-xs text-muted-foreground">Method</Label>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <div
+              role="radiogroup"
+              aria-label="Forecast method"
+              className="grid grid-cols-2 gap-2 md:grid-cols-4"
+            >
               {METHODS.map((m) => {
                 const active = method === m.value;
                 return (
@@ -259,6 +266,25 @@ export default function ForecastPage() {
                 );
               })}
             </div>
+          </div>
+
+          <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-muted-foreground">
+              The forecast starts the night after the last recorded night.
+            </p>
+            <Button
+              size="lg"
+              className="w-full sm:w-auto"
+              onClick={runForecast}
+              disabled={running || !hydrated || horizonInvalid}
+            >
+              {running ? (
+                <RefreshCw className="size-4 animate-spin" />
+              ) : (
+                <Play className="size-4" />
+              )}
+              {running ? "Forecasting…" : "Run forecast"}
+            </Button>
           </div>
 
           {runError ? <ErrorNote message={runError} /> : null}
@@ -319,11 +345,17 @@ export default function ForecastPage() {
               {running ? (
                 <ChartSkeleton height={360} />
               ) : result ? (
-                <ForecastChart
-                  data={result.forecast}
-                  capacity={capacity}
-                  history={actuals}
-                />
+                <>
+                  <ForecastChart
+                    data={result.forecast}
+                    capacity={capacity}
+                    history={actuals}
+                  />
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Nightly rooms sold leading into the forecast; the dashed
+                    line is the hotel&apos;s capacity.
+                  </p>
+                </>
               ) : (
                 <div className="flex h-[320px] items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
                   No forecast yet.
@@ -334,7 +366,34 @@ export default function ForecastPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Backtest comparison</CardTitle>
+              <CardTitle className="flex items-center gap-1.5">
+                Backtest comparison
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
+                          aria-label="How the backtest is evaluated"
+                        >
+                          i
+                        </button>
+                      }
+                    />
+                    <TooltipContent
+                      side="top"
+                      className="max-w-[300px] text-xs leading-relaxed"
+                    >
+                      At each of the {backtest?.n_cutoffs ?? "several"} monthly
+                      cut-offs, every method forecasts the next 28 nights using
+                      only the nights before that cut-off. Lower WAPE means a
+                      smaller share of demand was missed. The 28-night window is
+                      the evaluation protocol, not a cap on your run.
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {backtestError ? (
@@ -343,6 +402,12 @@ export default function ForecastPage() {
                 <TableSkeleton rows={3} />
               ) : backtest?.metrics?.length ? (
                 <>
+                  <p className="mb-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+                    Each method was scored on this hotel&apos;s own history at{" "}
+                    {backtest.n_cutoffs} monthly cut-offs, forecasting 28 nights
+                    ahead from each. Lower WAPE is better; the winner is the
+                    method the Recommended option uses.
+                  </p>
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -350,7 +415,7 @@ export default function ForecastPage() {
                         <TableHead className="text-right">MAE (rooms)</TableHead>
                         <TableHead className="text-right">RMSE (rooms)</TableHead>
                         <TableHead className="text-right">WAPE</TableHead>
-                        <TableHead className="text-right">Pooled sigma</TableHead>
+                        <TableHead className="text-right">Error spread (rooms)</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -410,8 +475,9 @@ export default function ForecastPage() {
                       })}
                     </TableBody>
                   </Table>
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Lower is better · {backtest.n_cutoffs} rolling cut-offs
+                  <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                    The winner is stored with the model registry; Run forecast
+                    reuses it instead of re-running the backtest.
                   </p>
                 </>
               ) : (

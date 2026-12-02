@@ -5,7 +5,7 @@ import { CalendarRange, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { runM3 } from "@/lib/api";
 import type { Hotel, M3Offer, M3Result } from "@/lib/types";
 import { formatEuro, formatDate, formatDateShort, formatNumber, isoToDate } from "@/lib/format";
-import { ROOM_TYPES, seasonOfDate } from "@/lib/seasons";
+import { ROOM_TYPES } from "@/lib/rooms";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
@@ -40,9 +40,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-/* Default week: a Low-season week where the pre-filled mix has both accepted
-   and rejected offers (verified against the API: the two type-A offers at
-   EUR 55/50 are accepted, the cheap type-B blocks are not). */
+/* Default week: a quiet January week where the pre-filled mix has both
+   accepted and rejected offers (verified against the API: the two type-A
+   offers at EUR 55/50 are accepted, the cheap type-B blocks are not). */
 const DEFAULT_START = "2017-01-09";
 const DEFAULT_END = "2017-01-15";
 
@@ -115,7 +115,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
     }
   };
 
-  /* Period chip above the offers — nights and season, live from the dates. */
+  /* Period chip above the offers — nights, live from the dates. */
   const windowInfo = useMemo(() => {
     if (startDate > endDate) return null;
     const s = isoToDate(startDate);
@@ -124,7 +124,6 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
     return {
       label: windowLabel(startDate, endDate),
       nights: Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1,
-      season: seasonOfDate(startDate),
     };
   }, [startDate, endDate]);
 
@@ -154,6 +153,17 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
   };
 
   const validWindow = startDate <= endDate && offers.length > 0;
+
+  /* The LP objective is the whole window's revenue: forecast individual-guest
+     revenue plus the offers it accepts. Split it so the headline cannot be
+     mistaken for the accepted offers alone. */
+  const acceptedRevenue =
+    result?.offers
+      .filter((o) => o.accepted)
+      .reduce((sum, o) => sum + o.revenue, 0) ?? 0;
+  const transientRevenue = result
+    ? result.optimal_revenue - acceptedRevenue
+    : 0;
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
@@ -197,7 +207,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
           {windowInfo && windowInfo.label ? (
             <div
               className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
-              title="Nights in the window and its warehouse season."
+              title="Nights in the window."
             >
               <CalendarRange className="size-3.5 shrink-0 text-primary" />
               <span className="whitespace-nowrap">{windowInfo.label}</span>
@@ -206,12 +216,6 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
               </span>
               <span className="whitespace-nowrap tabular-nums">
                 {formatNumber(windowInfo.nights)} nights
-              </span>
-              <span aria-hidden="true" className="text-muted-foreground/50">
-                ·
-              </span>
-              <span className="whitespace-nowrap">
-                {windowInfo.season} season
               </span>
             </div>
           ) : null}
@@ -285,7 +289,12 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                         max={30}
                         value={offer.nights}
                         onChange={(e) =>
-                          updateOffer(i, { nights: Math.max(1, Number(e.target.value) || 1) })
+                          updateOffer(i, {
+                            nights: Math.min(
+                              30,
+                              Math.max(1, Number(e.target.value) || 1),
+                            ),
+                          })
                         }
                       />
                     </div>
@@ -306,7 +315,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                     </div>
                     <div className="space-y-1">
                       <Label className="text-[11.5px] text-muted-foreground" htmlFor={`offer-rate-${i}`}>
-                        Rate (€)
+                        Rate
                       </Label>
                       <AdornedInput
                         id={`offer-rate-${i}`}
@@ -316,7 +325,12 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                         max={1000}
                         value={offer.rate}
                         onChange={(e) =>
-                          updateOffer(i, { rate: Math.max(1, Number(e.target.value) || 1) })
+                          updateOffer(i, {
+                            rate: Math.min(
+                              1000,
+                              Math.max(1, Number(e.target.value) || 1),
+                            ),
+                          })
                         }
                       />
                       <p className="text-[10.5px] leading-tight text-muted-foreground">
@@ -327,6 +341,9 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       <Label className="text-[11.5px] text-muted-foreground">Room type</Label>
                       <Select
                         value={offer.room_type}
+                        items={Object.fromEntries(
+                          ROOM_TYPES.map((t) => [t, `Type ${t}`]),
+                        )}
                         onValueChange={(v) => updateOffer(i, { room_type: String(v) })}
                       >
                         <SelectTrigger className="w-full" size="sm" aria-label={`Room type offer ${i + 1}`}>
@@ -355,6 +372,10 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                 </div>
               ))}
             </div>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Changing the window pulls offer arrivals inside it. Each offer:
+              nights 1–30, rooms 1–200, rate up to €1,000 per room-night.
+            </p>
           </div>
 
           <Button
@@ -405,10 +426,12 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
           <>
             <StatGrid cols={3}>
               <StatCard
-                label="Optimal revenue"
+                label="Window revenue"
                 value={formatEuro(result.optimal_revenue)}
                 dominant
-                sub="with the offers taken below"
+                sub={`${formatEuro(transientRevenue)} individual guests + ${formatEuro(
+                  acceptedRevenue,
+                )} accepted offers`}
               />
               <StatCard
                 label="Offers accepted"
@@ -418,12 +441,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
               <StatCard
                 label="Window"
                 value={`${formatDateShort(result.window[0])} – ${formatDateShort(result.window[1])}`}
-                sub={`${result.hotel} · ${formatNumber(
-                  (new Date(result.window[1]).getTime() -
-                    new Date(result.window[0]).getTime()) /
-                    86_400_000 +
-                    1,
-                )} nights`}
+                sub={result.hotel}
               />
             </StatGrid>
 
@@ -441,7 +459,7 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                       <TableHead className="text-right">Rooms</TableHead>
                       <TableHead>Type</TableHead>
                       <TableHead className="text-right">Rate</TableHead>
-                      <TableHead className="text-right">Revenue</TableHead>
+                      <TableHead className="text-right">Offer value</TableHead>
                       <TableHead className="text-right">Decision</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -472,6 +490,10 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
                     ))}
                   </TableBody>
                 </Table>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Offer value is rooms × nights × rate. A rejected offer earns
+                  nothing; it is listed so you can compare the mix.
+                </p>
               </CardContent>
             </Card>
 
@@ -485,6 +507,10 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
               </CardHeader>
               <CardContent>
                 <M3BidPriceChart bidPrices={result.bid_prices} />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Only room types with a positive minimum rate appear; a
+                  missing type has spare capacity in this window.
+                </p>
               </CardContent>
             </Card>
           </>

@@ -3,8 +3,9 @@
 import { useMemo } from "react";
 import {
   Area,
-  AreaChart,
   CartesianGrid,
+  ComposedChart,
+  Line,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -23,6 +24,9 @@ type ChartRow = {
   date: string;
   actual?: number;
   forecast?: number;
+  /** Connector segment: the last actual value and the first forecast value,
+      so the two series are drawn joined instead of with a gap. */
+  bridge?: number;
 };
 
 function ForecastTooltip({ active, payload }: RechartsTooltipProps) {
@@ -59,17 +63,24 @@ export function ForecastChart({
   const chart = useChartTheme();
 
   /* Merge actuals and forecast onto one X axis; dates are normalized to
-     YYYY-MM-DD (occupancy dates arrive with a time suffix). */
+     YYYY-MM-DD (occupancy dates arrive with a time suffix). The bridge
+     values carry the two end-points of the join, so the forecast line starts
+     at the last actual night instead of a category-wide gap. */
   const rows = useMemo<ChartRow[]>(() => {
     const cut = data.length > 0 ? data[0].date.slice(0, 10) : null;
-    const past = history
+    const past: ChartRow[] = history
       .filter((h) => cut == null || h.date.slice(0, 10) < cut)
       .slice(-Math.max(data.length, 14))
       .map((h) => ({ date: h.date.slice(0, 10), actual: h.rooms }));
-    const future = data.map((p) => ({
+    const future: ChartRow[] = data.map((p) => ({
       date: p.date.slice(0, 10),
       forecast: p.rooms,
     }));
+    const lastActual = past.length ? past[past.length - 1].actual : undefined;
+    if (lastActual != null && future.length > 0) {
+      past[past.length - 1].bridge = lastActual;
+      future[0].bridge = future[0].forecast;
+    }
     return [...past, ...future];
   }, [data, history]);
 
@@ -109,7 +120,7 @@ export function ForecastChart({
       </div>
       <div className="h-[340px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+          <ComposedChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
             <XAxis
               dataKey="date"
@@ -121,6 +132,14 @@ export function ForecastChart({
             />
             <YAxis
               tickCount={4}
+              domain={[
+                (dataMin: number) =>
+                  Math.max(0, Math.floor((dataMin - 15) / 10) * 10),
+                (dataMax: number) =>
+                  Math.ceil(
+                    (Math.max(dataMax, capacity ?? 0) + 5) / 10,
+                  ) * 10,
+              ]}
               tickFormatter={(v: number) => formatNumber(v)}
               tick={{ fill: chart.axis, fontSize: 10 }}
               tickLine={false}
@@ -133,12 +152,6 @@ export function ForecastChart({
                 x={firstForecastDate}
                 stroke={chart.grid}
                 strokeDasharray="4 4"
-                label={{
-                  value: "Forecast",
-                  position: "insideTopLeft",
-                  fill: chart.axis,
-                  fontSize: 10,
-                }}
               />
             ) : null}
             {capacity ? (
@@ -175,7 +188,17 @@ export function ForecastChart({
               dot={false}
               activeDot={{ r: 3, fill: chart.accent, stroke: chart.surface, strokeWidth: 1.5 }}
             />
-          </AreaChart>
+            <Line
+              type="monotone"
+              dataKey="bridge"
+              name="Join"
+              stroke={chart.primary}
+              strokeWidth={2}
+              dot={false}
+              activeDot={false}
+              isAnimationActive={false}
+            />
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </div>

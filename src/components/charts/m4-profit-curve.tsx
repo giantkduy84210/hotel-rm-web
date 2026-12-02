@@ -216,6 +216,10 @@ export function M4ProfitCurve({
             }}
           />
           <YAxis
+            domain={[
+              (dataMin: number) => Math.floor((dataMin * 0.98) / 1000) * 1000,
+              (dataMax: number) => Math.ceil((dataMax * 1.02) / 1000) * 1000,
+            ]}
             tickCount={4}
             tickFormatter={(v: number) => formatEuro(v, { compact: true })}
             tick={{ fill: chart.axis, fontSize: 10 }}

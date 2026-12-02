@@ -4,7 +4,7 @@ import { DashboardView } from "@/components/dashboard-view";
 export const metadata: Metadata = {
   /* the root layout's title template does not apply to its own segment, so
      spell the full browser title out here */
-  title: "Dashboard · Hotel RM DSS",
+  title: "Dashboard · Hotel RM",
   description:
     "Revenue overview — KPIs, monthly revenue and ADR, segment mix, occupancy and booking analytics.",
 };

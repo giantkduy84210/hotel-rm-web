@@ -121,9 +121,9 @@ export function methodLabel(method: string | null | undefined): string {
     case "holt_winters":
       return "Holt-Winters";
     case "snaive7":
-      return "Seasonal naive (s=7)";
+      return "Repeat last week";
     case "yoy_snaive364":
-      return "YoY seasonal naive (364)";
+      return "Same week last year (364)";
     case "auto":
       return "Auto (backtest winner)";
     default:

@@ -25,9 +25,6 @@ export function StatGridSkeleton({ cells = 4 }: { cells?: number }) {
   );
 }
 
-/** Compatibility alias for the previous name. */
-export const KpiGridSkeleton = StatGridSkeleton;
-
 /** Placeholder for a data table. */
 export function TableSkeleton({ rows = 6 }: { rows?: number }) {
   return (
@@ -35,18 +32,6 @@ export function TableSkeleton({ rows = 6 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-9 w-full" />
       ))}
-    </div>
-  );
-}
-
-export function PageHeaderSkeleton() {
-  return (
-    <div className="flex items-end justify-between gap-4">
-      <div className="space-y-2">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-4 w-96" />
-      </div>
-      <Skeleton className="h-9 w-56" />
     </div>
   );
 }

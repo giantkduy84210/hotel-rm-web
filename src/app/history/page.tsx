@@ -13,6 +13,7 @@ import {
   formatSignedEuro,
   methodLabel,
 } from "@/lib/format";
+import { monthLabel } from "@/lib/months";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
 import { TableSkeleton } from "@/components/loading";
@@ -54,17 +55,22 @@ const MODEL_FILTERS = [
 
 const HEADLINE_LABELS: Record<string, string> = {
   M1: "Total room-nights",
-  M2: "Expected Δ revenue",
-  M3: "Optimal revenue",
-  M4: "Booking limit B*",
+  M2: "Expected revenue change",
+  M3: "Window revenue",
+  M4: "Booking limit",
   M5: "Required ADR",
 };
+
+/** A recorded month-of-year parameter as a name, e.g. 8 -> "August". */
+function monthParamLabel(value: unknown): string {
+  return typeof value === "number" ? monthLabel(value) : "—";
+}
 
 function summarizeParams(modelId: string, p: Record<string, unknown>): string {
   const hotel = typeof p.hotel === "string" ? p.hotel : "";
   switch (modelId) {
     case "M1":
-      return `${hotel} · ${String(p.horizon ?? "?")}-day horizon · ${methodLabel(
+      return `${hotel} · ${String(p.horizon ?? "?")}-night horizon · ${methodLabel(
         String(p.method ?? "auto"),
       )}`;
     case "M2":
@@ -78,13 +84,15 @@ function summarizeParams(modelId: string, p: Record<string, unknown>): string {
       )} · ${offers} offer${offers === 1 ? "" : "s"}`;
     }
     case "M4":
-      return `${hotel} · ${String(p.season)} · cut-off ${String(
+      return `${hotel} · ${monthParamLabel(p.month)} · cut-off ${String(
         p.cutoff ?? 7,
-      )}d · walk ×${String(p.walk_cost_multiple ?? 1.5)}${
-        p.showup_override != null ? ` · p=${String(p.showup_override)}` : ""
+      )} days · walk cost ×${String(p.walk_cost_multiple ?? 1.5)}${
+        p.showup_override != null
+          ? ` · show-up ${(Number(p.showup_override) * 100).toFixed(1)}%`
+          : ""
       }`;
     case "M5":
-      return `${hotel} · ${String(p.season)} · e=${String(
+      return `${hotel} · ${monthParamLabel(p.month)} · sensitivity ${String(
         p.elasticity ?? -0.8,
       )} · uplift +${Math.round(Number(p.target_uplift ?? 0.2) * 100)}%`;
     default:
@@ -104,10 +112,55 @@ function formatHeadline(modelId: string, value: number | null): string {
     case "M4":
       return `Booking limit ${formatNumber(value)}`;
     case "M5":
-      return `${formatEuro(value, { decimals: 2 })} ADR`;
-    default:
+      return `${formatEuro(value, { decimals: 2 })} ADR`;    default:
       return formatNumber(value);
   }
+}
+
+/** Plain-language labels for the recorded parameter keys. */
+const PARAM_LABELS: Record<string, string> = {
+  hotel: "Hotel",
+  month: "Month",
+  arrival_date: "Arrival date",
+  nights: "Nights",
+  rooms: "Rooms",
+  rate: "Group rate (€)",
+  p_L: "Group rate (€)",
+  p_H: "Individual-guest rate (€)",
+  mu: "Forecast demand (rooms)",
+  sigma: "Forecast swing (rooms)",
+  cutoff: "Decision lead (days)",
+  walk_cost_multiple: "Walk-cost multiple",
+  showup_override: "Show-up override",
+  elasticity: "Price sensitivity",
+  target_uplift: "Revenue target uplift",
+  horizon: "Horizon (nights)",
+  method: "Method",
+  start_date: "Start date",
+  end_date: "End date",
+  offers: "Offers",
+};
+
+function formatParamValue(key: string, value: unknown): string {
+  if (typeof value === "number") {
+    if (key === "month") return monthLabel(value);
+    if (key === "target_uplift") return `+${Math.round(value * 100)}%`;
+    if (key === "walk_cost_multiple") return `×${value}`;
+    if (key === "elasticity") return String(value);
+    if (key === "cutoff") return `${value} days`;
+    if (key === "rate" || key === "p_L" || key === "p_H") {
+      return formatEuro(value, { decimals: 2 });
+    }
+    return Number.isInteger(value) ? formatNumber(value) : value.toFixed(2);
+  }
+  if (
+    typeof value === "string" &&
+    (key === "arrival_date" || key === "start_date" || key === "end_date")
+  ) {
+    return formatDate(value);
+  }
+  if (Array.isArray(value)) return `${value.length} items`;
+  return String(value);
 }
 
 function ParamList({ params }: { params: Record<string, unknown> }) {
@@ -121,15 +174,9 @@ function ParamList({ params }: { params: Record<string, unknown> }) {
     <dl className="space-y-1">
       {entries.map(([key, value]) => (
         <div key={key} className="flex justify-between gap-4 text-xs">
-          <dt className="text-muted-foreground">{key}</dt>
+          <dt className="text-muted-foreground">{PARAM_LABELS[key] ?? key}</dt>
           <dd className="text-right font-medium tabular-nums text-foreground">
-            {Array.isArray(value)
-              ? `${value.length} items`
-              : typeof value === "number"
-                ? Number.isInteger(value)
-                  ? formatNumber(value)
-                  : value.toFixed(2)
-                : String(value)}
+            {formatParamValue(key, value)}
           </dd>
         </div>
       ))}
@@ -195,8 +242,6 @@ export default function HistoryPage() {
     [selected, runs],
   );
 
-  const modelLabel = (modelId: string) => modelTask(modelId);
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -217,13 +262,16 @@ export default function HistoryPage() {
             </label>
             <Select
               value={modelFilter}
+              items={Object.fromEntries(
+                MODEL_FILTERS.map((f) => [f.value, f.label]),
+              )}
               onValueChange={(v) => {
                 setModelFilter(v ?? "all");
                 setSelected(new Set());
               }}
             >
-              <SelectTrigger className="w-[260px]" aria-label="Filter by model">
-                <SelectValue placeholder="All models" />
+              <SelectTrigger className="w-[260px]" aria-label="Filter by task">
+                <SelectValue placeholder="All tasks" />
               </SelectTrigger>
               <SelectContent>
                 {MODEL_FILTERS.map((f) => (
@@ -235,7 +283,10 @@ export default function HistoryPage() {
             </Select>
             <Button
               variant="outline"
-              onClick={() => setRefreshKey((k) => k + 1)}
+              onClick={() => {
+                setSelected(new Set());
+                setRefreshKey((k) => k + 1);
+              }}
               disabled={loading}
             >
               <RefreshCw className={cn("size-4", loading && "animate-spin")} />
@@ -260,18 +311,18 @@ export default function HistoryPage() {
         <CardContent>
           {loading ? (
             <TableSkeleton rows={8} />
-          ) : runs.length === 0 ? (
+          ) : !error && runs.length === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">
               No runs yet. Run a model from Forecast or What-if.
             </p>
-          ) : (
+          ) : error && runs.length === 0 ? null : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8">
                     <span className="sr-only">Compare</span>
                   </TableHead>
-                  <TableHead>Run</TableHead>
+                  <TableHead className="hidden sm:table-cell">Run</TableHead>
                   <TableHead>Model</TableHead>
                   <TableHead className="hidden md:table-cell">Scenario</TableHead>
                   <TableHead className="hidden lg:table-cell">Parameters</TableHead>
@@ -292,18 +343,21 @@ export default function HistoryPage() {
                         onCheckedChange={() => toggleSelected(i)}
                       />
                     </TableCell>
-                    <TableCell className="text-[12px] text-muted-foreground">
+                    <TableCell className="hidden text-[12px] text-muted-foreground sm:table-cell">
                       #{run.run_id ?? i + 1}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="cursor-default">
                         {modelTask(run.model_id)}
                       </Badge>
+                      <span className="mt-0.5 block text-[11px] tabular-nums text-muted-foreground sm:hidden">
+                        #{run.run_id ?? i + 1}
+                      </span>
                     </TableCell>
                     <TableCell
                       className={cn(
                         "hidden max-w-[180px] truncate md:table-cell",
-                        !run.scenario_name && "text-muted-foreground/60",
+                        !run.scenario_name && "text-muted-foreground",
                       )}
                     >
                       {run.scenario_name ?? "—"}
@@ -377,7 +431,7 @@ export default function HistoryPage() {
                         key={run.run_id ?? `m-${i}`}
                         className="border-l px-4 py-2.5"
                       >
-                        {modelLabel(run.model_id)}
+                        {modelTask(run.model_id)}
                         {run.scenario_name ? (
                           <span className="block text-xs text-muted-foreground">
                             {run.scenario_name}
@@ -440,7 +494,7 @@ export default function HistoryPage() {
                         className="border-l px-4 py-2.5 align-top"
                       >
                         <details className="group">
-                          <summary className="cursor-pointer text-xs text-primary hover:underline">
+                          <summary className="cursor-pointer text-xs text-primary-ink hover:underline">
                             Show all parameters
                           </summary>
                           <div className="mt-2 border-t pt-2">

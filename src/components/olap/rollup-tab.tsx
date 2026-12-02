@@ -38,12 +38,14 @@ import {
 } from "@/components/ui/table";
 
 const LEVELS: readonly { value: RollupLevel; label: string }[] = [
+  { value: "day", label: "Day" },
   { value: "month", label: "Month" },
   { value: "quarter", label: "Quarter" },
   { value: "year", label: "Year" },
 ];
 
 const PERIOD_LABEL: Record<RollupLevel, string> = {
+  day: "Day",
   month: "Month",
   quarter: "Quarter",
   year: "Year",
@@ -109,6 +111,9 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
             <Label className="text-xs text-muted-foreground">Measure</Label>
             <Select
               value={measure}
+              items={Object.fromEntries(
+                OLAP_MEASURES.map((m) => [m.value, m.label]),
+              )}
               onValueChange={(v) => {
                 if (v) setMeasure(v as OlapMeasure);
               }}
@@ -143,7 +148,13 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
           {loading ? (
             <ChartSkeleton height={360} />
           ) : rows.length > 0 ? (
-            <OlapRollupChart data={rows} measure={measure} />
+            <>
+              <OlapRollupChart data={rows} measure={measure} />
+              <p className="mt-2 text-xs text-muted-foreground">
+                Totals per {PERIOD_LABEL[level].toLowerCase()}; the table below
+                gives the exact values.
+              </p>
+            </>
           ) : (
             <p className="py-16 text-center text-sm text-muted-foreground">
               No data yet.

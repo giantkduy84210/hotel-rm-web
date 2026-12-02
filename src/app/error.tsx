@@ -44,7 +44,7 @@ export default function RouteError({
           the navigation to move to another page.
         </p>
         {error.digest ? (
-          <p className="mt-3 font-mono text-[11px] text-muted-foreground/70">
+          <p className="mt-3 font-mono text-[11px] text-muted-foreground">
             {error.digest}
           </p>
         ) : null}

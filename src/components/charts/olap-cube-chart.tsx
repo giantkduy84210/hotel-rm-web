@@ -11,15 +11,15 @@ import {
 } from "recharts";
 import { useChartTheme } from "@/lib/charts";
 import { formatEuro, formatNumber } from "@/lib/format";
-import { bySeasonOrder } from "@/lib/seasons";
+import { MONTHS, monthLabel, monthShortLabel } from "@/lib/months";
 import type { CubeRow } from "@/lib/types";
 import {
   ChartTooltip,
   type RechartsTooltipProps,
 } from "@/components/charts/chart-tooltip";
 
-interface CubeRecord extends Record<string, string | number> {
-  season: string;
+interface CubeRecord extends Record<string, number> {
+  month: number;
 }
 
 function CubeTooltip({
@@ -31,7 +31,7 @@ function CubeTooltip({
   if (!active || !payload?.length) return null;
   const record = payload[0]?.payload as CubeRecord | undefined;
   if (!record) return null;
-  const season = typeof label === "string" ? label : record.season;
+  const month = typeof label === "number" ? label : record.month;
   const items = hotels.flatMap((hotel) => {
     const nights = record[hotel];
     const revenue = record[`${hotel}|revenue`];
@@ -45,11 +45,11 @@ function CubeTooltip({
     ];
   });
   if (items.length === 0) return null;
-  return <ChartTooltip title={season} items={items} />;
+  return <ChartTooltip title={monthLabel(month)} items={items} />;
 }
 
 /**
- * Dice sub-cube — room-nights by season, grouped by hotel, one small
+ * Dice sub-cube — room-nights by month, grouped by hotel, one small
  * multiple per year. Bordered panels, one per year.
  */
 export function OlapCubeChart({
@@ -67,14 +67,11 @@ export function OlapCubeChart({
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
       {years.map((year) => {
         const yearRows = rows.filter((r) => r.year === year);
-        const seasons = [
-          ...new Set(bySeasonOrder(yearRows).map((r) => r.season)),
-        ];
-        const data: CubeRecord[] = seasons.map((season) => {
-          const record: CubeRecord = { season };
+        const data: CubeRecord[] = MONTHS.map(({ value: month }) => {
+          const record: CubeRecord = { month };
           for (const hotel of hotels) {
             const match = yearRows.find(
-              (r) => r.season === season && r.hotel === hotel,
+              (r) => r.month === month && r.hotel === hotel,
             );
             record[hotel] = match?.room_nights ?? 0;
             record[`${hotel}|revenue`] = match?.revenue ?? 0;
@@ -96,10 +93,12 @@ export function OlapCubeChart({
                     vertical={false}
                   />
                   <XAxis
-                    dataKey="season"
+                    dataKey="month"
+                    tickFormatter={(v: number) => monthShortLabel(v)}
                     tick={{ fill: chart.axis, fontSize: 10 }}
                     tickLine={false}
                     axisLine={{ stroke: chart.grid }}
+                    interval={0}
                   />
                   <YAxis
                     tickCount={3}

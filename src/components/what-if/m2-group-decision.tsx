@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { CalendarRange, ChevronDown, Play, RefreshCw } from "lucide-react";
-import { runM2 } from "@/lib/api";
+import { fetchMonthlySummary, runM2 } from "@/lib/api";
 import type { Hotel, M2Result } from "@/lib/types";
-import { formatEuro, formatDate, formatNumber, formatPercent, formatSignedEuro } from "@/lib/format";
-import { seasonBenchmark, seasonOfDate, type Season } from "@/lib/seasons";
+import { formatEuro, formatDate, formatNumber, formatPercent } from "@/lib/format";
+import { monthLabel, monthNameOfDate } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
+import { useAnalytic } from "@/hooks/use-analytic";
 import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
 import { StatCard, StatGrid } from "@/components/stat-card";
@@ -24,14 +25,19 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { cn } from "cn";
 
-/** "2016-08-15" -> "Mon 15 Aug", plus its warehouse season. */
+/** "2016-08-15" -> "Mon 15 Aug", plus its month of year. */
 function arrivalContext(isoDate: string): {
   label: string;
-  season: Season;
+  month: number;
 } | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
   const date = new Date(`${isoDate}T00:00:00`);
@@ -45,7 +51,7 @@ function arrivalContext(isoDate: string): {
     parts.find((p) => p.type === type)?.value ?? "";
   return {
     label: `${get("weekday")} ${get("day")} ${get("month")}`,
-    season: seasonOfDate(isoDate),
+    month: monthNameOfDate(isoDate),
   };
 }
 
@@ -68,15 +74,36 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /* The two sides of the comparison, in revenue terms. The backend returns
+     the group revenue implicitly (rooms × nights × rate) and the difference;
+     individual-guest revenue is the other side of that difference. */
+  const groupRevenue = result
+    ? result.rooms * result.nights * result.p_L
+    : null;
+  const individualRevenue =
+    groupRevenue != null && result
+      ? groupRevenue - result.delta_revenue
+      : null;
+
+  /* A group cannot request more rooms than the hotel has. The model itself
+     takes any positive room count, so the form enforces the physical bound
+     and says so when the stored value had to be clamped. */
+  const hotelCapacity =
+    hotels.find((h) => h.code === hotel)?.capacity ?? 200;
+  const roomCount = Math.min(hotelCapacity, Math.max(1, rooms));
+  const roomsClamped = rooms !== roomCount;
+
   const rateTyped = Number(rateInput);
   const rate = Math.min(1000, Math.max(1, rateTyped));
   const rateClamped = Number.isFinite(rateTyped) && rate !== rateTyped;
   const rateValid = Number.isFinite(rateTyped) && rateTyped > 0;
 
-  /* Live context for the arrival date and the group rate. */
+  /* Live context for the arrival month and the group rate — fetched once
+     per hotel, read for the month the arrival date falls in. */
+  const monthly = useAnalytic(hotel, hydrated, fetchMonthlySummary);
   const arrivalInfo = useMemo(() => arrivalContext(arrival), [arrival]);
   const benchmark = arrivalInfo
-    ? seasonBenchmark(hotel, arrivalInfo.season)
+    ? (monthly.data?.rows.find((r) => r.month === arrivalInfo.month) ?? null)
     : null;
 
   const run = () => {
@@ -86,7 +113,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
       hotel,
       arrival_date: arrival,
       nights,
-      rooms,
+      rooms: roomCount,
       rate,
     };
     const pHigh = Number(pHighOverride);
@@ -105,17 +132,6 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
         setRunning(false);
       });
   };
-
-  /* "Group is 32% below normal" — only when a rate and season are known. */
-  const rateVsNormal = useMemo(() => {
-    if (!benchmark || !rateValid) return null;
-    const pct = (1 - rate / benchmark.adr) * 100;
-    if (Math.abs(pct) < 0.5) return "Group matches your normal rate";
-    const rounded = Math.round(Math.abs(pct));
-    return pct > 0
-      ? `Group is ${rounded}% below normal`
-      : `Group is ${rounded}% above normal`;
-  }, [benchmark, rate, rateValid]);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
@@ -144,7 +160,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
             {arrivalInfo ? (
               <div
                 className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
-                title="Season from the warehouse calendar: High is Jun–Aug, Shoulder is Mar–May and Sep–Oct, Low is Nov–Feb."
+                title="The month of year the group arrives in."
               >
                 <CalendarRange className="size-3.5 shrink-0 text-primary" />
                 <span className="whitespace-nowrap">{arrivalInfo.label}</span>
@@ -152,53 +168,85 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                   ·
                 </span>
                 <span className="whitespace-nowrap">
-                  {arrivalInfo.season} season
+                  {monthLabel(arrivalInfo.month)}
                 </span>
               </div>
             ) : null}
           </div>
 
           <div className="space-y-2.5 border-t pt-5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <Label htmlFor="m2-nights">Nights</Label>
-              <span className="text-[13px] font-medium tabular-nums text-foreground">
-                {nights}
+              <span className="flex items-center gap-1.5">
+                <input
+                  id="m2-nights"
+                  type="number"
+                  min={1}
+                  max={30}
+                  step={1}
+                  value={nights}
+                  onChange={(e) => {
+                    if (e.target.value === "") return;
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v)) {
+                      setNights(Math.min(30, Math.max(1, Math.round(v))));
+                    }
+                  }}
+                  aria-label="Nights"
+                  className="h-8 w-16 rounded-lg border border-input bg-background px-2 text-right text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
+                />
+                <span className="text-xs text-muted-foreground">nights</span>
               </span>
             </div>
-            <Slider
-              id="m2-nights"
-              min={1}
-              max={14}
-              step={1}
-              value={nights}
-              onValueChange={(v) => setNights(typeof v === "number" ? v : v[0])}
-            />
-            <p className="text-xs text-muted-foreground">1–14 nights</p>
+            <p className="text-xs text-muted-foreground">
+              1–30 nights — the model&apos;s limit.
+            </p>
           </div>
 
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <Label htmlFor="m2-rooms">Rooms requested</Label>
-              <span className="text-[13px] font-medium tabular-nums text-foreground">
-                {rooms}
+              <span className="flex items-center gap-1.5">
+                <input
+                  id="m2-rooms"
+                  type="number"
+                  min={1}
+                  max={hotelCapacity}
+                  step={1}
+                  value={rooms}
+                  onChange={(e) => {
+                    if (e.target.value === "") return;
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v)) {
+                      setRooms(Math.max(1, Math.round(v)));
+                    }
+                  }}
+                  aria-label="Rooms requested"
+                  aria-invalid={roomsClamped}
+                  className="h-8 w-16 rounded-lg border border-input bg-background px-2 text-right text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
+                />
+                <span className="text-xs text-muted-foreground">rooms</span>
               </span>
             </div>
-            <Slider
-              id="m2-rooms"
-              min={1}
-              max={100}
-              step={1}
-              value={rooms}
-              onValueChange={(v) => setRooms(typeof v === "number" ? v : v[0])}
-            />
-            <p className="text-xs text-muted-foreground">1–100 rooms</p>
             <p className="text-xs text-muted-foreground">
-              {rooms} rooms × {nights} nights ={" "}
-              <span className="font-medium tabular-nums text-foreground">
-                {formatNumber(rooms * nights)}
-              </span>{" "}
-              room-nights
+              1–{hotelCapacity} rooms — this hotel&apos;s capacity.
             </p>
+            {roomsClamped ? (
+              <p className="text-xs font-medium text-warn-ink">
+                The group is capped at {hotelCapacity} rooms — running{" "}
+                {roomCount}.
+              </p>
+            ) : null}
+            <div className="rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="whitespace-nowrap text-[11px] text-muted-foreground">
+                  {roomCount} rooms × {nights} nights
+                </span>
+                <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums text-primary-ink">
+                  {formatNumber(roomCount * nights)} room-nights
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="space-y-2 border-t pt-5">
@@ -213,24 +261,54 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               inputMode="decimal"
               value={rateInput}
               onChange={(e) => setRateInput(e.target.value)}
+              aria-invalid={rateClamped || !rateValid}
             />
             <p className="text-xs text-muted-foreground">per room, per night</p>
-            {rateClamped ? (
-              <p className="text-xs text-muted-foreground">
-                Group rate is capped at 1–1000 € per night — running {rate} €.
+            {!rateValid ? (
+              <p className="text-xs font-medium text-warn-ink">
+                Enter a group rate between €1 and €1,000 per night.
+              </p>
+            ) : rateClamped ? (
+              <p className="text-xs font-medium text-warn-ink">
+                Group rate is capped at €1–€1,000 per night — running €{rate}.
               </p>
             ) : null}
             {benchmark ? (
-              <p className="text-xs text-muted-foreground">
-                Your normal rate for these dates:{" "}
-                <span className="font-medium tabular-nums text-foreground">
-                  {formatEuro(benchmark.adr, { decimals: 0 })}
-                </span>{" "}
-                ({arrivalInfo?.season}-season average at {hotel})
-              </p>
-            ) : null}
-            {rateVsNormal ? (
-              <p className="text-xs text-muted-foreground">{rateVsNormal}</p>
+              <div className="rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    {monthLabel(benchmark.month)} normal rate
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <button
+                              type="button"
+                              className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
+                              aria-label="How the benchmark is computed"
+                            >
+                              i
+                            </button>
+                          }
+                        />
+                        <TooltipContent
+                          side="top"
+                          className="max-w-[260px] text-xs leading-relaxed"
+                        >
+                          Mean rate of kept bookings for{" "}
+                          {monthLabel(benchmark.month)} stays over the
+                          26-month window (
+                          {formatEuro(benchmark.avg_adr, { decimals: 2 })}).
+                          The model compares the group rate against it.
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </span>
+                  <span className="text-[13px] font-semibold tabular-nums text-foreground">
+                    {formatEuro(benchmark.avg_adr, { decimals: 2 })}
+                  </span>
+                </div>
+              </div>
             ) : null}
           </div>
 
@@ -255,19 +333,49 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
             {advancedOpen ? (
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="m2-ph">
+                  <Label htmlFor="m2-ph" className="flex items-center gap-1.5">
                     Individual-guest rate
-                    <span className="ml-1 font-normal text-muted-foreground/70">
+                    <span className="font-normal text-muted-foreground">
                       (optional)
                     </span>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger
+                          render={
+                            <button
+                              type="button"
+                              className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
+                              aria-label="What this rate is"
+                            >
+                              i
+                            </button>
+                          }
+                        />
+                        <TooltipContent
+                          side="top"
+                          className="max-w-[260px] text-xs leading-relaxed"
+                        >
+                          The rate the group&apos;s rooms would otherwise earn
+                          from individual guests. Empty uses the{" "}
+                          {benchmark ? monthLabel(benchmark.month) : "month"}{" "}
+                          benchmark — the mean kept-booking rate over the
+                          26-month window
+                          {benchmark
+                            ? ` (${formatEuro(benchmark.avg_adr, { decimals: 2 })})`
+                            : ""}
+                          . Override it only with better evidence for these
+                          dates (an event, competitor pressure).
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
                   </Label>
                   {pHighOverride !== "" ? (
                     <button
                       type="button"
-                      className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                      className="text-xs font-medium text-primary-ink underline-offset-2 hover:underline"
                       onClick={() => setPHighOverride("")}
                     >
-                      Reset to season average
+                      Reset to month average
                     </button>
                   ) : null}
                 </div>
@@ -279,14 +387,19 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                   max={1000}
                   step={1}
                   inputMode="decimal"
-                  placeholder="Season average"
+                  placeholder="Month average"
                   value={pHighOverride}
                   onChange={(e) => setPHighOverride(e.target.value)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {benchmark
-                    ? `Leave empty to use the ${arrivalInfo?.season}-season average (${formatEuro(benchmark.adr, { decimals: 0 })})`
-                    : "Leave empty to use the season average"}
+                  {pHighOverride === ""
+                    ? benchmark
+                      ? `Using the ${monthLabel(benchmark.month)} benchmark: ${formatEuro(benchmark.avg_adr, { decimals: 2 })}`
+                      : "Using the month benchmark"
+                    : Number.isFinite(Number(pHighOverride)) &&
+                        Number(pHighOverride) > 0
+                      ? `Using your ${formatEuro(Number(pHighOverride), { decimals: 0 })} instead`
+                      : "Enter a rate, or reset to the benchmark."}
                 </p>
               </div>
             ) : null}
@@ -357,28 +470,28 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                     {formatEuro(result.breakeven_rate, { decimals: 2 })}
                   </span>{" "}
                   minimum worth accepting — the rate at which taking the group
-                  and holding the rooms for individual guests earn the same.
+                  and holding the rooms for individual guests{" "}
+                  {result.accept ? "earns the same" : "earn the same"}.
                 </p>
               </CardContent>
             </Card>
 
-            <StatGrid>
+            <StatGrid cols={3}>
               <StatCard
-                label="Revenue difference"
-                value={formatSignedEuro(result.delta_revenue)}
-                dominant
-                tone={result.delta_revenue >= 0 ? "positive" : "negative"}
-                sub="Group vs individual guests, all nights"
+                label="Group revenue at stake"
+                value={groupRevenue != null ? formatEuro(groupRevenue) : "—"}
+                sub={`${formatNumber(result.rooms)} rooms × ${formatNumber(
+                  result.nights,
+                )} nights × ${formatEuro(result.p_L, { decimals: 2 })}`}
               />
               <StatCard
-                label="Minimum rate worth accepting"
-                value={formatEuro(result.breakeven_rate, { decimals: 2 })}
-                sub="Below this, individual guests earn more"
-              />
-              <StatCard
-                label="Rooms kept for individual guests"
-                value={formatNumber(result.y_star, 1)}
-                sub="The class-level threshold — with this fixed group, the revenue comparison decides"
+                label="Individual-guest revenue expected"
+                value={
+                  individualRevenue != null
+                    ? formatEuro(individualRevenue)
+                    : "—"
+                }
+                sub="If the rooms are held for individual guests"
               />
               <StatCard
                 label="Rate used for individual guests"
@@ -386,7 +499,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                 sub={
                   lastRunUsedOverride
                     ? "Your entered rate"
-                    : `${result.season} season average`
+                    : `${result.month_name} average`
                 }
               />
             </StatGrid>
@@ -402,13 +515,12 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               </CardHeader>
               <CardContent>
                 <M2DistributionChart result={result} />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Expected individual-guest demand on the arrival night; the
+                  dashed lines mark expected demand, rooms kept, and hotel
+                  capacity.
+                </p>
                 <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 border-t pt-4 text-xs text-muted-foreground sm:grid-cols-3">
-                  <span>
-                    Expected demand:{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      {formatNumber(result.mu, 1)} rooms
-                    </span>
-                  </span>
                   <span>
                     Typical swing (±):{" "}
                     <span className="font-medium tabular-nums text-foreground">
@@ -416,27 +528,9 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                     </span>
                   </span>
                   <span>
-                    Rooms in hotel:{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      {formatNumber(result.capacity)}
-                    </span>
-                  </span>
-                  <span>
-                    Rooms you can spare:{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      {formatNumber(result.unprotected_capacity, 1)} rooms
-                    </span>
-                  </span>
-                  <span>
                     Individual-guest share:{" "}
                     <span className="font-medium tabular-nums text-foreground">
                       {formatPercent(result.transient_share * 100)}
-                    </span>
-                  </span>
-                  <span>
-                    Group revenue at stake:{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      {formatEuro(result.rooms * result.nights * result.p_L)}
                     </span>
                   </span>
                 </div>

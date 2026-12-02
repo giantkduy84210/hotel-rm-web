@@ -43,20 +43,6 @@ export interface DashboardData {
   occupancy: OccupancyRow[];
 }
 
-export type OlapLevel = "month" | "year" | "season";
-
-export interface OlapRow {
-  period: string;
-  revenue: number;
-  kept_nights: number;
-  adr: number;
-}
-
-export interface OlapResponse {
-  rows: OlapRow[];
-  available_segments: string[];
-}
-
 export interface DayOfWeekRow {
   day: string;
   avg_rooms: number;
@@ -67,7 +53,8 @@ export interface DayOfWeekResponse {
 }
 
 export interface GroupTransientRow {
-  season: string;
+  month: number;
+  month_name: string;
   group_revenue: number;
   transient_revenue: number;
   total_revenue: number;
@@ -90,28 +77,29 @@ export interface LeadTimeResponse {
 }
 
 export interface ShowupRow {
-  season: string;
-  n_onbooks: number;
-  n_showed: number;
-  showup_pct: number;
+  month: number;
+  month_name: string;
+  /** Null when the month has no on-the-books bookings at this cut-off. */
+  showup_rate: number | null;
+  n: number;
 }
 
 export interface ShowupResponse {
-  cutoff_days: number;
+  cutoff_days?: number;
   rows: ShowupRow[];
 }
 
-export interface SeasonalSummaryRow {
-  season: string;
-  avg_occ_pct: number;
-  peak_month: string;
-  peak_occ_pct: number;
-  trough_month: string;
-  trough_occ_pct: number;
+export interface MonthlySummaryRow {
+  month: number;
+  month_name: string;
+  avg_occ_pct: number | null;
+  avg_adr: number | null;
+  /** Revenue per available room for the month-of-year (exact ratio-of-sums). */
+  revpar: number | null;
 }
 
-export interface SeasonalSummaryResponse {
-  rows: SeasonalSummaryRow[];
+export interface MonthlySummaryResponse {
+  rows: MonthlySummaryRow[];
 }
 
 export interface ForecastPoint {
@@ -156,7 +144,8 @@ export interface M2Result {
   delta_revenue: number;
   breakeven_rate: number;
   transient_share: number;
-  season: string;
+  month: number;
+  month_name: string;
   /** The KPI fact_scenario_run logs (total revenue difference). */
   headline_kpi: number;
   /** Non-fatal notices, e.g. sigma falling back to the hard-coded default
@@ -217,7 +206,8 @@ export interface M3Params {
 export interface M4Result {
   model_id: "M4";
   hotel: string;
-  season: string;
+  month: number;
+  month_name: string;
   cutoff_days: number;
   showup_probability: number;
   showup_override_used: boolean;
@@ -250,7 +240,7 @@ export interface M4Result {
 
 export interface M4Params {
   hotel: string;
-  season: string;
+  month: number;
   cutoff?: number;
   showup_override?: number;
   walk_cost_multiple?: number;
@@ -282,7 +272,8 @@ export interface M5Sensitivity {
 interface M5Common {
   model_id: "M5";
   hotel: string;
-  season: string;
+  month: number;
+  month_name: string;
   elasticity: number;
   baseline: { occ_0: number; ADR_0: number; RevPAR_0: number };
   target_revpar: number;
@@ -313,7 +304,7 @@ export type M5Result = M5ReachableResult | M5UnreachableResult;
 
 export interface M5Params {
   hotel: string;
-  season: string;
+  month: number;
   elasticity?: number;
   target_uplift?: number;
 }
@@ -357,7 +348,7 @@ export interface ModelCatalogEntry {
 
 /* ── OLAP Explorer (star-schema operations) ─────────────────── */
 
-export type RollupLevel = "month" | "quarter" | "year";
+export type RollupLevel = "day" | "month" | "quarter" | "year";
 export type OlapMeasure = "revenue" | "nights" | "adr";
 
 export interface RollupRow {
@@ -406,18 +397,16 @@ export interface SliceResponse {
 
 export interface DiceCell {
   room_type: string;
-  month: string;
+  month: number;
   revenue: number;
   room_nights: number;
 }
 
 export interface DiceResponse {
   hotel: string;
-  season: string | null;
   year: number | null;
-  available_seasons: string[];
   available_years: number[];
-  months: string[];
+  months: number[];
   room_types: string[];
   cells: DiceCell[];
   row_totals: Record<string, number>;
@@ -427,7 +416,7 @@ export interface DiceResponse {
 
 export interface CubeRow {
   hotel: string;
-  season: string;
+  month: number;
   year: number;
   room_nights: number;
   revenue: number;

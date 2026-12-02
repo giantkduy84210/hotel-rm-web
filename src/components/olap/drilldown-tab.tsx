@@ -91,6 +91,9 @@ export function DrilldownTab({ hotel, hydrated }: OlapTabProps) {
               </Label>
               <Select
                 value={selectedMonth}
+                items={Object.fromEntries(
+                  (data?.months ?? []).map((m) => [m, formatMonth(m)]),
+                )}
                 onValueChange={(v) => setMonth(v ?? null)}
               >
                 <SelectTrigger
@@ -115,7 +118,13 @@ export function DrilldownTab({ hotel, hydrated }: OlapTabProps) {
           {loading ? (
             <ChartSkeleton height={340} />
           ) : rows.length > 0 ? (
-            <OlapDrilldownChart data={rows} />
+            <>
+              <OlapDrilldownChart data={rows} />
+              <p className="mt-2 text-xs text-muted-foreground">
+                One month&apos;s realised revenue split by market segment; the
+                table below adds room-nights and ADR.
+              </p>
+            </>
           ) : (
             <p className="py-16 text-center text-sm text-muted-foreground">
               No segment revenue for this month.
@@ -132,6 +141,7 @@ export function DrilldownTab({ hotel, hydrated }: OlapTabProps) {
           {loading ? (
             <TableSkeleton rows={7} />
           ) : rows.length > 0 ? (
+            <>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -183,6 +193,11 @@ export function DrilldownTab({ hotel, hydrated }: OlapTabProps) {
                 </TableRow>
               </TableFooter>
             </Table>
+            <p className="mt-3 text-xs text-muted-foreground">
+              Share is this segment&apos;s revenue divided by the month&apos;s
+              total across all segments.
+            </p>
+            </>
           ) : (
             <p className="py-12 text-center text-sm text-muted-foreground">
               No rows yet.

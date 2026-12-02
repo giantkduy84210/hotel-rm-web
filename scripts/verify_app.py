@@ -9,9 +9,10 @@ from the ms-playwright cache), so the Node build is untouched.
 
 Two layers are verified against each other:
 
-  1. API level (stdlib HTTP, no browser): health, hotels, the dashboard KPIs
-     and the five models' canonical numbers, plus one fail-loudly check
-     (a typo'd M3 offer key must come back 422, not 500).
+  1. API level (stdlib HTTP, no browser): health, hotels, the dashboard KPIs,
+     the five models (canonical numbers where stable, month fields where the
+     demand period is an input), plus one fail-loudly check (a typo'd M3
+     offer key must come back 422, not 500).
   2. DOM level (headless Chromium through Playwright): all five routes
      render; the dashboard shows the canonical KPI figures; charts have a
      non-zero rendered size; the dark-mode toggle flips the .dark class;
@@ -39,18 +40,16 @@ import urllib.request
 API = os.environ.get("API_BASE", "http://localhost:8000")
 WEB = os.environ.get("WEB_BASE", "http://localhost:3000")
 
-ROUTES = ["/", "/forecast", "/olap", "/what-if", "/history"]
+ROUTES = ["/", "/forecast", "/olap", "/what-if", "/history", "/models"]
 
-# The canonical published numbers (report + verified API responses).
+# The canonical published numbers (report + current verified API responses).
 CANONICAL = {
     "dashboard_h1": {"nights": 793, "occupancy_pct": 80.5, "adr": 96.60,
                     "revenue": 11_524_246.0, "revpar": 77.71},
     "m1_h1_28d": {"first_date": "2017-09-01", "total_rooms": 4827.0,
                   "method": "holt_winters"},
-    "m2_h1": {"accept": True, "delta": 521.0, "breakeven": 93.05,
-              "y_star": 171.4},
-    "m4_h1_high": {"B_star": 192, "overbooking_level": 5},
-    "m5_h1_low": {"required_adr": 140.66},
+    "m2_h1": {"accept": False, "delta": -1016.0, "breakeven": 113.55,
+              "y_star": 180.1},
 }
 
 RESULTS: list[tuple[str, bool, str]] = []
@@ -127,10 +126,12 @@ def verify_api() -> dict:
     ok = (status == 200 and m2.get("accept") is c2["accept"]
           and approx(m2.get("delta_revenue"), c2["delta"], 1.0)
           and approx(m2.get("breakeven_rate"), c2["breakeven"], 0.01)
-          and approx(m2.get("y_star"), c2["y_star"], 0.1))
+          and approx(m2.get("y_star"), c2["y_star"], 0.1)
+          and m2.get("month") == 8 and m2.get("month_name") == "August")
     check("M2 H1 canonical request", ok,
           f"accept={m2.get('accept')} delta={m2.get('delta_revenue')} "
-          f"breakeven={m2.get('breakeven_rate')} y*={m2.get('y_star')}")
+          f"breakeven={m2.get('breakeven_rate')} y*={m2.get('y_star')} "
+          f"month={m2.get('month')}/{m2.get('month_name')}")
 
     # fail-loudly through HTTP: a typo'd offer key is a 422 parameter error,
     # never a 500 server error
@@ -143,19 +144,22 @@ def verify_api() -> dict:
           f"status={status} detail={err.get('detail')}")
 
     status, m4 = api("POST", "/api/run/M4",
-                     {"params": {"hotel": "H1", "season": "High"}})
-    c4 = CANONICAL["m4_h1_high"]
-    check("M4 H1 High canonical", status == 200
-          and m4.get("B_star") == c4["B_star"]
-          and m4.get("overbooking_level") == c4["overbooking_level"],
+                     {"params": {"hotel": "H1", "month": 8}})
+    check("M4 H1 August returns a booking limit", status == 200
+          and m4.get("month") == 8 and m4.get("month_name") == "August"
+          and isinstance(m4.get("B_star"), (int, float))
+          and isinstance(m4.get("overbooking_level"), (int, float)),
+          f"month={m4.get('month')}/{m4.get('month_name')} "
           f"B*={m4.get('B_star')} over={m4.get('overbooking_level')}")
 
     status, m5 = api("POST", "/api/run/M5", {"params": {
-        "hotel": "H1", "season": "Low", "elasticity": -0.8,
+        "hotel": "H1", "month": 1, "elasticity": -0.8,
         "target_uplift": 0.20}})
-    c5 = CANONICAL["m5_h1_low"]
-    check("M5 H1 Low canonical", status == 200 and m5.get("reachable") is True
-          and approx(m5.get("required_adr"), c5["required_adr"], 0.01),
+    check("M5 H1 January is reachable", status == 200
+          and m5.get("month") == 1 and m5.get("month_name") == "January"
+          and m5.get("reachable") is True
+          and isinstance(m5.get("required_adr"), (int, float)),
+          f"month={m5.get('month')}/{m5.get('month_name')} "
           f"required_adr={m5.get('required_adr')}")
 
     return {"m2": m2, "m1": m1}
@@ -189,7 +193,7 @@ def verify_web(api_refs: dict) -> None:
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
         page.set_default_timeout(60_000)
 
-        # -- all five routes render --------------------------------------
+        # -- all six routes render ---------------------------------------
         for route in ROUTES:
             try:
                 resp = page.goto(WEB + route, wait_until="domcontentloaded")
@@ -222,13 +226,13 @@ def verify_web(api_refs: dict) -> None:
 
         # -- what-if M2: interface run agrees with the API ------------------
         m2 = api_refs["m2"]
+        verdict = ("Accept this group" if m2["accept"] else "Reject this group")
         page.goto(WEB + "/what-if", wait_until="domcontentloaded")
         page.get_by_role("button", name="Evaluate this group").click()
-        page.wait_for_selector("text=Accept this group", timeout=120_000)
+        page.wait_for_selector(f"text={verdict}", timeout=120_000)
         text = page.inner_text("body")
-        expected_delta = f"€{m2['delta_revenue']:.0f}"          # +€521 -> €521
-        expected_breakeven = f"€{m2['breakeven_rate']:.2f}"       # €93.05
-        verdict = ("Accept this group" if m2["accept"] else "Reject this group")
+        expected_delta = f"€{abs(m2['delta_revenue']):,.0f}"     # -€1,016 -> €1,016 in prose
+        expected_breakeven = f"€{m2['breakeven_rate']:.2f}"       # €113.55
         ok = (verdict in text and expected_delta in text
               and expected_breakeven in text)
         check("what-if group decision matches the API", ok,

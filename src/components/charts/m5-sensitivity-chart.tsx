@@ -95,6 +95,9 @@ export function M5SensitivityChart({
             axisLine={{ stroke: chart.grid }}
           />
           <YAxis
+            scale="log"
+            domain={["auto", "auto"]}
+            allowDataOverflow
             tickCount={4}
             tickFormatter={(v: number) => formatEuro(v, { decimals: 0 })}
             tick={{ fill: chart.axis, fontSize: 10 }}

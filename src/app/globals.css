@@ -36,6 +36,15 @@
   --primary-foreground: #ffffff;
   --primary-hover: #3a6cf2;
 
+  /* ── text-safe inks for tinted surfaces ────────────────────────
+     The brand blue is a surface colour: at 13px on a white or 6%
+     primary tint it reads at ~3.5:1. These darker inks keep the same
+     hue family at AA contrast for chips, badges and inline links. */
+  --primary-ink: #1d3fa0;
+  --up-ink: #166534;
+  --down-ink: #b91c1c;
+  --warn-ink: #92400e;
+
   --destructive: #dc2626;
   --border: #e5e9f2;
   --input: #e5e9f2;
@@ -88,6 +97,11 @@
   --primary-foreground: #0b1120;
   --primary-hover: #8bb0ff;
 
+  --primary-ink: #a8c1ff;
+  --up-ink: #4ade80;
+  --down-ink: #f87171;
+  --warn-ink: #fbbf24;
+
   --destructive: #f87171;
   --border: #243350;
   --input: #243350;
@@ -127,6 +141,10 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-ink: var(--primary-ink);
+  --color-up-ink: var(--up-ink);
+  --color-down-ink: var(--down-ink);
+  --color-warn-ink: var(--warn-ink);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

@@ -73,7 +73,7 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
 
   /* Upper bound covers both the distribution tail and the hotel itself, so
      the "Rooms in hotel" reference line always renders inside the domain
-     (in the low season capacity can sit beyond mu + 4 sigma). */
+     (in quiet months capacity can sit beyond mu + 4 sigma). */
   const hi = Math.max(result.capacity, result.mu + 4 * result.sigma);
   const lo = result.mu - 4 * result.sigma;
 
@@ -91,60 +91,80 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
 
   const domain: [number, number] = [lo, hi];
 
+  const legend = [
+    {
+      label: `Expected demand ${formatNumber(result.mu, 1)}`,
+      color: chart.neutral,
+      dashed: true,
+    },
+    {
+      label: `Kept for individual guests ${formatNumber(result.y_star, 1)}`,
+      color: chart.accent,
+      dashed: true,
+    },
+    {
+      label: `Rooms in hotel ${formatNumber(result.capacity)}`,
+      color: chart.negative,
+      dashed: false,
+    },
+  ];
+
   return (
-    <div className="h-[280px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={points} margin={{ top: 12, right: 12, left: 4, bottom: 0 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
-          <XAxis
-            type="number"
-            dataKey="x"
-            domain={domain}
-            tickCount={5}
-            tickFormatter={(v: number) => formatNumber(v)}
-            tick={{ fill: chart.axis, fontSize: 10 }}
-            tickLine={false}
-            axisLine={{ stroke: chart.grid }}
-          />
-          <YAxis hide domain={[0, "dataMax + 0.005"]} />
-          <Tooltip content={<DistTooltip mu={result.mu} sigma={result.sigma} />} />
-          <ReferenceLine
-            x={result.mu}
-            stroke={chart.neutral}
-            strokeDasharray="2 3"
-            label={{ value: `Expected demand ${formatNumber(result.mu, 1)}`, position: "insideTopLeft", fill: chart.neutral, fontSize: 10 }}
-          />
-          <ReferenceLine
-            x={result.y_star}
-            stroke={chart.accent}
-            strokeDasharray="5 4"
-            label={{
-              value: `Kept for individual guests ${formatNumber(result.y_star, 1)}`,
-              position: "insideTopRight",
-              fill: chart.accent,
-              fontSize: 10,
-            }}
-          />
-          <ReferenceLine
-            x={result.capacity}
-            stroke={chart.negative}
-            label={{
-              value: `Rooms in hotel ${formatNumber(result.capacity)}`,
-              position: "insideBottomRight",
-              fill: chart.negative,
-              fontSize: 10,
-            }}
-          />
-          <Line
-            type="monotone"
-            dataKey="density"
-            stroke={chart.primary}
-            strokeWidth={2}
-            dot={false}
-            name="Density"
-          />
-        </LineChart>
-      </ResponsiveContainer>
+    <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-3 text-xs text-muted-foreground">
+        {legend.map((item) => (
+          <span key={item.label} className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-block h-0.5 w-4 rounded-full"
+              style={{
+                background: item.dashed
+                  ? `repeating-linear-gradient(to right, ${item.color} 0 4px, transparent 4px 8px)`
+                  : item.color,
+              }}
+            />
+            {item.label}
+          </span>
+        ))}
+      </div>
+      <div className="h-[280px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={points} margin={{ top: 12, right: 12, left: 4, bottom: 0 }}>
+            <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
+            <XAxis
+              type="number"
+              dataKey="x"
+              domain={domain}
+              tickCount={5}
+              tickFormatter={(v: number) => formatNumber(v)}
+              tick={{ fill: chart.axis, fontSize: 10 }}
+              tickLine={false}
+              axisLine={{ stroke: chart.grid }}
+            />
+            <YAxis hide domain={[0, "dataMax + 0.005"]} />
+            <Tooltip content={<DistTooltip mu={result.mu} sigma={result.sigma} />} />
+            <ReferenceLine
+              x={result.mu}
+              stroke={chart.neutral}
+              strokeDasharray="2 3"
+            />
+            <ReferenceLine
+              x={result.y_star}
+              stroke={chart.accent}
+              strokeDasharray="5 4"
+            />
+            <ReferenceLine x={result.capacity} stroke={chart.negative} />
+            <Line
+              type="monotone"
+              dataKey="density"
+              stroke={chart.primary}
+              strokeWidth={2}
+              dot={false}
+              name="Density"
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

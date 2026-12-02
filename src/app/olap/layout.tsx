@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "OLAP Explorer",
+  title: "Explore",
   description:
-    "Roll-up, drill-down, slice and dice on the hotel revenue star schema.",
+    "Revenue and room-nights by period, segment, and month — the classical OLAP operations on the hotel revenue star schema.",
 };
 
 export default function OlapLayout({ children }: LayoutProps<"/olap">) {

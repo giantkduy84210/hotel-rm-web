@@ -13,10 +13,10 @@ import { SliceTab } from "@/components/olap/slice-tab";
 import { DiceTab } from "@/components/olap/dice-tab";
 
 const TABS = [
-  { value: "rollup", label: "Roll-up" },
-  { value: "drilldown", label: "Drill-down" },
-  { value: "slice", label: "Slice" },
-  { value: "dice", label: "Dice" },
+  { value: "rollup", label: "By period", short: "Period", operation: "Roll-up" },
+  { value: "drilldown", label: "By segment", short: "Segment", operation: "Drill-down" },
+  { value: "slice", label: "Segment trend", short: "Trend", operation: "Slice" },
+  { value: "dice", label: "Room type × month", short: "Room type", operation: "Dice" },
 ] as const;
 
 export default function OlapPage() {
@@ -32,8 +32,8 @@ export default function OlapPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="OLAP explorer"
-        subtitle="Roll-up, drill-down, slice and dice on the star schema"
+        title="Explore data"
+        subtitle="Add up by period, break a month down by segment, follow one segment over time, or compare room types across months."
         actions={
           <HotelSelect
             hotels={hotels}
@@ -45,10 +45,22 @@ export default function OlapPage() {
       />
 
       <Tabs defaultValue="rollup">
-        <TabsList className="max-w-full overflow-x-auto">
+        <TabsList className="h-auto max-w-full flex-wrap">
           {TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value} className="shrink-0">
-              {tab.label}
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              className="h-auto shrink-0 flex-col gap-0 py-1.5"
+            >
+              <span className="text-[13px] font-medium sm:hidden">
+                {tab.short}
+              </span>
+              <span className="hidden text-[13px] font-medium sm:inline">
+                {tab.label}
+              </span>
+              <span className="text-[10px] font-normal text-muted-foreground">
+                {tab.operation}
+              </span>
             </TabsTrigger>
           ))}
         </TabsList>

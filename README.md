@@ -1,9 +1,9 @@
 # Hotel RM DSS — Web Frontend
 
 Next.js frontend for the Hotel Revenue Management Decision Support System.
-It talks to the FastAPI backend in `../hotel-rm-app` (5 models: M1 demand
-forecasting, M2 Littlewood group decision, M3 LP allocation, M4 overbooking,
-M5 pricing by goal seeking).
+It talks to the FastAPI backend in `../hotel-rm-app` (five models: demand
+forecasting, group decision, allocation, overbooking, and pricing by goal
+seeking).
 
 ## Getting started
 
@@ -32,11 +32,11 @@ The API base URL defaults to `http://localhost:8000`; override it with
 
 | Route      | Purpose                                                                 |
 | ---------- | ----------------------------------------------------------------------- |
-| `/`        | Revenue overview: KPIs, monthly revenue/ADR, segment mix, occupancy scatter, OLAP drill (year/month/season × segment) |
-| `/forecast`| M1 demand forecast: horizon (7–56d), method selector, forecast chart, rolling-backtest comparison |
-| `/what-if`  | M2 group accept/reject, M3 offer allocation with bid prices, M4 overbooking limit, M5 required-ADR pricing with tornado sensitivity |
+| `/`        | Revenue overview: KPIs with a period selector, monthly revenue/ADR, segment mix, daily occupancy by year, weekday pattern, month-of-year scorecard, group share and booking lead time |
+| `/forecast`| Demand forecast: forecast length (1–56 nights), method selector, forecast chart, rolling-backtest comparison |
+| `/what-if`  | Four what-if tasks: group accept/reject, offer allocation with minimum rates, overbooking limit, and required-ADR pricing with sensitivity |
 | `/history` | Run log of every model execution with a side-by-side comparison of 2+ selected runs |
-| `/olap`    | OLAP explorer on the star schema: roll-up, drill-down, slice and dice |
+| `/olap`    | Explore: roll-up, drill-down, slice and dice on the revenue star schema |
 | `/models`  | Model catalog: the registry's purpose, method, assumptions and limitations per model |
 
 ## Stack

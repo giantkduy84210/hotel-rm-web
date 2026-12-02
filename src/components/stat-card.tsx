@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { cn } from "cn";
 
 /** A 64×22 sparkline — plain polyline with a blue end-dot. */
@@ -44,11 +43,6 @@ function Sparkline({ values }: { values: number[] }) {
   );
 }
 
-export interface StatDelta {
-  direction: "up" | "down" | "flat";
-  label: string;
-}
-
 export interface StatCardProps {
   /** Label above the value. */
   label: string;
@@ -59,7 +53,6 @@ export interface StatCardProps {
   /** The headline figure of the grid. */
   dominant?: boolean;
   tone?: "default" | "positive" | "negative";
-  delta?: StatDelta;
   /** Tiny series rendered beside the value. */
   sparkline?: number[];
   className?: string;
@@ -71,7 +64,6 @@ export function StatCard({
   sub,
   dominant = false,
   tone = "default",
-  delta,
   sparkline,
   className,
 }: StatCardProps) {
@@ -100,25 +92,7 @@ export function StatCard({
         {value}
       </p>
 
-      {delta ? (
-        <p
-          className={cn(
-            "mt-1.5 flex items-center gap-1 text-xs font-medium",
-            delta.direction === "up" && "text-up",
-            delta.direction === "down" && "text-down",
-            delta.direction === "flat" && "text-muted-foreground",
-          )}
-        >
-          {delta.direction === "up" ? (
-            <ArrowUpRight className="size-3.5" strokeWidth={2} aria-hidden />
-          ) : delta.direction === "down" ? (
-            <ArrowDownRight className="size-3.5" strokeWidth={2} aria-hidden />
-          ) : (
-            <Minus className="size-3.5" strokeWidth={2} aria-hidden />
-          )}
-          {delta.label}
-        </p>
-      ) : sub ? (
+      {sub ? (
         <p className="mt-1.5 text-xs text-muted-foreground">{sub}</p>
       ) : null}
     </div>

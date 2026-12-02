@@ -31,7 +31,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -83,8 +82,6 @@ export function SliceTab({ hotel, hydrated }: OlapTabProps) {
     data && data.property_total_nights > 0
       ? (100 * data.slice_total_nights) / data.property_total_nights
       : null;
-  const totalNights = rows.reduce((acc, row) => acc + row.room_nights, 0);
-  const totalRevenue = rows.reduce((acc, row) => acc + row.revenue, 0);
 
   return (
     <div className="space-y-4">
@@ -109,7 +106,7 @@ export function SliceTab({ hotel, hydrated }: OlapTabProps) {
           <StatCard
             label="Share of property room-nights"
             value={sharePct != null ? formatPercent(sharePct) : "—"}
-            sub={`vs ${formatNumber(data.property_total_nights)} kept nights at ${hotel}`}
+            sub={`vs ${formatNumber(data.property_total_nights)} kept room-nights at ${hotel}`}
           />
         </StatGrid>
       ) : null}
@@ -127,6 +124,9 @@ export function SliceTab({ hotel, hydrated }: OlapTabProps) {
                 </Label>
                 <Select
                   value={selectedSegment}
+                  items={Object.fromEntries(
+                    (data?.available_segments ?? []).map((s) => [s, s]),
+                  )}
                   onValueChange={(v) => setSegment(v ?? null)}
                 >
                   <SelectTrigger
@@ -151,13 +151,16 @@ export function SliceTab({ hotel, hydrated }: OlapTabProps) {
                 </Label>
                 <Select
                   value={measure}
+                  items={Object.fromEntries(
+                    OLAP_MEASURES.map((m) => [m.value, m.label]),
+                  )}
                   onValueChange={(v) => {
                     if (v) setMeasure(v as OlapMeasure);
                   }}
                 >
                   <SelectTrigger
                     id="slice-measure"
-                    className="h-8 w-[150px] font-medium"
+                    className="h-8 w-[190px] font-medium"
                     aria-label="Chart measure"
                   >
                     <SelectValue placeholder="Measure" />
@@ -178,7 +181,13 @@ export function SliceTab({ hotel, hydrated }: OlapTabProps) {
           {loading ? (
             <ChartSkeleton height={320} />
           ) : rows.length > 0 ? (
-            <OlapSliceChart data={rows} measure={measure} />
+            <>
+              <OlapSliceChart data={rows} measure={measure} />
+              <p className="mt-2 text-xs text-muted-foreground">
+                The selected segment across the calendar; switch measure or
+                segment above.
+              </p>
+            </>
           ) : (
             <p className="py-16 text-center text-sm text-muted-foreground">
               No data yet.
@@ -223,25 +232,11 @@ export function SliceTab({ hotel, hydrated }: OlapTabProps) {
                     </TableRow>
                   ))}
                 </TableBody>
-                <TableFooter>
-                  <TableRow>
-                    <TableCell>Total</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatNumber(totalNights)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatEuro(totalRevenue)}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {totalNights > 0
-                        ? formatEuro(totalRevenue / totalNights, {
-                            decimals: 2,
-                          })
-                        : "—"}
-                    </TableCell>
-                  </TableRow>
-                </TableFooter>
               </Table>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Monthly detail for the selected segment; the cards above hold
+                the slice totals.
+              </p>
             </div>
           ) : (
             <p className="py-12 text-center text-sm text-muted-foreground">

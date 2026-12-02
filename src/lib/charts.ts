@@ -1,7 +1,6 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import type { Season } from "@/lib/seasons";
 
 /**
  * Recharts needs concrete color strings (SVG attributes do not resolve CSS
@@ -24,7 +23,6 @@ export interface ChartTheme {
   surface: string;
   /** Muted categorical ramp, matched weight. */
   series: string[];
-  seasons: Record<Season, string>;
   positive: string;
   negative: string;
 }
@@ -46,7 +44,6 @@ const LIGHT: ChartTheme = {
     "#64748b",
     "#0ea5e9",
   ],
-  seasons: { High: "#f59e0b", Shoulder: "#4a7dff", Low: "#94a3b8" },
   positive: "#16a34a",
   negative: "#dc2626",
 };
@@ -68,7 +65,6 @@ const DARK: ChartTheme = {
     "#94a3b8",
     "#22d3ee",
   ],
-  seasons: { High: "#fbbf24", Shoulder: "#6c9bff", Low: "#94a3b8" },
   positive: "#4ade80",
   negative: "#f87171",
 };

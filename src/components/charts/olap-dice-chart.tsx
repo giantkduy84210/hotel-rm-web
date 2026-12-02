@@ -11,15 +11,16 @@ import {
   YAxis,
 } from "recharts";
 import { useChartTheme } from "@/lib/charts";
-import { formatEuro, formatMonth } from "@/lib/format";
+import { formatEuro } from "@/lib/format";
+import { monthLabel, monthShortLabel } from "@/lib/months";
 import type { DiceCell } from "@/lib/types";
 import {
   ChartTooltip,
   type RechartsTooltipProps,
 } from "@/components/charts/chart-tooltip";
 
-interface DiceRecord extends Record<string, string | number | null> {
-  month: string;
+interface DiceRecord extends Record<string, number | null> {
+  month: number;
 }
 
 function DiceChartTooltip({
@@ -28,7 +29,7 @@ function DiceChartTooltip({
   label,
 }: RechartsTooltipProps) {
   if (!active || !payload?.length) return null;
-  const month = typeof label === "string" ? label : String(label ?? "");
+  const month = Number(label);
   const items = payload
     .filter((entry) => entry.value != null && entry.dataKey != null)
     .map((entry) => ({
@@ -37,12 +38,12 @@ function DiceChartTooltip({
       color: entry.color,
     }));
   if (items.length === 0) return null;
-  return <ChartTooltip title={formatMonth(month)} items={items} />;
+  return <ChartTooltip title={monthLabel(month)} items={items} />;
 }
 
 /**
- * Dice — revenue per month of the selected hotel × season × year, split
- * by room type in the muted ramp. Companion to the heat-map cross-tab.
+ * Dice — revenue per month of the selected hotel × year, split by room
+ * type in the muted ramp. Companion to the heat-map cross-tab.
  */
 export function OlapDiceChart({
   cells,
@@ -50,7 +51,7 @@ export function OlapDiceChart({
   roomTypes,
 }: {
   cells: DiceCell[];
-  months: string[];
+  months: number[];
   roomTypes: string[];
 }) {
   const chart = useChartTheme();
@@ -76,7 +77,7 @@ export function OlapDiceChart({
           />
           <XAxis
             dataKey="month"
-            tickFormatter={(v: string) => formatMonth(v)}
+            tickFormatter={(v: number) => monthShortLabel(v)}
             tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}

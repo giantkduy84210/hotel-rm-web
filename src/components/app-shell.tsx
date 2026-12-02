@@ -22,7 +22,7 @@ import { cn } from "cn";
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/forecast", label: "Forecast", icon: LineChart },
-  { href: "/olap", label: "OLAP", icon: Boxes },
+  { href: "/olap", label: "Explore", icon: Boxes },
   { href: "/what-if", label: "What-if", icon: SlidersHorizontal },
   { href: "/history", label: "History", icon: History },
   { href: "/models", label: "Models", icon: BookOpen },
@@ -113,16 +113,13 @@ function Brand() {
     <Link
       href="/"
       className="flex items-center gap-2.5 px-2"
-      aria-label="Hotel RM DSS — home"
+      aria-label="Hotel RM — home"
     >
       <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
         <LineChart className="size-4.5" strokeWidth={2} aria-hidden="true" />
       </span>
       <span className="text-[15px] font-semibold leading-none tracking-tight text-foreground">
         Hotel RM
-        <span className="block text-[11px] font-medium tracking-normal text-muted-foreground">
-          Decision Support
-        </span>
       </span>
     </Link>
   );
@@ -169,6 +166,21 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
+  /* The mobile drawer closes on Escape and locks page scroll while open. */
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [menuOpen]);
+
   return (
     <div className="min-h-full">
       {/* ── Sidebar (desktop) ──────────────────────────────────── */}
@@ -186,12 +198,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="absolute inset-0 bg-slate-900/40"
             onClick={() => setMenuOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 flex w-64 flex-col gap-6 border-r bg-card py-5 shadow-pop">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            className="absolute inset-y-0 left-0 flex w-64 flex-col gap-6 border-r bg-card py-5 shadow-pop"
+          >
             <div className="flex items-center justify-between px-2 pr-4">
               <Brand />
               <button
                 type="button"
                 aria-label="Close menu"
+                autoFocus
                 onClick={() => setMenuOpen(false)}
                 className="flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -215,7 +233,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Menu className="size-5" strokeWidth={2} />
           </button>
           <span className="text-sm font-semibold text-foreground lg:hidden">
-            Hotel RM DSS
+            Hotel RM
           </span>
           <div className="ml-auto flex items-center gap-2.5">
             <ApiStatus />

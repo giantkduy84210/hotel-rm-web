@@ -10,16 +10,16 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary/10 text-primary [a]:hover:bg-primary/20",
+        default: "bg-primary/10 text-primary-ink [a]:hover:bg-primary/20",
         secondary:
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/70",
         destructive:
-          "bg-down/10 text-down [a]:hover:bg-down/20",
-        success: "bg-up/10 text-up [a]:hover:bg-up/20",
+          "bg-down/10 text-down-ink [a]:hover:bg-down/20",
+        success: "bg-up/10 text-up-ink [a]:hover:bg-up/20",
         outline:
           "border-input text-muted-foreground [a]:hover:bg-muted",
         ghost: "text-muted-foreground hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "text-primary-ink underline-offset-4 hover:underline",
       },
     },
     defaultVariants: {

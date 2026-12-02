@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { useChartTheme } from "@/lib/charts";
 import { formatEuro, formatPercent } from "@/lib/format";
-import { bySeasonOrder } from "@/lib/seasons";
+import { monthLabel, monthShortLabel } from "@/lib/months";
 import type { GroupTransientRow } from "@/lib/types";
 import {
   ChartTooltip,
@@ -34,7 +34,7 @@ function GroupTransientTooltip({
   if (!row) return null;
   return (
     <ChartTooltip
-      title={`${row.season} season`}
+      title={row.month_name || monthLabel(row.month)}
       items={[
         {
           label: "Groups",
@@ -59,14 +59,19 @@ function GroupTransientTooltip({
   );
 }
 
-/** Revenue share of Groups (amber) vs transient (primary blue), stacked to 100%. */
+/**
+ * Revenue share of Groups (secondary blue) vs transient & other (primary
+ * blue), stacked to 100%, one bar per month Jan–Dec.
+ */
 export function GroupTransientChart({ data }: { data: GroupTransientRow[] }) {
   const chart = useChartTheme();
-  const rows: ShareRow[] = bySeasonOrder(data).map((r) => ({
-    ...r,
-    Groups: r.group_pct ?? 0,
-    Transient: r.transient_pct ?? 0,
-  }));
+  const rows: ShareRow[] = [...data]
+    .sort((a, b) => a.month - b.month)
+    .map((r) => ({
+      ...r,
+      Groups: r.group_pct ?? 0,
+      Transient: r.transient_pct ?? 0,
+    }));
   const colors = { groups: chart.series[1], transient: chart.primary };
 
   return (
@@ -75,10 +80,12 @@ export function GroupTransientChart({ data }: { data: GroupTransientRow[] }) {
         <BarChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
           <XAxis
-            dataKey="season"
+            dataKey="month"
+            tickFormatter={(v: number) => monthShortLabel(v)}
             tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
+            interval={0}
           />
           <YAxis
             domain={[0, 100]}
@@ -107,14 +114,14 @@ export function GroupTransientChart({ data }: { data: GroupTransientRow[] }) {
             stackId="share"
             name="Groups"
             fill={colors.groups}
-            maxBarSize={56}
+            maxBarSize={40}
           />
           <Bar
             dataKey="Transient"
             stackId="share"
             name="Transient & other"
             fill={colors.transient}
-            maxBarSize={56}
+            maxBarSize={40}
           />
         </BarChart>
       </ResponsiveContainer>

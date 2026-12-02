@@ -12,11 +12,11 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Hotel RM DSS",
-    template: "%s · Hotel RM DSS",
+    default: "Hotel RM",
+    template: "%s · Hotel RM",
   },
   description:
-    "Revenue decision support for two Portuguese hotels — forecasting, allocation, overbooking, and pricing models.",
+    "Revenue management for two Portuguese hotels — forecasting, allocation, overbooking, and pricing.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

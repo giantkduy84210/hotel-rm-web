@@ -3,7 +3,6 @@
 import { useMemo } from "react";
 import {
   CartesianGrid,
-  Legend,
   ReferenceLine,
   ResponsiveContainer,
   Scatter,
@@ -14,7 +13,7 @@ import {
 } from "recharts";
 import { useChartTheme } from "@/lib/charts";
 import { formatDate, formatNumber, formatPercent, isoToDate } from "@/lib/format";
-import { SEASONS, seasonOfDate, type Season } from "@/lib/seasons";
+import { monthShortLabel } from "@/lib/months";
 import type { OccupancyRow } from "@/lib/types";
 import {
   ChartTooltip,
@@ -28,11 +27,6 @@ interface ScatterPoint {
   rooms: number;
   capacity: number;
 }
-
-const monthYearFmt = new Intl.DateTimeFormat("en", {
-  month: "short",
-  year: "2-digit",
-});
 
 function OccupancyTooltip({ active, payload }: RechartsTooltipProps) {
   if (!active || !payload?.length) return null;
@@ -51,38 +45,49 @@ function OccupancyTooltip({ active, payload }: RechartsTooltipProps) {
 }
 
 /**
- * Daily occupancy over time — one small ink-dot series per season,
- * the property average as a dashed line.
+ * Daily occupancy for ONE calendar year — one small ink-dot series over a
+ * January-to-December axis, the year's average as a dashed line. Years are
+ * switched outside the chart, so each view stays readable and comparable.
  */
-export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
+export function OccupancyScatterChart({
+  data,
+  year,
+}: {
+  data: OccupancyRow[];
+  year: number;
+}) {
   const chart = useChartTheme();
 
-  const bySeason = useMemo(() => {
-    const out: Record<Season, ScatterPoint[]> = {
-      High: [],
-      Shoulder: [],
-      Low: [],
-    };
+  const { points, avg } = useMemo(() => {
+    const out: ScatterPoint[] = [];
+    let rooms = 0;
+    let capacity = 0;
     for (const row of data) {
       if (!row.date || row.capacity <= 0) continue;
-      out[seasonOfDate(row.date)].push({
-        t: (isoToDate(row.date) ?? new Date(0)).getTime(),
+      if (row.date.slice(0, 4) !== String(year)) continue;
+      const d = isoToDate(row.date);
+      if (!d) continue;
+      out.push({
+        t: d.getTime(),
         occupancy: (row.rooms / row.capacity) * 100,
         date: row.date.slice(0, 10),
         rooms: row.rooms,
         capacity: row.capacity,
       });
+      rooms += row.rooms;
+      capacity += row.capacity;
     }
-    return out;
-  }, [data]);
+    return {
+      points: out,
+      avg: capacity > 0 ? (100 * rooms) / capacity : null,
+    };
+  }, [data, year]);
 
-  const avg =
-    data.length > 0
-      ? data.reduce(
-          (acc, r) => acc + (r.capacity > 0 ? (r.rooms / r.capacity) * 100 : 0),
-          0,
-        ) / data.length
-      : null;
+  const yearStart = new Date(year, 0, 1).getTime();
+  const yearEnd = new Date(year, 11, 31).getTime();
+  const monthTicks = Array.from({ length: 12 }, (_, i) =>
+    new Date(year, i, 1).getTime(),
+  );
 
   return (
     <div className="h-[320px] w-full">
@@ -93,12 +98,16 @@ export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
             type="number"
             dataKey="t"
             scale="time"
-            domain={["dataMin", "dataMax"]}
-            tickFormatter={(v: number) => monthYearFmt.format(new Date(v))}
+            domain={[yearStart, yearEnd]}
+            ticks={monthTicks}
+            tickFormatter={(v: number) => {
+              const d = new Date(v);
+              return monthShortLabel(d.getMonth() + 1);
+            }}
             tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
-            minTickGap={48}
+            interval={0}
           />
           <YAxis
             type="number"
@@ -112,15 +121,6 @@ export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
             width={44}
           />
           <Tooltip content={<OccupancyTooltip />} />
-          <Legend
-            iconType="circle"
-            iconSize={7}
-            wrapperStyle={{
-              fontSize: 11,
-              paddingTop: 8,
-              fontFamily: "var(--font-inter), sans-serif",
-            }}
-          />
           {avg != null ? (
             <ReferenceLine
               y={avg}
@@ -134,15 +134,12 @@ export function OccupancyScatterChart({ data }: { data: OccupancyRow[] }) {
               }}
             />
           ) : null}
-          {SEASONS.map((season) => (
-            <Scatter
-              key={season}
-              name={season}
-              data={bySeason[season]}
-              fill={chart.seasons[season]}
-              fillOpacity={0.55}
-            />
-          ))}
+          <Scatter
+            name="Daily occupancy"
+            data={points}
+            fill={chart.primary}
+            fillOpacity={0.55}
+          />
         </ScatterChart>
       </ResponsiveContainer>
     </div>

@@ -23,13 +23,11 @@ import type {
   M5Params,
   M5Result,
   ModelCatalogEntry,
-  OlapLevel,
+  MonthlySummaryResponse,
   OlapMeasure,
-  OlapResponse,
   RollupLevel,
   RollupResponse,
   RunRecord,
-  SeasonalSummaryResponse,
   ShowupResponse,
   SliceResponse,
 } from "@/lib/types";
@@ -98,18 +96,6 @@ export function fetchDashboard(
   );
 }
 
-export function fetchOlap(
-  hotel: string,
-  level: OlapLevel,
-  segment?: string | null,
-): Promise<OlapResponse> {
-  const qs = new URLSearchParams({ level });
-  if (segment) qs.set("segment", segment);
-  return request<OlapResponse>(
-    `/api/olap/${encodeURIComponent(hotel)}?${qs.toString()}`,
-  );
-}
-
 /* ── OLAP Explorer endpoints ─────────────────────────────────── */
 
 export function fetchOlapRollup(
@@ -149,13 +135,9 @@ export function fetchOlapSlice(
 
 export function fetchOlapDice(
   hotel: string,
-  season?: string,
   year?: number,
 ): Promise<DiceResponse> {
-  const qs = new URLSearchParams();
-  if (season) qs.set("season", season);
-  if (year != null) qs.set("year", String(year));
-  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const suffix = year != null ? `?${new URLSearchParams({ year: String(year) }).toString()}` : "";
   return request<DiceResponse>(
     `/api/olap/${encodeURIComponent(hotel)}/dice${suffix}`,
   );
@@ -169,13 +151,19 @@ export function fetchBacktest(hotel: string): Promise<BacktestResponse> {
   return request<BacktestResponse>(`/api/backtest/${encodeURIComponent(hotel)}`);
 }
 
-export function fetchDayOfWeek(hotel: string): Promise<DayOfWeekResponse> {
+export function fetchDayOfWeek(
+  hotel: string,
+  year?: number,
+): Promise<DayOfWeekResponse> {
+  const qs = year != null ? `?year=${year}` : "";
   return request<DayOfWeekResponse>(
-    `/api/dashboard/${encodeURIComponent(hotel)}/day-of-week`,
+    `/api/dashboard/${encodeURIComponent(hotel)}/day-of-week${qs}`,
   );
 }
 
-export function fetchGroupVsTransient(hotel: string): Promise<GroupTransientResponse> {
+export function fetchGroupVsTransient(
+  hotel: string,
+): Promise<GroupTransientResponse> {
   return request<GroupTransientResponse>(
     `/api/dashboard/${encodeURIComponent(hotel)}/group-vs-transient`,
   );
@@ -187,15 +175,19 @@ export function fetchLeadTimes(hotel: string): Promise<LeadTimeResponse> {
   );
 }
 
-export function fetchShowupRates(hotel: string): Promise<ShowupResponse> {
+export function fetchShowupRates(
+  hotel: string,
+  cutoff = 7,
+): Promise<ShowupResponse> {
+  const qs = new URLSearchParams({ cutoff: String(cutoff) });
   return request<ShowupResponse>(
-    `/api/dashboard/${encodeURIComponent(hotel)}/showup-rates`,
+    `/api/dashboard/${encodeURIComponent(hotel)}/showup-rates?${qs.toString()}`,
   );
 }
 
-export function fetchSeasonalSummary(hotel: string): Promise<SeasonalSummaryResponse> {
-  return request<SeasonalSummaryResponse>(
-    `/api/dashboard/${encodeURIComponent(hotel)}/seasonal-summary`,
+export function fetchMonthlySummary(hotel: string): Promise<MonthlySummaryResponse> {
+  return request<MonthlySummaryResponse>(
+    `/api/dashboard/${encodeURIComponent(hotel)}/monthly-summary`,
   );
 }
 

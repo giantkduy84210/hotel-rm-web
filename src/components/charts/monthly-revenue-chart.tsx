@@ -53,7 +53,7 @@ export function MonthlyRevenueChart({ data }: { data: MonthlyRow[] }) {
             tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
-            minTickGap={30}
+            minTickGap={44}
           />
           <YAxis
             yAxisId="revenue"

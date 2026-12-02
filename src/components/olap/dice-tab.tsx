@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useTheme } from "next-themes";
 import { fetchOlapCube, fetchOlapDice } from "@/lib/api";
 import type { CubeResponse, DiceCell, DiceResponse } from "@/lib/types";
-import { SEASONS } from "@/lib/seasons";
 import { useChartTheme } from "@/lib/charts";
-import { formatEuro, formatMonth, formatNumber } from "@/lib/format";
+import { formatEuro, formatNumber } from "@/lib/format";
+import { MONTHS, monthLabel, monthShortLabel } from "@/lib/months";
 import { ErrorNote } from "@/components/error-note";
 import { ChartSkeleton, TableSkeleton } from "@/components/loading";
 import { OlapCubeChart } from "@/components/charts/olap-cube-chart";
@@ -48,13 +48,12 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
   const { resolvedTheme } = useTheme();
   const dark = resolvedTheme === "light" ? false : true;
 
-  /* ── Sub-cube: hotel × season × year (both properties) ────── */
+  /* ── Sub-cube: hotel × month × year (both properties) ─────── */
   const [cube, setCube] = useState<CubeResponse | null>(null);
   const [cubeLoading, setCubeLoading] = useState(true);
   const [cubeError, setCubeError] = useState<string | null>(null);
   /* null = nothing touched yet → use every option; [] = user emptied it */
   const [selHotels, setSelHotels] = useState<string[] | null>(null);
-  const [selSeasons, setSelSeasons] = useState<string[] | null>(null);
   const [selYears, setSelYears] = useState<number[] | null>(null);
 
   useEffect(() => {
@@ -84,62 +83,50 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
     () => [...new Set(cube?.rows.map((r) => r.hotel) ?? [])].sort(),
     [cube],
   );
-  const seasonOptions = useMemo(() => {
-    const present = new Set(cube?.rows.map((r) => r.season) ?? []);
-    return SEASONS.filter((s) => present.has(s));
-  }, [cube]);
   const yearOptions = useMemo(
     () => [...new Set(cube?.rows.map((r) => r.year) ?? [])].sort((a, b) => a - b),
     [cube],
   );
 
   const activeHotels = selHotels ?? hotelOptions;
-  const activeSeasons = selSeasons ?? seasonOptions;
   const activeYears = selYears ?? yearOptions;
   const cubeComplete =
-    cube != null &&
-    activeHotels.length > 0 &&
-    activeSeasons.length > 0 &&
-    activeYears.length > 0;
+    cube != null && activeHotels.length > 0 && activeYears.length > 0;
 
   const filteredCube = useMemo(
     () =>
       (cube?.rows ?? []).filter(
-        (r) =>
-          activeHotels.includes(r.hotel) &&
-          activeSeasons.includes(r.season) &&
-          activeYears.includes(r.year),
+        (r) => activeHotels.includes(r.hotel) && activeYears.includes(r.year),
       ),
-    [cube, activeHotels, activeSeasons, activeYears],
+    [cube, activeHotels, activeYears],
   );
 
   const pivotRows = useMemo(() => {
     const rows: {
       hotel: string;
-      season: string;
+      month: number;
       values: Record<number, number>;
       total: number;
     }[] = [];
     for (const h of activeHotels) {
-      for (const season of seasonOptions.filter((s) => activeSeasons.includes(s))) {
+      for (const month of MONTHS.map((m) => m.value)) {
         const values: Record<number, number> = {};
         let total = 0;
         for (const y of activeYears) {
           const nights =
             filteredCube.find(
-              (r) => r.hotel === h && r.season === season && r.year === y,
+              (r) => r.hotel === h && r.month === month && r.year === y,
             )?.room_nights ?? 0;
           values[y] = nights;
           total += nights;
         }
-        rows.push({ hotel: h, season, values, total });
+        rows.push({ hotel: h, month, values, total });
       }
     }
     return rows;
-  }, [activeHotels, activeSeasons, activeYears, filteredCube, seasonOptions]);
+  }, [activeHotels, activeYears, filteredCube]);
 
-  /* ── Cross-tab: room type × month for hotel × season × year ── */
-  const [season, setSeason] = useState<string | null>(null);
+  /* ── Cross-tab: room type × month for hotel × year ────────── */
   const [year, setYear] = useState<number | null>(null);
   const [dice, setDice] = useState<DiceResponse | null>(null);
   const [diceLoading, setDiceLoading] = useState(true);
@@ -152,11 +139,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
       setDiceLoading(true);
       setDiceError(null);
       try {
-        const result = await fetchOlapDice(
-          hotel,
-          season ?? undefined,
-          year ?? undefined,
-        );
+        const result = await fetchOlapDice(hotel, year ?? undefined);
         if (cancelled) return;
         setDice(result);
         setDiceLoading(false);
@@ -171,7 +154,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
     return () => {
       cancelled = true;
     };
-  }, [hotel, season, year, hydrated]);
+  }, [hotel, year, hydrated]);
 
   const maxRevenue = useMemo(
     () => Math.max(0, ...(dice?.cells.map((c) => c.revenue) ?? [0])),
@@ -186,28 +169,42 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
   }, [dice]);
 
   /* Heat colors: a single-hue blue ramp from the card surface to the
-     primary blue; cells with no revenue stay blank. */
+     primary blue; cells with no revenue stay blank. Text ink is chosen from
+     the cell's luminance, so the small figures stay readable at every step
+     of the ramp (white on the mid-blues fails AA). */
   const heatFrom = dark ? [17, 26, 46] : [255, 255, 255];
   const heatTo = dark
     ? [108, 155, 255]
     : [74, 125, 255];
 
-  const heatStyle = (revenue: number): CSSProperties => {
-    if (maxRevenue <= 0 || revenue <= 0) return {};
+  const heatRgb = (revenue: number): [number, number, number] | null => {
+    if (maxRevenue <= 0 || revenue <= 0) return null;
     const t = revenue / maxRevenue;
-    const [fr, fg, fb] = heatFrom;
-    const [tr, tg, tb] = heatTo;
-    const r = Math.round(fr + (tr - fr) * t);
-    const g = Math.round(fg + (tg - fg) * t);
-    const b = Math.round(fb + (tb - fb) * t);
-    return {
-      backgroundColor: `rgb(${r}, ${g}, ${b})`,
-    };
+    return [
+      Math.round(heatFrom[0] + (heatTo[0] - heatFrom[0]) * t),
+      Math.round(heatFrom[1] + (heatTo[1] - heatFrom[1]) * t),
+      Math.round(heatFrom[2] + (heatTo[2] - heatFrom[2]) * t),
+    ];
   };
-  const whiteText = (revenue: number): boolean =>
-    maxRevenue > 0 && revenue / maxRevenue > 0.55;
 
-  const selectedSeason = season ?? dice?.season ?? null;
+  const channel = (value: number) => {
+    const c = value / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+
+  const inkFor = (rgb: [number, number, number]): string => {
+    const luminance =
+      0.2126 * channel(rgb[0]) +
+      0.7152 * channel(rgb[1]) +
+      0.0722 * channel(rgb[2]);
+    return luminance > 0.22 ? "#0b1120" : "#f8fafc";
+  };
+
+  const heatStyle = (revenue: number): CSSProperties => {
+    const rgb = heatRgb(revenue);
+    return rgb ? { backgroundColor: `rgb(${rgb.join(", ")})` } : {};
+  };
+
   const selectedYear = year ?? dice?.year ?? null;
 
   return (
@@ -215,7 +212,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
       {/* ── Sub-cube ──────────────────────────────────────────── */}
       <Card>
         <CardHeader>
-          <CardTitle>Sub-cube — hotel × season × year</CardTitle>
+          <CardTitle>Room-nights by hotel, year and month</CardTitle>
           <CardAction>
             <span className="text-xs text-muted-foreground">
               Room-nights (kept bookings)
@@ -225,7 +222,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
         <CardContent className="space-y-5">
           {cubeError ? <ErrorNote message={cubeError} /> : null}
 
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Hotels</Label>
               <MultiToggleGroup
@@ -233,15 +230,6 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
                 options={hotelOptions.map((h) => ({ value: h, label: h }))}
                 values={activeHotels}
                 onChange={setSelHotels}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Seasons</Label>
-              <MultiToggleGroup
-                ariaLabel="Seasons"
-                options={seasonOptions.map((s) => ({ value: s, label: s }))}
-                values={activeSeasons}
-                onChange={setSelSeasons}
               />
             </div>
             <div className="space-y-2">
@@ -284,6 +272,10 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
                 hotels={activeHotels}
                 years={activeYears}
               />
+              <p className="text-xs text-muted-foreground">
+                Kept room-nights per month, one panel per year; the table below
+                gives the exact values.
+              </p>
             </>
           ) : (
             <p className="rounded-lg border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
@@ -298,7 +290,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Hotel</TableHead>
-                    <TableHead>Season</TableHead>
+                    <TableHead>Month</TableHead>
                     {[...activeYears]
                       .sort((a, b) => a - b)
                       .map((y) => (
@@ -311,9 +303,9 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
                 </TableHeader>
                 <TableBody>
                   {pivotRows.map((row) => (
-                    <TableRow key={`${row.hotel}-${row.season}`}>
+                    <TableRow key={`${row.hotel}-${row.month}`}>
                       <TableCell className="font-medium">{row.hotel}</TableCell>
-                      <TableCell>{row.season}</TableCell>
+                      <TableCell>{monthLabel(row.month)}</TableCell>
                       {[...activeYears]
                         .sort((a, b) => a - b)
                         .map((y) => (
@@ -362,39 +354,15 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
       <Card>
         <CardHeader>
           <CardTitle>
-            Cross-tab — room type × month (revenue)
-            {selectedSeason && selectedYear ? (
+            Revenue by room type and month
+            {selectedYear != null ? (
               <span className="ml-2 text-[13px] font-normal text-muted-foreground">
-                {hotel} · {selectedSeason} {selectedYear}
+                {hotel} · {selectedYear}
               </span>
             ) : null}
           </CardTitle>
           <CardAction>
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2">
-                <Label htmlFor="dice-season" className="text-xs text-muted-foreground">
-                  Season
-                </Label>
-                <Select
-                  value={selectedSeason}
-                  onValueChange={(v) => setSeason(v ?? null)}
-                >
-                  <SelectTrigger
-                    id="dice-season"
-                    className="h-8 w-[120px] font-medium"
-                    aria-label="Season"
-                  >
-                    <SelectValue placeholder="Season" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(dice?.available_seasons ?? []).map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {s}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="flex items-center gap-2">
                 <Label htmlFor="dice-year" className="text-xs text-muted-foreground">
                   Year
@@ -441,7 +409,8 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
               />
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-muted-foreground">
-                  The deeper the blue, the higher the revenue
+                  Deeper blue means higher revenue; hover a cell for its kept
+                  room-nights.
                 </p>
                 <span className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
                   <span>€0</span>
@@ -461,7 +430,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
                       <TableHead>Room type</TableHead>
                       {dice.months.map((m) => (
                         <TableHead key={m} className="text-right">
-                          {formatMonth(m)}
+                          {monthShortLabel(m)}
                         </TableHead>
                       ))}
                       <TableHead className="text-right">Total</TableHead>
@@ -479,39 +448,35 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
                             return (
                               <TableCell
                                 key={m}
-                                className="text-right text-muted-foreground/60"
+                                className="text-right text-muted-foreground"
                               >
                                 —
                               </TableCell>
                             );
                           }
-                          const white = whiteText(cell.revenue);
+                          const rgb = heatRgb(cell.revenue);
+                          const ink = rgb ? inkFor(rgb) : undefined;
                           return (
                             <TableCell
                               key={m}
                               style={heatStyle(cell.revenue)}
                               className="text-right align-top tabular-nums"
-                              title={`Type ${roomType} · ${formatMonth(m)} · ${formatNumber(cell.room_nights)} kept room-nights · ${formatEuro(cell.revenue)}`}
+                              title={`Type ${roomType} · ${monthLabel(m)} · ${formatNumber(cell.room_nights)} kept room-nights · ${formatEuro(cell.revenue)}`}
                             >
                               <span
+                                style={{ color: ink }}
                                 className={cn(
                                   "font-medium",
-                                  white &&
-                                    (dark
-                                      ? "text-[#0b1120]"
-                                      : "text-white"),
+                                  !ink && "text-foreground",
                                 )}
                               >
                                 {formatEuro(cell.revenue)}
                               </span>
                               <span
+                                style={{ color: ink }}
                                 className={cn(
                                   "block text-[10px] leading-tight",
-                                  white
-                                    ? dark
-                                      ? "text-[#0b1120]/70"
-                                      : "text-white/75"
-                                    : "text-muted-foreground",
+                                  !ink && "text-muted-foreground",
                                 )}
                               >
                                 {formatNumber(cell.room_nights)} nights
@@ -546,7 +511,7 @@ export function DiceTab({ hotel, hydrated }: OlapTabProps) {
             </>
           ) : (
             <p className="py-12 text-center text-sm text-muted-foreground">
-              No data for this hotel × season × year combination.
+              No data for this hotel × year combination.
             </p>
           )}
         </CardContent>
