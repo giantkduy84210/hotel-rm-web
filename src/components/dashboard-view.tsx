@@ -182,24 +182,60 @@ export function DashboardView() {
     };
   }, [hotel, hydrated, kpiWindow, refreshKey]);
 
-  const dataWindow = useMemo(() => {
+  /* The period label beside the KPI switch: the exact span the strip covers,
+     counted in months for a multi-month window and in days for one month.
+     The charts below keep the full window, so this never doubles as a
+     page-wide date filter. */
+  const kpiPeriod = useMemo(() => {
     const dates = dashboard?.occupancy ?? [];
     if (dates.length === 0) return null;
     const first = dates[0].date;
     const last = dates[dates.length - 1].date;
-    const fmt = (iso: string) => {
+    const endYear = last.slice(0, 4);
+    const endMonth = last.slice(5, 7);
+    const start =
+      kpiWindow === "all"
+        ? first
+        : kpiWindow === "ytd"
+          ? `${endYear}-01-01`
+          : `${endYear}-${endMonth}-01`;
+    const inWindow = dates.filter(
+      (d) => d.date.slice(0, 10) >= start.slice(0, 10),
+    );
+    const days = inWindow.length;
+    const months = new Set(inWindow.map((d) => d.date.slice(0, 7))).size;
+    const monthYear = (iso: string) => {
       const d = isoToDate(iso);
       return d
-        ? new Intl.DateTimeFormat("en", { month: "short", year: "numeric" }).format(d)
+        ? new Intl.DateTimeFormat("en", {
+            month: "short",
+            year: "numeric",
+          }).format(d)
         : iso;
     };
-    const f = fmt(first);
-    const l = fmt(last);
-    return f === l ? f : `${f} – ${l}`;
-  }, [dashboard]);
+    const fullDate = (iso: string) => {
+      const d = isoToDate(iso);
+      return d
+        ? new Intl.DateTimeFormat("en", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }).format(d)
+        : iso;
+    };
+    return {
+      range:
+        kpiWindow === "month"
+          ? monthYear(last)
+          : `${monthYear(start)} – ${monthYear(last)}`,
+      count:
+        kpiWindow === "month"
+          ? `${days} ${days === 1 ? "day" : "days"}`
+          : `${months} ${months === 1 ? "month" : "months"}`,
+      fullRange: `${fullDate(start)} – ${fullDate(last)}`,
+    };
+  }, [dashboard, kpiWindow]);
 
-  /* Months in the analysis window (Jul 2015 – Aug 2017 = 26), not the
-     monthly row count — fact_room_night spills a sliver past the window. */
   /* True while any dataset on the page is loading — drives the Refresh spin. */
   const refreshing =
     dashLoading ||
@@ -209,18 +245,6 @@ export function DashboardView() {
     groupTransient.loading ||
     leadTimes.loading ||
     showup.loading;
-
-  const monthsCount = useMemo(() => {
-    const dates = dashboard?.occupancy ?? [];
-    if (dates.length < 2) return dashboard?.monthly.length ?? 0;
-    const a = new Date(dates[0].date);
-    const b = new Date(dates[dates.length - 1].date);
-    return (
-      (b.getFullYear() - a.getFullYear()) * 12 +
-      (b.getMonth() - a.getMonth()) +
-      1
-    );
-  }, [dashboard]);
 
   const dataEnd = dashboard?.occupancy.at(-1)?.date ?? null;
   const dataEndYear = dataEnd?.slice(0, 4) ?? "2017";
@@ -329,53 +353,7 @@ export function DashboardView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Dashboard"
-        actions={
-          <>
-            <ToggleGroup
-              ariaLabel="KPI period"
-              options={[
-                { value: "all", label: "All data" },
-                { value: "ytd", label: `${dataEndYear} YTD` },
-                { value: "month", label: dataEndMonth },
-              ]}
-              value={kpiWindow}
-              onChange={(v) => setKpiWindow(v as "all" | "ytd" | "month")}
-              className="w-fit"
-            />
-            {dataWindow ? (
-              <div
-                role="note"
-                aria-label={`Data window: ${dataWindow}, ${monthsCount} months. The KPI period is a cut of this window.`}
-                className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
-                title={`The charts and month-of-year tables below cover these ${monthsCount} months. The KPI period above is a cut of this window.`}
-              >
-                <CalendarRange className="size-3.5 shrink-0 text-primary" />
-                <span className="whitespace-nowrap tabular-nums">{dataWindow}</span>
-                <span aria-hidden="true" className="text-muted-foreground/50">
-                  ·
-                </span>
-                <span className="whitespace-nowrap">
-                  {monthsCount} {monthsCount === 1 ? "month" : "months"}
-                </span>
-              </div>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setRefreshKey((k) => k + 1)}
-              disabled={refreshing}
-              aria-label="Refresh data"
-              title="Refresh — re-query the warehouse now"
-              className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-colors hover:bg-muted/60 disabled:opacity-50"
-            >
-              <RefreshCw
-                className={cn("size-4", refreshing && "animate-spin")}
-              />
-            </button>
-          </>
-        }
-      />
+      <PageHeader title="Dashboard" />
 
       {allOffline ? (
         <Alert className="border-warn/40 bg-warn/[0.04]">
@@ -394,6 +372,50 @@ export function DashboardView() {
           {kpiError ? <ErrorNote message={kpiError} /> : null}
         </>
       )}
+
+      {/* ── KPI period — controls the strip directly below ──────── */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <ToggleGroup
+          ariaLabel="KPI period"
+          options={[
+            { value: "all", label: "All time" },
+            { value: "ytd", label: "This year" },
+            { value: "month", label: "This month" },
+          ]}
+          value={kpiWindow}
+          onChange={(v) => setKpiWindow(v as "all" | "ytd" | "month")}
+          className="w-fit"
+        />
+        {kpiPeriod ? (
+          <div
+            role="note"
+            aria-label={`KPI period: ${kpiPeriod.fullRange} — ${kpiPeriod.count}. Charts below keep the full data window.`}
+            title={`KPI strip: ${kpiPeriod.fullRange} (${kpiPeriod.count}). The charts and month-of-year tables below keep the full data window.`}
+            className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
+          >
+            <CalendarRange className="size-3.5 shrink-0 text-primary" />
+            <span className="whitespace-nowrap tabular-nums text-foreground">
+              {kpiPeriod.range}
+            </span>
+            <span aria-hidden="true" className="text-muted-foreground/50">
+              —
+            </span>
+            <span className="whitespace-nowrap tabular-nums">
+              {kpiPeriod.count}
+            </span>
+          </div>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setRefreshKey((k) => k + 1)}
+          disabled={refreshing}
+          aria-label="Refresh data"
+          title="Refresh — re-query the warehouse now"
+          className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-colors hover:bg-muted/60 disabled:opacity-50"
+        >
+          <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
+        </button>
+      </div>
 
       {/* ── How are we doing? — KPI strip ───────────────────────── */}
       {kpiLoading ? (
