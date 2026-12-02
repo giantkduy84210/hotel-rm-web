@@ -243,23 +243,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Menu className="size-5" strokeWidth={2} />
           </button>
-          <span className="hidden text-sm font-semibold text-foreground sm:inline lg:hidden">
+          <span className="hidden text-sm font-semibold text-foreground lg:hidden">
             Hotel RM
           </span>
+          <HotelSelect
+            hotels={hotels}
+            value={hotel}
+            onChange={setHotel}
+            className="hidden w-[280px] sm:flex"
+          />
+          <HotelSelect
+            hotels={hotels}
+            value={hotel}
+            onChange={setHotel}
+            compact
+            className="flex w-[92px] sm:hidden"
+          />
           <div className="ml-auto flex items-center gap-2.5">
-            <HotelSelect
-              hotels={hotels}
-              value={hotel}
-              onChange={setHotel}
-              className="hidden w-[210px] sm:flex"
-            />
-            <HotelSelect
-              hotels={hotels}
-              value={hotel}
-              onChange={setHotel}
-              compact
-              className="flex w-[84px] sm:hidden"
-            />
             <ApiStatus />
             <ThemeToggle />
           </div>
