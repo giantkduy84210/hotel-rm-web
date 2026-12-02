@@ -15,7 +15,6 @@ import {
 import type { DashboardData, SegmentRow } from "@/lib/types";
 import {
   formatEuro,
-  formatMonth,
   formatNumber,
   formatPercent,
   isoToDate,
@@ -246,27 +245,18 @@ export function DashboardView() {
     leadTimes.loading ||
     showup.loading;
 
-  const dataEnd = dashboard?.occupancy.at(-1)?.date ?? null;
-  const dataEndYear = dataEnd?.slice(0, 4) ?? "2017";
-  const dataEndMonth = dataEnd ? formatMonth(dataEnd.slice(0, 7)) : "Aug 2017";
-
   const kpis =
     kpiWindow === "all" ? dashboard?.kpis : kpiCut?.kpis;
   const kpiLoading = kpiWindow === "all" ? dashLoading : kpiCutLoading;
   const kpiError = kpiWindow === "all" ? null : kpiCutError;
   const kpiSource = kpiWindow === "all" ? dashboard : kpiCut;
-  const kpiPeriodPhrase =
-    kpiWindow === "all"
-      ? "over the data window"
-      : kpiWindow === "ytd"
-        ? `in ${dataEndYear} YTD`
-        : `in ${dataEndMonth}`;
 
   /* Sparkline series for the KPI cards — from the same period as the KPI.
      RevPAR uses the daily occupancy capacity so the card's trend measures
      the same ratio as its headline figure. */
   const sparks = useMemo(() => {
     const adr = (kpiSource?.monthly ?? []).map((m) => m.adr ?? 0);
+    const revenue = (kpiSource?.monthly ?? []).map((m) => m.revenue ?? 0);
     const occupancy = (kpiSource?.occupancy ?? [])
       .filter((o) => o.capacity > 0)
       .map((o) => (o.rooms / o.capacity) * 100);
@@ -279,7 +269,7 @@ export function DashboardView() {
         ? [month.revenue / capacityNights]
         : [];
     });
-    return { adr, occupancy, revpar };
+    return { adr, occupancy, revpar, revenue };
   }, [kpiSource]);
 
   /* Context facts — derived, never invented. Uses the same cut as the KPI
@@ -423,17 +413,6 @@ export function DashboardView() {
       ) : kpis ? (
         <StatGrid>
           <StatCard
-            label="RevPAR"
-            value={
-              context?.revpar != null
-                ? formatEuro(context.revpar, { decimals: 2 })
-                : "—"
-            }
-            dominant
-            sub={`${formatEuro(kpis.revenue, { compact: true })} revenue ${kpiPeriodPhrase}`}
-            sparkline={sparks.revpar}
-          />
-          <StatCard
             label="ADR"
             value={formatEuro(kpis.adr, { decimals: 2 })}
             sub="Average rate per night sold"
@@ -442,14 +421,25 @@ export function DashboardView() {
           <StatCard
             label="Occupancy"
             value={formatPercent(kpis.occupancy_pct)}
-            sub={`Of ~${formatNumber(kpis.capacity)} rooms (estimated)`}
+            sub={`Of ${formatNumber(kpis.capacity)} rooms`}
             sparkline={sparks.occupancy.slice(-120)}
           />
           <StatCard
-            label="Cancellation rate"
-            value={formatPercent(kpis.cancellation_pct)}
-            sub="Of booked room-nights cancelled"
-            tone="negative"
+            label="RevPAR"
+            value={
+              context?.revpar != null
+                ? formatEuro(context.revpar, { decimals: 2 })
+                : "—"
+            }
+            dominant
+            highlight
+            sparkline={sparks.revpar}
+          />
+          <StatCard
+            label="Revenue"
+            value={formatEuro(kpis.revenue, { compact: true })}
+            sub={`over ${kpiPeriod?.count ?? "the selected period"}`}
+            sparkline={sparks.revenue}
           />
         </StatGrid>
       ) : null}
@@ -501,6 +491,51 @@ export function DashboardView() {
           </CardContent>
         </Card>
       </div>
+
+      {/* ── Cancellations — the occupancy story, below the revenue story ── */}
+      {kpis ? (
+        <Card>
+          <CardContent className="p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <div className="flex items-baseline gap-3">
+                <p className="text-[13px] font-medium text-muted-foreground">
+                  Cancellation rate
+                </p>
+                <p className="text-[26px] font-semibold tracking-tight tabular-nums text-down">
+                  {formatPercent(kpis.cancellation_pct)}
+                </p>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Of booked room-nights cancelled
+              </p>
+            </div>
+            <div className="mt-4">
+              <div
+                role="progressbar"
+                aria-label="Cancellation rate"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Number(kpis.cancellation_pct.toFixed(1))}
+                className="h-2.5 w-full overflow-hidden rounded-full bg-muted"
+              >
+                <div
+                  className="h-full rounded-full bg-down transition-[width] duration-500"
+                  style={{
+                    width: `${Math.min(Math.max(kpis.cancellation_pct, 0), 100)}%`,
+                  }}
+                />
+              </div>
+              <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-muted-foreground">
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* ── When are we full? ────────────────────────────────────── */}
       <Card>

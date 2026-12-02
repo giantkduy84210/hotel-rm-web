@@ -52,6 +52,8 @@ export interface StatCardProps {
   sub?: string;
   /** The headline figure of the grid. */
   dominant?: boolean;
+  /** Paint the value in the primary (blue) colour — the focus metric. */
+  highlight?: boolean;
   tone?: "default" | "positive" | "negative";
   /** Tiny series rendered beside the value. */
   sparkline?: number[];
@@ -63,6 +65,7 @@ export function StatCard({
   value,
   sub,
   dominant = false,
+  highlight = false,
   tone = "default",
   sparkline,
   className,
@@ -87,6 +90,7 @@ export function StatCard({
           dominant ? "text-[28px]" : "text-[22px]",
           tone === "positive" && "text-up",
           tone === "negative" && "text-down",
+          highlight && "text-primary",
         )}
       >
         {value}
