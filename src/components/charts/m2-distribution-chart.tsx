@@ -65,8 +65,9 @@ function DistTooltip({
 
 /**
  * Non-group demand distribution N(mu, sigma) — one primary blue curve,
- * with the decision markers as reference lines: expected demand dashed gray,
- * Littlewood protection level y* amber, available rooms brick.
+ * with the two capacities of the block comparison as reference lines:
+ * rooms left for non-group guests if the group is accepted (C − G) amber,
+ * available rooms (C) brick; the mean demand is the grey dashed line.
  */
 export function M2DistributionChart({ result }: { result: M2Result }) {
   const chart = useChartTheme();
@@ -91,14 +92,16 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
 
   const domain: [number, number] = [lo, hi];
 
+  const roomsLeft = result.capacity - result.rooms;
+
   const legend = [
     {
-      label: `Expected demand ${formatNumber(result.mu, 1)}`,
+      label: `Expected non-group demand ${formatNumber(result.mu, 1)}`,
       color: chart.neutral,
       dashed: true,
     },
     {
-      label: `Protection level y* ${formatNumber(result.y_star, 1)}`,
+      label: `Rooms left if accepted ${formatNumber(roomsLeft, 0)}`,
       color: chart.accent,
       dashed: true,
     },
@@ -149,7 +152,7 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
               strokeDasharray="2 3"
             />
             <ReferenceLine
-              x={result.y_star}
+              x={roomsLeft}
               stroke={chart.accent}
               strokeDasharray="5 4"
             />
