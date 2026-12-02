@@ -66,7 +66,7 @@ function DistTooltip({
 /**
  * Non-group demand distribution N(mu, sigma) — one primary blue curve,
  * with the decision markers as reference lines: expected demand dashed gray,
- * rooms kept for non-group guests amber, estimated rooms brick.
+ * Littlewood protection level y* amber, estimated rooms brick.
  */
 export function M2DistributionChart({ result }: { result: M2Result }) {
   const chart = useChartTheme();
@@ -98,7 +98,7 @@ export function M2DistributionChart({ result }: { result: M2Result }) {
       dashed: true,
     },
     {
-      label: `Rooms kept for non-group guests ${formatNumber(result.y_star, 1)}`,
+      label: `Protection level y* ${formatNumber(result.y_star, 1)}`,
       color: chart.accent,
       dashed: true,
     },

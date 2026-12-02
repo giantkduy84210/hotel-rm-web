@@ -487,11 +487,11 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               <CardContent>
                 <M2DistributionChart result={result} />
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Expected non-group demand on the arrival night; the dashed
-                  lines mark expected demand, rooms kept, and estimated hotel
-                  capacity. Rooms in hotel is a lower-bound estimate (max rooms
-                  sold; the source paper says both hotels have more than 200
-                  rooms).
+                  Expected non-group demand on the arrival night. The amber
+                  line is the Littlewood protection level y* — a marginal-room
+                  threshold; the verdict uses the block expected-revenue
+                  comparison, so y* and the accepted block can disagree. Rooms
+                  in hotel is a lower-bound estimate.
                 </p>
               </CardContent>
             </Card>
