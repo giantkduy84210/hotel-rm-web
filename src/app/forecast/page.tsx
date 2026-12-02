@@ -6,7 +6,6 @@ import { fetchBacktest, fetchDashboard, fetchHotels, runM1 } from "@/lib/api";
 import type { BacktestResponse, Hotel, M1Params, M1Result } from "@/lib/types";
 import { formatDate, formatNumber, methodLabel } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
-import { HotelSelect } from "@/components/hotel-select";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
@@ -55,7 +54,7 @@ const METHODS: { value: string; name: string; desc: string }[] = [
 ];
 
 export default function ForecastPage() {
-  const { hotel, setHotel, hydrated } = useSelectedHotel();
+  const { hotel, hydrated } = useSelectedHotel();
 
   const [hotels, setHotels] = useState<Hotel[]>([]);
   // Free-form horizon: presets write it, the days input edits it, runs clamp it.
@@ -188,14 +187,6 @@ export default function ForecastPage() {
       <PageHeader
         title="Forecast"
         subtitle="How many rooms will we sell in the coming weeks?"
-        actions={
-          <HotelSelect
-            hotels={hotels}
-            value={hotel}
-            onChange={setHotel}
-            className="w-full sm:w-[260px]"
-          />
-        }
       />
 
       {/* ── Controls: length row, method row, then run ──────────── */}

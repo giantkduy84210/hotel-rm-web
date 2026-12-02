@@ -8,7 +8,6 @@ import { formatEuro, formatDate, formatNumber, formatPercent } from "@/lib/forma
 import { monthLabel, monthNameOfDate } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
-import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
@@ -58,7 +57,7 @@ function arrivalContext(isoDate: string): {
 }
 
 export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
-  const { hotel, setHotel, hydrated } = useSelectedHotel();
+  const { hotel, hydrated } = useSelectedHotel();
 
   const [arrival, setArrival] = useState("2016-08-15");
   const [nights, setNights] = useState(3);
@@ -161,11 +160,6 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
           <CardDescription>Should we take this group?</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="space-y-2">
-            <Label>Hotel</Label>
-            <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} className="w-full" />
-          </div>
-
           <div className="space-y-2">
             <Label htmlFor="m2-arrival">Arrival date</Label>
             <Input

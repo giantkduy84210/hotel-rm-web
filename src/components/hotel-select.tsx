@@ -15,9 +15,17 @@ interface HotelSelectProps {
   value: string;
   onChange: (code: string) => void;
   className?: string;
+  /** Show only the hotel code (the top bar on narrow screens). */
+  compact?: boolean;
 }
 
-export function HotelSelect({ hotels, value, onChange, className }: HotelSelectProps) {
+export function HotelSelect({
+  hotels,
+  value,
+  onChange,
+  className,
+  compact = false,
+}: HotelSelectProps) {
   return (
     <Select value={value} onValueChange={(v) => onChange(String(v))}>
       <SelectTrigger className={className} aria-label="Select hotel">
@@ -25,7 +33,10 @@ export function HotelSelect({ hotels, value, onChange, className }: HotelSelectP
         <SelectValue placeholder="Hotel">
           {(v) => {
             const hotel = hotels.find((h) => h.code === v);
-            return hotel ? `${hotel.code} — ${hotel.name}` : String(v ?? "Hotel");
+            if (!hotel) return String(v ?? "Hotel");
+            return compact
+              ? hotel.code
+              : `${hotel.code} — ${hotel.name}`;
           }}
         </SelectValue>
       </SelectTrigger>

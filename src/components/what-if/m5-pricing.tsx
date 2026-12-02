@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { fetchMonthlySummary, runM5 } from "@/lib/api";
 import type {
-  Hotel,
   M5Params,
   M5ReachableResult,
   M5UnreachableResult,
@@ -13,7 +12,6 @@ import { formatEuro, formatPercent } from "@/lib/format";
 import { MONTHS, monthLabel } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
-import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
@@ -63,8 +61,8 @@ const UPLIFT_PRESETS = [
   { value: "20", label: "+20%" },
 ];
 
-export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
-  const { hotel, setHotel, hydrated } = useSelectedHotel();
+export function M5Pricing() {
+  const { hotel, hydrated } = useSelectedHotel();
 
   const [month, setMonth] = useState(1);
   const [elasticityInput, setElasticityInput] = useState("-0.8");
@@ -197,11 +195,6 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="space-y-2">
-            <Label>Hotel</Label>
-            <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} className="w-full" />
-          </div>
-
           <div className="space-y-2">
             <Label htmlFor="m5-month">Month</Label>
             <Select

@@ -8,12 +8,11 @@ import {
   fetchDashboard,
   fetchDayOfWeek,
   fetchGroupVsTransient,
-  fetchHotels,
   fetchLeadTimes,
   fetchMonthlySummary,
   fetchShowupRates,
 } from "@/lib/api";
-import type { DashboardData, Hotel, SegmentRow } from "@/lib/types";
+import type { DashboardData, SegmentRow } from "@/lib/types";
 import {
   formatEuro,
   formatMonth,
@@ -23,7 +22,6 @@ import {
 } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
-import { HotelSelect } from "@/components/hotel-select";
 import { ToggleGroup } from "@/components/olap/toggle-group";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
@@ -74,9 +72,7 @@ const DECIDE_NEXT = [
 ] as const;
 
 export function DashboardView() {
-  const { hotel, setHotel, hydrated } = useSelectedHotel();
-
-  const [hotels, setHotels] = useState<Hotel[]>([]);
+  const { hotel, hydrated } = useSelectedHotel();
 
   /* KPI period cut: the data's 'present' is Aug 2017 — all data (the
      canonical 26-month window the report uses), 2017 year-to-date, or the
@@ -135,12 +131,6 @@ export function DashboardView() {
   const groupTransient = useAnalytic(hotel, hydrated, fetchGroupVsTransient, refreshKey);
   const leadTimes = useAnalytic(hotel, hydrated, fetchLeadTimes, refreshKey);
   const showup = useAnalytic(hotel, hydrated, fetchShowupRates, refreshKey);
-
-  useEffect(() => {
-    fetchHotels()
-      .then(setHotels)
-      .catch(() => setHotels([]));
-  }, []);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -343,12 +333,6 @@ export function DashboardView() {
         title="Dashboard"
         actions={
           <>
-            <HotelSelect
-              hotels={hotels}
-              value={hotel}
-              onChange={setHotel}
-              className="w-full sm:w-[260px]"
-            />
             <ToggleGroup
               ariaLabel="KPI period"
               options={[

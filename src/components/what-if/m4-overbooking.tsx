@@ -3,12 +3,11 @@
 import { useMemo, useState } from "react";
 import { Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { fetchMonthlySummary, fetchShowupRates, runM4 } from "@/lib/api";
-import type { Hotel, M4Params, M4Result } from "@/lib/types";
+import type { M4Params, M4Result } from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
 import { MONTHS, monthLabel } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
-import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
@@ -49,8 +48,8 @@ const WALK_COST_PRESETS = [
   { value: "2", label: "×2" },
 ];
 
-export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
-  const { hotel, setHotel, hydrated } = useSelectedHotel();
+export function M4Overbooking() {
+  const { hotel, hydrated } = useSelectedHotel();
 
   const [month, setMonth] = useState(8);
   const [cutoff, setCutoff] = useState(7);
@@ -138,11 +137,6 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
           <CardDescription>How many bookings should we accept?</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="space-y-2">
-            <Label>Hotel</Label>
-            <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} className="w-full" />
-          </div>
-
           <div className="space-y-2">
             <Label htmlFor="m4-month">Month</Label>
             <Select

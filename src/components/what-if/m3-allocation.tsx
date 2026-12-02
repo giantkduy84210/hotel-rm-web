@@ -3,11 +3,10 @@
 import { useMemo, useState } from "react";
 import { CalendarRange, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { runM3 } from "@/lib/api";
-import type { Hotel, M3Offer, M3Params, M3Result } from "@/lib/types";
+import type { M3Offer, M3Params, M3Result } from "@/lib/types";
 import { formatEuro, formatDate, formatDateShort, formatNumber, isoToDate } from "@/lib/format";
 import { ROOM_TYPES } from "@/lib/rooms";
 import { useSelectedHotel } from "@/hooks/use-hotel";
-import { HotelSelect } from "@/components/hotel-select";
 import { AdornedInput } from "@/components/adorned-input";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
@@ -87,8 +86,8 @@ function windowLabel(start: string, end: string): string | null {
   return `${formatDateShort(start)} – ${formatDateShort(end)}`;
 }
 
-export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
-  const { hotel, setHotel, hydrated } = useSelectedHotel();
+export function M3Allocation() {
+  const { hotel, hydrated } = useSelectedHotel();
 
   const [startDate, setStartDate] = useState(DEFAULT_START);
   const [endDate, setEndDate] = useState(DEFAULT_END);
@@ -200,11 +199,6 @@ export function M3Allocation({ hotels }: { hotels: Hotel[] }) {
           <CardDescription>Which offers should we take?</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="space-y-2">
-            <Label>Hotel</Label>
-            <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} className="w-full" />
-          </div>
-
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="m3-start">Start date</Label>

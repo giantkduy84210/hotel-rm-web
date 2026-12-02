@@ -16,7 +16,10 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { API_BASE, fetchHealth } from "@/lib/api";
+import { API_BASE, fetchHealth, fetchHotels } from "@/lib/api";
+import type { Hotel } from "@/lib/types";
+import { useSelectedHotel } from "@/hooks/use-hotel";
+import { HotelSelect } from "@/components/hotel-select";
 import { cn } from "cn";
 
 const NAV_ITEMS = [
@@ -165,6 +168,14 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { hotel, setHotel } = useSelectedHotel();
+  const [hotels, setHotels] = useState<Hotel[]>([]);
+
+  useEffect(() => {
+    fetchHotels()
+      .then(setHotels)
+      .catch(() => setHotels([]));
+  }, []);
 
   /* The mobile drawer closes on Escape and locks page scroll while open. */
   useEffect(() => {
@@ -232,10 +243,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Menu className="size-5" strokeWidth={2} />
           </button>
-          <span className="text-sm font-semibold text-foreground lg:hidden">
+          <span className="hidden text-sm font-semibold text-foreground sm:inline lg:hidden">
             Hotel RM
           </span>
           <div className="ml-auto flex items-center gap-2.5">
+            <HotelSelect
+              hotels={hotels}
+              value={hotel}
+              onChange={setHotel}
+              className="hidden w-[210px] sm:flex"
+            />
+            <HotelSelect
+              hotels={hotels}
+              value={hotel}
+              onChange={setHotel}
+              compact
+              className="flex w-[84px] sm:hidden"
+            />
             <ApiStatus />
             <ThemeToggle />
           </div>

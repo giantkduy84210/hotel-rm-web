@@ -45,9 +45,9 @@ export default function WhatIfPage() {
         {TABS.map((tab) => (
           <TabsContent key={tab.value} value={tab.value} className="mt-4">
             {tab.value === "m2" ? <M2GroupDecision hotels={hotels} /> : null}
-            {tab.value === "m3" ? <M3Allocation hotels={hotels} /> : null}
-            {tab.value === "m4" ? <M4Overbooking hotels={hotels} /> : null}
-            {tab.value === "m5" ? <M5Pricing hotels={hotels} /> : null}
+            {tab.value === "m3" ? <M3Allocation /> : null}
+            {tab.value === "m4" ? <M4Overbooking /> : null}
+            {tab.value === "m5" ? <M5Pricing /> : null}
           </TabsContent>
         ))}
       </Tabs>
