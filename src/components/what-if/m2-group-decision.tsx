@@ -457,13 +457,15 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
                       {Math.abs(result.p_L - result.breakeven_rate) < 0.005
-                        ? "Your rate is at breakeven"
-                        : `Your ${formatEuro(result.p_L, {
+                        ? `Offered ${formatEuro(result.p_L, {
                             decimals: 2,
-                          })} is ${formatEuro(
+                          })} — at breakeven`
+                        : `Offered ${formatEuro(result.p_L, {
+                            decimals: 2,
+                          })} — ${formatEuro(
                             Math.abs(result.p_L - result.breakeven_rate),
                             { decimals: 2 },
-                          )} ${result.accept ? "above" : "below"}`}
+                          )} ${result.accept ? "above" : "below"} breakeven`}
                     </p>
                   </div>
                 </div>
