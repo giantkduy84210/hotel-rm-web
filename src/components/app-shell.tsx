@@ -177,6 +177,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       .catch(() => setHotels([]));
   }, []);
 
+  const selectedHotel = hotels.find((h) => h.code === hotel) ?? null;
+
   /* The mobile drawer closes on Escape and locks page scroll while open. */
   useEffect(() => {
     if (!menuOpen) return;
@@ -259,6 +261,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             compact
             className="flex w-[92px] sm:hidden"
           />
+          {selectedHotel ? (
+            <span className="flex h-9 shrink-0 items-center gap-1 rounded-lg border border-input bg-background px-2.5 text-xs text-muted-foreground">
+              <span className="text-[13px] font-semibold tabular-nums text-foreground">
+                {selectedHotel.capacity}
+              </span>
+              rooms
+            </span>
+          ) : null}
           <div className="ml-auto flex items-center gap-2.5">
             <ApiStatus />
             <ThemeToggle />
