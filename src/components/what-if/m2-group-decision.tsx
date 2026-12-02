@@ -419,7 +419,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
           <>
             {/* Decision */}
             <Card>
-              <CardContent className="py-5">
+              <CardContent>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <Badge
                     variant={result.accept ? "success" : "destructive"}
