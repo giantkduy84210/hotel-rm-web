@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { fetchOlapRollup } from "@/lib/api";
 import type { OlapMeasure, RollupLevel, RollupResponse } from "@/lib/types";
 import {
-  OLAP_MEASURES,
   formatMeasureValue,
   formatPeriod,
   olapMeasureLabel,
@@ -12,7 +11,7 @@ import {
 import { ErrorNote } from "@/components/error-note";
 import { ChartSkeleton, TableSkeleton } from "@/components/loading";
 import { OlapRollupChart } from "@/components/charts/olap-rollup-chart";
-import { ToggleGroup } from "@/components/olap/toggle-group";
+import { MultiToggleGroup, ToggleGroup } from "@/components/olap/toggle-group";
 import { Label } from "@/components/ui/label";
 import {
   Card,
@@ -20,13 +19,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -44,6 +36,13 @@ const LEVELS: readonly { value: RollupLevel; label: string }[] = [
   { value: "year", label: "Year" },
 ];
 
+/* Short tab labels; the chart and table keep the full measure name. */
+const MEASURE_TABS: readonly { value: OlapMeasure; label: string }[] = [
+  { value: "revenue", label: "Revenue" },
+  { value: "nights", label: "Room-nights" },
+  { value: "adr", label: "ADR" },
+];
+
 const PERIOD_LABEL: Record<RollupLevel, string> = {
   day: "Day",
   month: "Month",
@@ -59,6 +58,11 @@ interface OlapTabProps {
 export function RollupTab({ hotel, hydrated }: OlapTabProps) {
   const [level, setLevel] = useState<RollupLevel>("month");
   const [measure, setMeasure] = useState<OlapMeasure>("revenue");
+  /* null = all values selected (default); [] = none. */
+  const [selectedSegments, setSelectedSegments] = useState<string[] | null>(
+    null,
+  );
+  const [selectedTypes, setSelectedTypes] = useState<string[] | null>(null);
   const [data, setData] = useState<RollupResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +74,13 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
       setLoading(true);
       setError(null);
       try {
-        const result = await fetchOlapRollup(hotel, level, measure);
+        const result = await fetchOlapRollup(
+          hotel,
+          level,
+          measure,
+          selectedSegments,
+          selectedTypes,
+        );
         if (cancelled) return;
         setData(result);
         setLoading(false);
@@ -85,50 +95,77 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
     return () => {
       cancelled = true;
     };
-  }, [hotel, level, measure, hydrated]);
+  }, [hotel, level, measure, selectedSegments, selectedTypes, hydrated]);
 
   const rows = data?.rows ?? [];
   const total =
     measure === "adr"
       ? null
       : rows.reduce((acc, row) => acc + (row.value ?? 0), 0);
+  const segments = data?.available_segments ?? [];
+  const roomTypes = data?.available_room_types ?? [];
 
   return (
     <div className="space-y-4">
       {/* ── Controls ─────────────────────────────────────────────── */}
       <Card>
-        <CardContent className="grid gap-5 py-5 sm:grid-cols-2">
+        <CardContent className="space-y-5 py-5">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">
+                Aggregate by
+              </Label>
+              <ToggleGroup
+                ariaLabel="Aggregation level"
+                options={LEVELS}
+                value={level}
+                onChange={setLevel}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-xs text-muted-foreground">Measure</Label>
+              <ToggleGroup
+                ariaLabel="Measure"
+                options={MEASURE_TABS}
+                value={measure}
+                onChange={setMeasure}
+              />
+            </div>
+          </div>
+
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Aggregate by</Label>
-            <ToggleGroup
-              ariaLabel="Aggregation level"
-              options={LEVELS}
-              value={level}
-              onChange={setLevel}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="text-xs text-muted-foreground">Segment</Label>
+              <FilterActions
+                onAll={() => setSelectedSegments(null)}
+                onNone={() => setSelectedSegments([])}
+              />
+            </div>
+            <MultiToggleGroup
+              ariaLabel="Segments"
+              options={segments.map((s) => ({ value: s, label: s }))}
+              values={selectedSegments ?? segments}
+              onChange={setSelectedSegments}
             />
           </div>
+
           <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Measure</Label>
-            <Select
-              value={measure}
-              items={Object.fromEntries(
-                OLAP_MEASURES.map((m) => [m.value, m.label]),
-              )}
-              onValueChange={(v) => {
-                if (v) setMeasure(v as OlapMeasure);
-              }}
-            >
-              <SelectTrigger className="h-9 w-full font-medium" aria-label="Measure">
-                <SelectValue placeholder="Measure" />
-              </SelectTrigger>
-              <SelectContent>
-                {OLAP_MEASURES.map((m) => (
-                  <SelectItem key={m.value} value={m.value}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="text-xs text-muted-foreground">Room type</Label>
+              <FilterActions
+                onAll={() => setSelectedTypes(null)}
+                onNone={() => setSelectedTypes([])}
+              />
+            </div>
+            <MultiToggleGroup
+              ariaLabel="Room types"
+              options={roomTypes.map((t) => ({
+                value: t,
+                label: `Type ${t}`,
+              }))}
+              values={selectedTypes ?? roomTypes}
+              onChange={setSelectedTypes}
+            />
           </div>
         </CardContent>
       </Card>
@@ -139,9 +176,6 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
         <CardHeader>
           <CardTitle>
             {olapMeasureLabel(measure)} by {level}
-            <span className="ml-2 text-[13px] font-normal text-muted-foreground">
-              {hotel}
-            </span>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -151,13 +185,13 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
             <>
               <OlapRollupChart data={rows} measure={measure} />
               <p className="mt-2 text-xs text-muted-foreground">
-                Totals per {PERIOD_LABEL[level].toLowerCase()}; the table below
-                gives the exact values.
+                Totals per {PERIOD_LABEL[level].toLowerCase()}; the data table
+                below gives the exact values.
               </p>
             </>
           ) : (
             <p className="py-16 text-center text-sm text-muted-foreground">
-              No data yet.
+              No rows for this filter.
             </p>
           )}
         </CardContent>
@@ -165,7 +199,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Result table</CardTitle>
+          <CardTitle>Data table</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -175,9 +209,9 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
               className="max-h-96 overflow-y-auto rounded-lg border"
               tabIndex={0}
               role="region"
-              aria-label="Roll-up result table"
+              aria-label="Data table"
             >
-              <Table scrollLabel="Roll-up result table columns">
+              <Table scrollLabel="Data table columns">
                 <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow>
                     <TableHead>{PERIOD_LABEL[level]}</TableHead>
@@ -212,11 +246,41 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
             </div>
           ) : (
             <p className="py-12 text-center text-sm text-muted-foreground">
-              No rows yet.
+              No rows for this filter.
             </p>
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function FilterActions({
+  onAll,
+  onNone,
+}: {
+  onAll: () => void;
+  onNone: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 text-[11px]">
+      <button
+        type="button"
+        onClick={onAll}
+        className="font-medium text-primary hover:underline"
+      >
+        Select all
+      </button>
+      <span aria-hidden="true" className="text-muted-foreground/40">
+        |
+      </span>
+      <button
+        type="button"
+        onClick={onNone}
+        className="font-medium text-muted-foreground hover:text-foreground hover:underline"
+      >
+        Deselect all
+      </button>
     </div>
   );
 }

@@ -362,6 +362,11 @@ export interface RollupResponse {
   hotel: string;
   level: RollupLevel;
   measure: OlapMeasure;
+  /** Echo of the applied filters; null means "all". */
+  segments?: string[] | null;
+  room_types?: string[] | null;
+  available_segments?: string[];
+  available_room_types?: string[];
   rows: RollupRow[];
 }
 

@@ -102,8 +102,12 @@ export function fetchOlapRollup(
   hotel: string,
   level: RollupLevel,
   measure: OlapMeasure,
+  segments?: string[] | null,
+  roomTypes?: string[] | null,
 ): Promise<RollupResponse> {
   const qs = new URLSearchParams({ level, measure });
+  if (segments != null) qs.set("segments", segments.join(","));
+  if (roomTypes != null) qs.set("room_types", roomTypes.join(","));
   return request<RollupResponse>(
     `/api/olap/${encodeURIComponent(hotel)}/rollup?${qs.toString()}`,
   );
