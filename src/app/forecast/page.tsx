@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Play, RefreshCw } from "lucide-react";
+import { Play, RefreshCw, Star } from "lucide-react";
 import { fetchBacktest, fetchDashboard, fetchHotels, runM1 } from "@/lib/api";
 import type { BacktestResponse, Hotel, M1Params, M1Result } from "@/lib/types";
 import { formatDate, formatNumber, methodLabel } from "@/lib/format";
@@ -13,6 +13,7 @@ import { ResultWarnings } from "@/components/result-warnings";
 import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton, StatGridSkeleton, TableSkeleton } from "@/components/loading";
 import { ForecastChart } from "@/components/charts/forecast-chart";
+import { BacktestChart } from "@/components/charts/backtest-chart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,12 +47,26 @@ const HORIZONS = [
   { value: "56", label: "8 weeks" },
 ] as const;
 
-const METHODS: { value: string; name: string; desc: string }[] = [
-  { value: "auto", name: "Recommended", desc: "Best scorer on this hotel's history" },
+const METHODS: {
+  value: string;
+  name: string;
+  desc: string;
+  recommended?: boolean;
+}[] = [
+  { value: "auto", name: "Recommended", desc: "Best scorer on this hotel's history", recommended: true },
   { value: "holt_winters", name: "Holt-Winters", desc: "Level, trend and weekly pattern" },
   { value: "snaive7", name: "Repeat last week", desc: "Copies the same weekday pattern from the previous week" },
   { value: "yoy_snaive364", name: "Same week last year", desc: "Repeats last year's matching week" },
 ];
+
+/** Add whole days to a YYYY-MM-DD string without timezone drift. */
+function addDays(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(
+    dt.getDate(),
+  ).padStart(2, "0")}`;
+}
 
 export default function ForecastPage() {
   const { hotel, hydrated } = useSelectedHotel();
@@ -177,6 +192,16 @@ export default function ForecastPage() {
 
   const capacity = hotels.find((h) => h.code === (result?.hotel ?? hotel))?.capacity;
 
+  /* Live preview of the window the next run will cover: the night after the
+     last recorded night, `horizon` nights long. */
+  const forecastWindow = useMemo(() => {
+    const last = actuals.at(-1)?.date;
+    if (!last || horizonInvalid) return null;
+    const start = addDays(last.slice(0, 10), 1);
+    const end = addDays(start, horizon - 1);
+    return `${formatDate(start)} – ${formatDate(end)}`;
+  }, [actuals, horizon, horizonInvalid]);
+
   const backtestMaxWape = Math.max(
     0.0001,
     ...(backtest?.metrics ?? []).map((m) => m.WAPE),
@@ -217,24 +242,27 @@ export default function ForecastPage() {
                 />
                 <span className="text-xs text-muted-foreground">nights</span>
               </span>
+              {forecastWindow ? (
+                <p className="ml-auto text-[13px] font-medium tabular-nums text-foreground">
+                  {forecastWindow}
+                </p>
+              ) : null}
             </div>
             {horizonInvalid ? (
               <p className="text-xs font-medium text-warn-ink">
-                Enter a forecast length between 1 and 56 nights.
+                Enter a forecast length of at least 1 night.
               </p>
             ) : horizonCapped ? (
               <p className="text-xs font-medium text-warn-ink">
-                Forecast length is capped at 1–56 nights — running{" "}
-                {horizon} nights.
+                Forecast length is capped at 56 nights — running {horizon}{" "}
+                nights.
               </p>
             ) : horizonClamped ? (
               <p className="text-xs font-medium text-warn-ink">
                 Whole nights only — forecast length is rounded to {horizon}{" "}
                 nights.
               </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">1–56 nights</p>
-            )}
+            ) : null}
           </div>
 
           <div className="space-y-2 border-t pt-4">
@@ -254,22 +282,28 @@ export default function ForecastPage() {
                     aria-checked={active}
                     onClick={() => setMethod(m.value)}
                     className={cn(
-                      "rounded-lg border p-2.5 text-left transition-colors",
+                      "flex h-full flex-col rounded-lg border p-2.5 text-left transition-colors",
                       active
                         ? "border-primary bg-primary/5"
                         : "border-border hover:bg-muted/60",
                     )}
                   >
-                    <span className="flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+                    <span className="flex w-full items-start gap-2 text-[13px] font-medium text-foreground">
                       <span
                         className={cn(
-                          "size-2 shrink-0 rounded-full",
+                          "mt-[5px] size-2 shrink-0 rounded-full",
                           active ? "bg-primary" : "bg-muted-foreground/30",
                         )}
                       />
-                      {m.name}
+                      <span className="leading-snug">{m.name}</span>
+                      {m.recommended ? (
+                        <Star
+                          aria-hidden="true"
+                          className="ml-auto size-3.5 shrink-0 fill-warn text-warn"
+                        />
+                      ) : null}
                     </span>
-                    <span className="mt-0.5 block pl-3.5 text-xs leading-snug text-muted-foreground">
+                    <span className="mt-1 block pl-4 text-xs leading-snug text-muted-foreground">
                       {m.desc}
                     </span>
                   </button>
@@ -278,10 +312,7 @@ export default function ForecastPage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">
-              The forecast starts the night after the last recorded night.
-            </p>
+          <div className="flex justify-end border-t pt-4">
             <Button
               size="lg"
               className="w-full sm:w-auto"
@@ -344,7 +375,7 @@ export default function ForecastPage() {
                 Forecast
                 {result && stats ? (
                   <span className="ml-2 text-[13px] font-normal tabular-nums text-muted-foreground">
-                    {formatDate(stats.first)} – {formatDate(stats.last)} · {result.hotel}
+                    {formatDate(stats.first)} – {formatDate(stats.last)}
                   </span>
                 ) : null}
               </CardTitle>
@@ -353,17 +384,11 @@ export default function ForecastPage() {
               {running ? (
                 <ChartSkeleton height={360} />
               ) : result ? (
-                <>
-                  <ForecastChart
-                    data={result.forecast}
-                    capacity={capacity}
-                    history={result.hotel === hotel ? actuals : []}
-                  />
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Nightly rooms sold leading into the forecast; the dashed
-                    line is the hotel&apos;s capacity.
-                  </p>
-                </>
+                <ForecastChart
+                  data={result.forecast}
+                  capacity={capacity}
+                  history={result.hotel === hotel ? actuals : []}
+                />
               ) : (
                 <div className="flex h-[320px] flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-center text-sm">
                   <p className="font-medium text-foreground">No forecast yet</p>
@@ -394,13 +419,48 @@ export default function ForecastPage() {
                     />
                     <TooltipContent
                       side="top"
-                      className="max-w-[300px] text-xs leading-relaxed"
+                      className="block max-w-[460px] px-4 py-3 text-[13px] leading-relaxed"
                     >
-                      At each of the {backtest?.n_cutoffs ?? "several"} monthly
-                      cut-offs, every method forecasts the next 28 nights using
-                      only the nights before that cut-off. Lower WAPE means a
-                      smaller share of demand was missed. The 28-night window is
-                      the evaluation protocol, not a cap on your run.
+                      <p className="text-[13px] font-semibold text-background">
+                        How the backtest is scored
+                      </p>
+                      <p className="mt-1 text-background/80">
+                        At each of {backtest?.n_cutoffs ?? "several"} monthly
+                        cut-offs, every method forecasts the next 28 nights
+                        using only the nights before that cut-off. Lower is
+                        better on every metric.
+                      </p>
+                      <dl className="mt-2.5 space-y-1.5">
+                        <div>
+                          <dt className="inline font-semibold text-background">MAE</dt>
+                          <dd className="ml-1.5 inline text-background/80">
+                            average absolute miss per night, in rooms.
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="inline font-semibold text-background">RMSE</dt>
+                          <dd className="ml-1.5 inline text-background/80">
+                            square root of the mean squared miss; penalises
+                            large misses more than MAE.
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="inline font-semibold text-background">WAPE</dt>
+                          <dd className="ml-1.5 inline text-background/80">
+                            total absolute error ÷ total rooms demanded — a
+                            scale-free percentage.
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="inline font-semibold text-background">
+                            Error spread
+                          </dt>
+                          <dd className="ml-1.5 inline text-background/80">
+                            pooled standard deviation of the errors — the σ
+                            handed to the group and overbooking models.
+                          </dd>
+                        </div>
+                      </dl>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -413,104 +473,73 @@ export default function ForecastPage() {
                 <TableSkeleton rows={3} />
               ) : backtest?.metrics?.length ? (
                 <>
-                  <p className="mb-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-                    Each method was scored on this hotel&apos;s own history at{" "}
-                    {backtest.n_cutoffs} monthly cut-offs, forecasting 28 nights
-                    ahead from each. Lower WAPE is better; the winner is the
-                    method the Recommended option uses.
-                  </p>
-                  <Table scrollLabel="Backtest comparison table">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Method</TableHead>
-                        <TableHead className="text-right">MAE (rooms)</TableHead>
-                        <TableHead className="text-right">RMSE (rooms)</TableHead>
-                        <TableHead className="text-right">WAPE</TableHead>
-                        <TableHead className="text-right">Error spread (rooms)</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {backtest.metrics.map((row) => {
-                        const isWinner = row.method === backtest.winner;
-                        return (
-                          <TableRow key={row.method}>
-                            <TableCell>
-                              <span className="flex items-center gap-2">
-                                <span
-                                  className={cn(
-                                    "font-medium",
-                                    isWinner && "text-foreground",
-                                  )}
-                                >
-                                  {methodLabel(row.method)}
-                                </span>
-                                {isWinner ? (
-                                  <Badge variant="success">BEST</Badge>
-                                ) : null}
-                              </span>
-                            </TableCell>
-                            <TableCell
-                              className={cn(
-                                "text-right tabular-nums",
-                                isWinner && "font-semibold",
-                              )}
-                            >
-                              {formatNumber(row.MAE, 2)}
-                            </TableCell>
-                            <TableCell
-                              className={cn(
-                                "text-right tabular-nums",
-                                isWinner && "font-semibold",
-                              )}
-                            >
-                              {formatNumber(row.RMSE, 2)}
-                            </TableCell>
-                            <TableCell
-                              className={cn(
-                                "text-right tabular-nums",
-                                isWinner && "font-semibold",
-                              )}
-                            >
-                              <span className="flex items-center justify-end gap-2">
-                                <span
-                                  aria-hidden="true"
-                                  className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-muted"
-                                >
+                  <BacktestChart
+                    data={backtest.metrics}
+                    winner={backtest.winner}
+                  />
+                  <div className="mt-5">
+                    <Table scrollLabel="Backtest WAPE table">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Method</TableHead>
+                          <TableHead className="text-right">WAPE</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {backtest.metrics.map((row) => {
+                          const isWinner = row.method === backtest.winner;
+                          return (
+                            <TableRow key={row.method}>
+                              <TableCell>
+                                <span className="flex items-center gap-2">
                                   <span
                                     className={cn(
-                                      "block h-full rounded-full",
-                                      isWinner
-                                        ? "bg-primary"
-                                        : "bg-muted-foreground/50",
+                                      "font-medium",
+                                      isWinner && "text-foreground",
                                     )}
-                                    style={{
-                                      width: `${Math.max(
-                                        4,
-                                        (row.WAPE / backtestMaxWape) * 100,
-                                      )}%`,
-                                    }}
-                                  />
+                                  >
+                                    {methodLabel(row.method)}
+                                  </span>
+                                  {isWinner ? (
+                                    <Badge variant="success">BEST</Badge>
+                                  ) : null}
                                 </span>
-                                <span>{(row.WAPE * 100).toFixed(1)}%</span>
-                              </span>
-                            </TableCell>
-                            <TableCell
-                              className={cn(
-                                "text-right tabular-nums",
-                                isWinner && "font-semibold",
-                              )}
-                            >
-                              {formatNumber(row.sigma_pooled, 2)}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                  <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                    The winner is stored with the model registry; Run forecast
-                    reuses it instead of re-running the backtest.
-                  </p>
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  "text-right tabular-nums",
+                                  isWinner && "font-semibold",
+                                )}
+                              >
+                                <span className="flex items-center justify-end gap-2">
+                                  <span
+                                    aria-hidden="true"
+                                    className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-muted"
+                                  >
+                                    <span
+                                      className={cn(
+                                        "block h-full rounded-full",
+                                        isWinner
+                                          ? "bg-primary"
+                                          : "bg-muted-foreground/50",
+                                      )}
+                                      style={{
+                                        width: `${Math.max(
+                                          4,
+                                          (row.WAPE / backtestMaxWape) * 100,
+                                        )}%`,
+                                      }}
+                                    />
+                                  </span>
+                                  <span>{(row.WAPE * 100).toFixed(1)}%</span>
+                                </span>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
                 </>
               ) : (
                 <p className="py-8 text-center text-sm text-muted-foreground">

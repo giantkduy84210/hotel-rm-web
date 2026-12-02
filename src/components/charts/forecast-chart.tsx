@@ -114,7 +114,7 @@ export function ForecastChart({
                 background: `repeating-linear-gradient(to right, ${chart.accent} 0 4px, transparent 4px 8px)`,
               }}
             />
-            Capacity {formatNumber(capacity)}
+            Capacity
           </span>
         ) : null}
       </div>
@@ -160,7 +160,7 @@ export function ForecastChart({
                 stroke={chart.accent}
                 strokeDasharray="5 4"
                 label={{
-                  value: `Capacity ${capacity}`,
+                  value: formatNumber(capacity),
                   position: "insideTopRight",
                   fill: chart.accent,
                   fontSize: 10,
