@@ -172,7 +172,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               type="date"
               value={arrival}
               min="2015-10-01"
-              max="2017-08-31"
+              max={forecastDefaults.data?.max_arrival_date ?? "2017-08-31"}
               onChange={(e) => setArrival(e.target.value)}
             />
             {stay ? (

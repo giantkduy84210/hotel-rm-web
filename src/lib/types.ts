@@ -174,6 +174,8 @@ export interface M2Defaults {
   transient_share: number;
   month: number;
   month_name: string;
+  /** Last selectable arrival: data end + M1's 120-night horizon. */
+  max_arrival_date: string | null;
 }
 
 export interface M3Offer {
