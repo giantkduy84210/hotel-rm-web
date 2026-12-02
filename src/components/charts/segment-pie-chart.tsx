@@ -1,43 +1,14 @@
 "use client";
 
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-import { useChartTheme, type ChartTheme } from "@/lib/charts";
+import { useChartTheme } from "@/lib/charts";
 import { formatEuro, formatPercent } from "@/lib/format";
+import { segmentColor } from "@/lib/segment-colors";
 import type { SegmentRow } from "@/lib/types";
 import {
   ChartTooltip,
   type RechartsTooltipProps,
 } from "@/components/charts/chart-tooltip";
-
-/* Fixed segment palette: the four named trade segments step from deep to
-   pale blue, Groups takes the amber accent, Other stays neutral grey.
-   Unknown labels fall back to the categorical ramp. */
-const BLUE_RAMP_LIGHT = ["#1d4ed8", "#3b82f6", "#60a5fa", "#93c5fd"];
-const BLUE_RAMP_DARK = ["#3b82f6", "#60a5fa", "#93c5fd", "#bfdbfe"];
-
-function segmentColor(
-  segment: string,
-  chart: ChartTheme,
-  index: number,
-): string {
-  const blues = chart.isDark ? BLUE_RAMP_DARK : BLUE_RAMP_LIGHT;
-  switch (segment) {
-    case "Online TA":
-      return blues[0];
-    case "Offline TA/TO":
-      return blues[1];
-    case "Direct":
-      return blues[2];
-    case "Corporate":
-      return blues[3];
-    case "Groups":
-      return chart.accent;
-    case "Other":
-      return chart.neutral;
-    default:
-      return chart.series[index % chart.series.length];
-  }
-}
 
 function SegmentTooltip({
   active,

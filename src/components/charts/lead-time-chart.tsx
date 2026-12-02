@@ -48,7 +48,7 @@ export function LeadTimeChart({ data }: { data: LeadTimeRow[] }) {
         <BarChart
           data={data}
           layout="vertical"
-          margin={{ top: 4, right: 44, left: 8, bottom: 0 }}
+          margin={{ top: 4, right: 78, left: 8, bottom: 0 }}
         >
           <CartesianGrid
             stroke={chart.grid}
@@ -58,7 +58,7 @@ export function LeadTimeChart({ data }: { data: LeadTimeRow[] }) {
           <XAxis
             type="number"
             tickCount={4}
-            tickFormatter={(v: number) => `${v}d`}
+            tickFormatter={(v: number) => `${v} ${v === 1 ? "day" : "days"}`}
             tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
@@ -67,7 +67,7 @@ export function LeadTimeChart({ data }: { data: LeadTimeRow[] }) {
           <YAxis
             type="category"
             dataKey="segment"
-            width={96}
+            width={112}
             tick={{ fill: chart.axis, fontSize: 10.5 }}
             tickLine={false}
             axisLine={false}
@@ -85,7 +85,9 @@ export function LeadTimeChart({ data }: { data: LeadTimeRow[] }) {
             <LabelList
               dataKey="median_lead_days"
               position="right"
-              formatter={(v) => (v == null ? "" : `${v}d`)}
+              formatter={(v) =>
+                v == null ? "" : `${v} ${Number(v) === 1 ? "day" : "days"}`
+              }
               style={{ fill: chart.axis, fontSize: 10 }}
             />
             {data.map((row) => (

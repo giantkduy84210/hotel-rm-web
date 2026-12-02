@@ -7,12 +7,10 @@ import {
   API_BASE,
   fetchDashboard,
   fetchDayOfWeek,
-  fetchGroupVsTransient,
   fetchLeadTimes,
-  fetchMonthlySummary,
-  fetchShowupRates,
+  fetchRoomsBySegment,
 } from "@/lib/api";
-import type { DashboardData, SegmentRow } from "@/lib/types";
+import type { DashboardData, RoomsBySegmentRow, SegmentRow } from "@/lib/types";
 import {
   formatEuro,
   formatNumber,
@@ -26,7 +24,7 @@ import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ChartSkeleton, StatGridSkeleton, TableSkeleton } from "@/components/loading";
+import { ChartSkeleton, StatGridSkeleton } from "@/components/loading";
 import {
   Card,
   CardContent,
@@ -37,16 +35,8 @@ import { MonthlyRevenueChart } from "@/components/charts/monthly-revenue-chart";
 import { SegmentPieChart } from "@/components/charts/segment-pie-chart";
 import { OccupancyScatterChart } from "@/components/charts/occupancy-scatter-chart";
 import { DayOfWeekChart } from "@/components/charts/day-of-week-chart";
-import { GroupTransientChart } from "@/components/charts/group-transient-chart";
 import { LeadTimeChart } from "@/components/charts/lead-time-chart";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { RoomsBySegmentChart } from "@/components/charts/rooms-by-segment-chart";
 import { cn } from "cn";
 
 const DECIDE_NEXT = [
@@ -126,10 +116,13 @@ export function DashboardView() {
     ),
     refreshKey,
   );
-  const monthly = useAnalytic(hotel, hydrated, fetchMonthlySummary, refreshKey);
-  const groupTransient = useAnalytic(hotel, hydrated, fetchGroupVsTransient, refreshKey);
+  const roomsBySegment = useAnalytic(
+    hotel,
+    hydrated,
+    fetchRoomsBySegment,
+    refreshKey,
+  );
   const leadTimes = useAnalytic(hotel, hydrated, fetchLeadTimes, refreshKey);
-  const showup = useAnalytic(hotel, hydrated, fetchShowupRates, refreshKey);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -240,10 +233,8 @@ export function DashboardView() {
     dashLoading ||
     kpiCutLoading ||
     dayOfWeek.loading ||
-    monthly.loading ||
-    groupTransient.loading ||
-    leadTimes.loading ||
-    showup.loading;
+    roomsBySegment.loading ||
+    leadTimes.loading;
 
   const kpis =
     kpiWindow === "all" ? dashboard?.kpis : kpiCut?.kpis;
@@ -296,32 +287,35 @@ export function DashboardView() {
     return rest > 0 ? [...major, { segment: "Other", revenue: rest }] : major;
   }, [kpiSource]);
 
-  /* Month by month: monthly summary + show-up rate joined by month. */
-  const scorecard = useMemo(() => {
-    const monthlyRows = monthly.data?.rows ?? [];
-    const showupRows = showup.data?.rows ?? [];
-    return [...monthlyRows]
-      .sort((a, b) => a.month - b.month)
-      .map((row) => ({
-        ...row,
-        showup: showupRows.find((u) => u.month === row.month) ?? null,
-      }));
-  }, [monthly.data, showup.data]);
+  /* Same 1% tail fold as the revenue donut so both charts name the same
+     segments (H1 has Complementary, H2 has Aviation — both under 1%). */
+  const roomsMix = useMemo<RoomsBySegmentRow[]>(() => {
+    const rows = roomsBySegment.data?.rows ?? [];
+    const total = rows.reduce((acc, r) => acc + r.rooms_booked, 0);
+    if (total <= 0) return rows;
+    const major = rows.filter((r) => r.rooms_booked / total >= 0.01);
+    const rest = rows.filter((r) => r.rooms_booked / total < 0.01);
+    if (rest.length === 0) return rows;
+    return [
+      ...major,
+      {
+        segment: "Other",
+        rooms_booked: rest.reduce((acc, r) => acc + r.rooms_booked, 0),
+        rooms_kept: rest.reduce((acc, r) => acc + r.rooms_kept, 0),
+      },
+    ];
+  }, [roomsBySegment.data]);
 
-  const scorecardLoading = monthly.loading || showup.loading;
-
-  /* When the backend is down, all seven datasets fail with the same
-     "cannot reach the API" error — one page-level banner instead of seven
-     stacked alerts. Individual inline notes stay for run-time failures
-     of a single dataset. */
+  /* When the backend is down, all datasets fail with the same "cannot
+     reach the API" error — one page-level banner instead of stacked
+     alerts. Individual inline notes stay for run-time failures of a
+     single dataset. */
   const allOffline = Boolean(
     dashError &&
       (kpiWindow === "all" || kpiCutError) &&
       dayOfWeek.error &&
-      monthly.error &&
-      groupTransient.error &&
-      leadTimes.error &&
-      showup.error,
+      roomsBySegment.error &&
+      leadTimes.error,
   );
 
   return (
@@ -573,106 +567,51 @@ export function DashboardView() {
         <CardHeader>
           <CardTitle>Who books, and do they show up?</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-6">
-          <div>
-            {!allOffline && monthly.error ? <ErrorNote message={monthly.error} /> : null}
-            {!allOffline && showup.error ? <ErrorNote message={showup.error} /> : null}
-            <p className="mb-2 text-[13px] font-medium text-foreground">
-              Average by month of year
-            </p>
-            {scorecardLoading ? (
-              <TableSkeleton rows={12} />
-            ) : scorecard.length > 0 ? (
-              <>
-                <Table scrollLabel="Month-of-year scorecard">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Month</TableHead>
-                      <TableHead className="text-right">Avg occupancy</TableHead>
-                      <TableHead className="text-right">Avg ADR</TableHead>
-                      <TableHead className="text-right">Show-up rate</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {scorecard.map((row) => (
-                      <TableRow key={row.month}>
-                        <TableCell className="font-medium">
-                          {row.month_name}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatPercent(row.avg_occ_pct)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {row.avg_adr != null
-                            ? formatEuro(row.avg_adr, { decimals: 2 })
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-right font-medium tabular-nums">
-                          {row.showup?.showup_rate != null
-                            ? formatPercent(row.showup.showup_rate * 100)
-                            : "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  Month-of-year averages over the full data window. Show-up
-                  rate is the share of on-the-books bookings 7+ days out that
-                  finally arrived — the input Overbooking works from.
-                </p>
-              </>
-            ) : (
-              <p className="py-12 text-center text-sm text-muted-foreground">
-                No monthly data yet.
+        <CardContent>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div>
+              <p className="mb-2 text-[13px] font-medium text-foreground">
+                Rooms booked by segment
               </p>
-            )}
-          </div>
+              {!allOffline && roomsBySegment.error ? (
+                <ErrorNote message={roomsBySegment.error} />
+              ) : null}
+              {roomsBySegment.loading ? (
+                <ChartSkeleton height={260} />
+              ) : roomsMix.length > 0 ? (
+                <>
+                  <RoomsBySegmentChart data={roomsMix} />
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Room-nights booked, cancellations included.
+                  </p>
+                </>
+              ) : (
+                <p className="py-16 text-center text-sm text-muted-foreground">
+                  No segment data yet.
+                </p>
+              )}
+            </div>
 
-          <div>
-            <p className="mb-2 text-[13px] font-medium text-foreground">
-              Group share by month
-            </p>
-            {!allOffline && groupTransient.error ? (
-              <ErrorNote message={groupTransient.error} />
-            ) : null}
-            {groupTransient.loading ? (
-              <ChartSkeleton height={300} />
-            ) : groupTransient.data &&
-              groupTransient.data.rows.length > 0 ? (
-              <>
-                <GroupTransientChart data={groupTransient.data.rows} />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Group revenue as a share of each month-of-year&apos;s total;
-                  the rest is transient and other.
-                </p>
-              </>
-            ) : (
-              <p className="py-16 text-center text-sm text-muted-foreground">
-                No group data yet.
+            <div>
+              <p className="mb-2 text-[13px] font-medium text-foreground">
+                Booking lead time
               </p>
-            )}
-          </div>
-
-          <div>
-            <p className="mb-2 text-[13px] font-medium text-foreground">
-              Booking lead time
-            </p>
-            {!allOffline && leadTimes.error ? <ErrorNote message={leadTimes.error} /> : null}
-            {leadTimes.loading ? (
-              <ChartSkeleton height={260} />
-            ) : leadTimes.data && leadTimes.data.rows.length > 0 ? (
-              <>
-                <LeadTimeChart data={leadTimes.data.rows} />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Median days between booking and arrival, by segment.
+              {!allOffline && leadTimes.error ? <ErrorNote message={leadTimes.error} /> : null}
+              {leadTimes.loading ? (
+                <ChartSkeleton height={260} />
+              ) : leadTimes.data && leadTimes.data.rows.length > 0 ? (
+                <>
+                  <LeadTimeChart data={leadTimes.data.rows} />
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Median days between booking and arrival, by segment.
+                  </p>
+                </>
+              ) : (
+                <p className="py-16 text-center text-sm text-muted-foreground">
+                  No data yet.
                 </p>
-              </>
-            ) : (
-              <p className="py-16 text-center text-sm text-muted-foreground">
-                No data yet.
-              </p>
-            )}
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
