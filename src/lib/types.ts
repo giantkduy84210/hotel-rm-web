@@ -164,6 +164,18 @@ export interface M2Params {
   p_H?: number;
 }
 
+export interface M2Defaults {
+  hotel: string;
+  arrival_date: string;
+  p_H: number;
+  mu: number;
+  sigma: number;
+  sigma_source: "backtest" | "fallback";
+  transient_share: number;
+  month: number;
+  month_name: string;
+}
+
 export interface M3Offer {
   arrival: string;
   nights: number;

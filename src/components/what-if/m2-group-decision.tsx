@@ -1,11 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { CalendarRange, ChevronDown, Play, RefreshCw } from "lucide-react";
-import { fetchMonthlySummary, runM2 } from "@/lib/api";
+import { useCallback, useMemo, useState } from "react";
+import { CalendarRange, Play, RefreshCw } from "lucide-react";
+import { fetchM2Defaults, runM2 } from "@/lib/api";
 import type { Hotel, M2Params, M2Result } from "@/lib/types";
-import { formatEuro, formatDate, formatNumber, formatPercent } from "@/lib/format";
-import { monthLabel, monthNameOfDate } from "@/lib/months";
+import { formatEuro, formatDate, formatNumber } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
 import { AdornedInput } from "@/components/adorned-input";
@@ -27,44 +26,43 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { cn } from "cn";
 
-/** "2016-08-15" -> "Mon 15 Aug", plus its month of year. */
-function arrivalContext(isoDate: string): {
-  label: string;
-  month: number;
-} | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
-  const date = new Date(`${isoDate}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return null;
-  const parts = new Intl.DateTimeFormat("en", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).formatToParts(date);
-  const get = (type: string) =>
-    parts.find((p) => p.type === type)?.value ?? "";
-  return {
-    label: `${get("weekday")} ${get("day")} ${get("month")}`,
-    month: monthNameOfDate(isoDate),
+/** "2016-08-15" + 3 -> "Mon 15 Aug – Wed 17 Aug". */
+function stayRange(isoDate: string, nights: number): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate) || nights < 1) return null;
+  const start = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(start.getTime())) return null;
+  const end = new Date(start);
+  end.setDate(end.getDate() + nights - 1);
+  const sameYear = start.getFullYear() === end.getFullYear();
+  const fmt = (d: Date) => {
+    const parts = new Intl.DateTimeFormat("en", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      ...(sameYear ? {} : { year: "numeric" }),
+    }).formatToParts(d);
+    const get = (type: string) =>
+      parts.find((p) => p.type === type)?.value ?? "";
+    return `${get("weekday")} ${get("day")} ${get("month")}${
+      sameYear ? "" : ` ${get("year")}`
+    }`;
   };
+  const startLabel = fmt(start);
+  const endLabel = fmt(end);
+  return start.getTime() === end.getTime()
+    ? startLabel
+    : `${startLabel} – ${endLabel}`;
 }
 
 export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
   const { hotel, hydrated } = useSelectedHotel();
 
-  const [arrival, setArrival] = useState("2016-08-15");
+  const [arrival, setArrival] = useState("2017-08-15");
   const [nights, setNights] = useState(3);
   const [rooms, setRooms] = useState(25);
   const [rateInput, setRateInput] = useState("100");
   const [pHighOverride, setPHighOverride] = useState("");
-  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const [lastRun, setLastRun] = useState<M2Result | null>(null);
   const [lastRunParams, setLastRunParams] = useState<M2Params | null>(null);
@@ -121,16 +119,23 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
     lastRunParams != null &&
     JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
 
-  /* Live context for the arrival month and the group rate — fetched once
-     per hotel, read for the month the arrival date falls in. */
-  const monthly = useAnalytic(hotel, hydrated, fetchMonthlySummary);
-  const arrivalInfo = useMemo(() => arrivalContext(arrival), [arrival]);
-  const benchmark = arrivalInfo
-    ? (monthly.data?.rows.find((r) => r.month === arrivalInfo.month) ?? null)
-    : null;
-  /* p_H is the mean kept non-group booking rate for the arrival month. */
-  const nonGroupRate =
-    benchmark?.non_group_adr ?? benchmark?.avg_adr ?? null;
+  const forecastDefaults = useAnalytic(
+    hotel,
+    hydrated,
+    useCallback((h: string) => fetchM2Defaults(h, arrival), [arrival]),
+  );
+  const stay = stayRange(arrival, nights);
+
+  /* The model rejects p_L >= p_H. Check against the value it will actually
+     use: the override when valid, otherwise the forecast default. */
+  const overrideTyped = Number(pHighOverride);
+  const overrideValid =
+    pHighOverride !== "" && Number.isFinite(overrideTyped) && overrideTyped > 0;
+  const pHEffective = overrideValid
+    ? overrideTyped
+    : (forecastDefaults.data?.p_H ?? null);
+  const rateTooHigh =
+    rateValid && pHEffective != null && rate >= pHEffective;
 
   const run = () => {
     setRunning(true);
@@ -170,13 +175,13 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               max="2017-08-31"
               onChange={(e) => setArrival(e.target.value)}
             />
-            {arrivalInfo ? (
+            {stay ? (
               <div
                 className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
-                title="The month of year the group arrives in."
+                title="Arrival night through the last night of the stay."
               >
                 <CalendarRange className="size-3.5 shrink-0 text-primary" />
-                <span className="whitespace-nowrap">{arrivalInfo.label}</span>
+                <span className="whitespace-nowrap">{stay}</span>
               </div>
             ) : null}
           </div>
@@ -205,9 +210,6 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                 <span className="text-xs text-muted-foreground">nights</span>
               </span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              1–30 nights — the model&apos;s limit.
-            </p>
           </div>
 
           <div className="space-y-2.5">
@@ -235,10 +237,6 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                 <span className="text-xs text-muted-foreground">rooms</span>
               </span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              1–{hotelCapacity} rooms — estimated capacity (max rooms sold; the
-              source paper says both hotels have more than 200 rooms).
-            </p>
             {roomsClamped ? (
               <p className="text-xs font-medium text-warn-ink">
                 The group is capped at {hotelCapacity} rooms — running{" "}
@@ -280,135 +278,96 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               <p className="text-xs font-medium text-warn-ink">
                 Group rate is capped at €1–€1,000 per night — running €{rate}.
               </p>
+            ) : rateTooHigh ? (
+              <p className="text-xs font-medium text-warn-ink">
+                The group rate must be below the non-group rate
+                {pHEffective != null
+                  ? ` (${formatEuro(pHEffective, { decimals: 2 })})`
+                  : ""}
+                .
+              </p>
             ) : null}
-            {benchmark ? (
-              <div className="rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    {monthLabel(benchmark.month)} non-group rate
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <button
-                              type="button"
-                              className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
-                              aria-label="How the benchmark is computed"
-                            >
-                              i
-                            </button>
-                          }
-                        />
-                        <TooltipContent
-                          side="top"
-                          className="max-w-[260px] text-xs leading-relaxed"
-                        >
-                          Mean kept non-group booking rate over the 26-month
-                          window (
-                          {formatEuro(nonGroupRate, { decimals: 2 })}). The
-                          model uses this month non-group rate.
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
+            <div className="space-y-2 border-t pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="m2-ph">
+                  Non-group rate{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optional)
                   </span>
-                  <span className="text-[13px] font-semibold tabular-nums text-foreground">
-                    {formatEuro(nonGroupRate, { decimals: 2 })}
-                  </span>
-                </div>
+                </Label>
+                {pHighOverride !== "" ? (
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-primary-ink underline-offset-2 hover:underline"
+                    onClick={() => setPHighOverride("")}
+                  >
+                    Reset
+                  </button>
+                ) : null}
               </div>
-            ) : null}
+              <AdornedInput
+                id="m2-ph"
+                adornment="€"
+                type="number"
+                min={1}
+                max={1000}
+                step={1}
+                inputMode="decimal"
+                placeholder="Month non-group rate"
+                value={pHighOverride}
+                onChange={(e) => setPHighOverride(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                {pHighOverride === ""
+                  ? forecastDefaults.data
+                    ? `Using the ${forecastDefaults.data.month_name} non-group rate (${formatEuro(
+                        forecastDefaults.data.p_H,
+                        { decimals: 2 },
+                      )})`
+                    : "Using the model's month non-group rate"
+                  : overrideValid
+                    ? `Using your ${formatEuro(overrideTyped, { decimals: 2 })} instead`
+                    : "Enter a rate, or clear the field to use the default."}
+              </p>
+            </div>
           </div>
 
-          {/* Advanced — the non-group rate override. */}
-          <div className="space-y-2 border-t pt-5">
-            <button
-              type="button"
-              aria-expanded={advancedOpen}
-              onClick={() => setAdvancedOpen((v) => !v)}
-              className="flex w-full items-center justify-between text-left"
-            >
-              <span className="text-sm font-medium text-foreground">
-                Advanced
-              </span>
-              <ChevronDown
-                className={cn(
-                  "size-4 text-muted-foreground transition-transform",
-                  advancedOpen && "rotate-180",
-                )}
-              />
-            </button>
-            {advancedOpen ? (
-              <div className="space-y-2 pt-1">
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="m2-ph" className="flex items-center gap-1.5">
-                    Non-group rate
-                    <span className="font-normal text-muted-foreground">
-                      (optional)
-                    </span>
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <button
-                              type="button"
-                              className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
-                              aria-label="What the non-group rate is"
-                            >
-                              i
-                            </button>
-                          }
-                        />
-                        <TooltipContent
-                          side="top"
-                          className="max-w-[260px] text-xs leading-relaxed"
-                        >
-                          The rate the group&apos;s rooms would otherwise earn
-                          from non-group guests. Empty uses the{" "}
-                          {benchmark ? monthLabel(benchmark.month) : "month"}{" "}
-                          non-group rate — the mean kept non-group booking rate
-                          over the 26-month window
-                          {nonGroupRate != null
-                            ? ` (${formatEuro(nonGroupRate, { decimals: 2 })})`
-                            : ""}
-                          . Override it only with better evidence for these
-                          dates (an event, competitor pressure).
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  </Label>
-                  {pHighOverride !== "" ? (
-                    <button
-                      type="button"
-                      className="text-xs font-medium text-primary-ink underline-offset-2 hover:underline"
-                      onClick={() => setPHighOverride("")}
-                    >
-                      Reset to non-group rate
-                    </button>
-                  ) : null}
+          {/* Read-only forecast inputs — what the model will use for demand. */}
+          <div className="rounded-lg border bg-muted/30 p-3">
+            <p className="text-xs font-semibold text-foreground">
+              Forecast inputs
+            </p>
+            {forecastDefaults.loading ? (
+              <p className="mt-2 text-xs text-muted-foreground">Loading…</p>
+            ) : forecastDefaults.error ? (
+              <p className="mt-2 text-xs font-medium text-warn-ink">
+                Forecast inputs unavailable — the model will compute them at
+                run time.
+              </p>
+            ) : forecastDefaults.data ? (
+              <dl className="mt-2 space-y-2">
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-xs text-muted-foreground">
+                    Expected demand
+                  </dt>
+                  <dd className="shrink-0 text-[13px] font-semibold tabular-nums text-foreground">
+                    {formatNumber(forecastDefaults.data.mu, 1)} rooms
+                  </dd>
                 </div>
-                <AdornedInput
-                  id="m2-ph"
-                  adornment="€"
-                  type="number"
-                  min={1}
-                  max={1000}
-                  step={1}
-                  inputMode="decimal"
-                  placeholder="Month non-group rate"
-                  value={pHighOverride}
-                  onChange={(e) => setPHighOverride(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {pHighOverride === ""
-                    ? benchmark
-                      ? `Using the ${monthLabel(benchmark.month)} non-group rate (${formatEuro(nonGroupRate, { decimals: 2 })})`
-                      : "Using the month's non-group rate"
-                    : Number.isFinite(Number(pHighOverride)) &&
-                        Number(pHighOverride) > 0
-                      ? `Using your ${formatEuro(Number(pHighOverride), { decimals: 0 })} instead`
-                      : "Enter a rate, or reset to the non-group rate."}
-                </p>
-              </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-xs text-muted-foreground">
+                    Forecast error
+                    <span className="block text-[11px]">
+                      {forecastDefaults.data.sigma_source === "backtest"
+                        ? "Holt–Winters backtest pooled error"
+                        : "Fallback error — no stored backtest"}
+                    </span>
+                  </dt>
+                  <dd className="shrink-0 text-[13px] font-semibold tabular-nums text-foreground">
+                    {formatNumber(forecastDefaults.data.sigma, 1)} rooms
+                  </dd>
+                </div>
+              </dl>
             ) : null}
           </div>
 
@@ -416,7 +375,7 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
             size="lg"
             className="w-full"
             onClick={run}
-            disabled={running || !hydrated || !arrival || !rateValid}
+            disabled={running || !hydrated || !arrival || !rateValid || rateTooHigh}
           >
             {running ? (
               <RefreshCw className="size-4 animate-spin" />
@@ -534,20 +493,6 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                   sold; the source paper says both hotels have more than 200
                   rooms).
                 </p>
-                <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 border-t pt-4 text-xs text-muted-foreground sm:grid-cols-3">
-                  <span>
-                    Forecast error σ (1σ):{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      {formatNumber(result.sigma, 1)} rooms
-                    </span>
-                  </span>
-                  <span>
-                    Non-group share:{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      {formatPercent(result.transient_share * 100)}
-                    </span>
-                  </span>
-                </div>
               </CardContent>
             </Card>
           </>

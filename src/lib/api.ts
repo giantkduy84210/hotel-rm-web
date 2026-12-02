@@ -14,6 +14,7 @@ import type {
   LeadTimeResponse,
   M1Params,
   M1Result,
+  M2Defaults,
   M2Params,
   M2Result,
   M3Params,
@@ -235,6 +236,16 @@ async function runModel<TParams, TResult>(
 
 export function runM1(params: M1Params): Promise<M1Result> {
   return runModel<M1Params, M1Result>("M1", params);
+}
+
+export function fetchM2Defaults(
+  hotel: string,
+  date: string,
+): Promise<M2Defaults> {
+  const qs = new URLSearchParams({ date });
+  return request<M2Defaults>(
+    `/api/m2/defaults/${encodeURIComponent(hotel)}?${qs.toString()}`,
+  );
 }
 
 export function runM2(params: M2Params): Promise<M2Result> {
