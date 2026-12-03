@@ -524,17 +524,26 @@ export function M3Allocation() {
                     </TableBody>
                   </Table>
                 </div>
-                <p className="text-[11px] leading-relaxed text-muted-foreground">
-                  Forecast demand by night:{" "}
-                  {context.nights
-                    .map(
-                      (n) =>
-                        `${formatDateShort(n.date)} ${formatNumber(
-                          n.demand_bound,
-                        )}`,
-                    )
-                    .join(" · ")}
-                </p>
+                <div className="space-y-1">
+                  <p className="text-[11px] font-medium text-muted-foreground">
+                    Forecast demand (rooms)
+                  </p>
+                  <div className="grid grid-cols-3 gap-x-3 gap-y-1">
+                    {context.nights.map((n) => (
+                      <div
+                        key={n.date}
+                        className="flex items-baseline justify-between gap-1 text-[11px]"
+                      >
+                        <span className="text-muted-foreground">
+                          {formatDateShort(n.date)}
+                        </span>
+                        <span className="font-medium tabular-nums text-foreground">
+                          {formatNumber(n.demand_bound)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </>
             ) : (
               <p className="text-xs text-muted-foreground">Loading…</p>
