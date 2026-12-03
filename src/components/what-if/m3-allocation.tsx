@@ -249,6 +249,21 @@ export function M3Allocation() {
     ? result.optimal_revenue - acceptedRevenue
     : 0;
 
+  /* Flat if every type's bid price is the same on every night of the
+     window — then the copy can say so without naming a month. */
+  const flatBidPrices = useMemo(() => {
+    const byType = new Map<string, number[]>();
+    for (const b of result?.bid_prices ?? []) {
+      const values = byType.get(b.room_type) ?? [];
+      values.push(b.bid_price);
+      byType.set(b.room_type, values);
+    }
+    if (byType.size === 0) return true;
+    return [...byType.values()].every(
+      (values) => Math.max(...values) - Math.min(...values) < 0.01,
+    );
+  }, [result]);
+
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
       {/* ── Control panel ────────────────────────────────────────── */}
@@ -708,10 +723,10 @@ export function M3Allocation() {
                   </TooltipProvider>
                 </CardTitle>
                 <CardDescription>
-                  The least a room-night must earn to beat its next-best use.
-                  This January week has flat rates and capacity, so the value is
-                  the same each night; each type&apos;s marginal room displaces
-                  a non-group sale at that type&apos;s rate.
+                  The least a room-night must earn to beat its next-best use.{" "}
+                  {flatBidPrices
+                    ? "Bid prices are flat across this window: each type's marginal room is valued at its non-group rate."
+                    : "Bid prices vary by night as the rate card and capacity change across this window."}
                 </CardDescription>
               </CardHeader>
               <CardContent>
