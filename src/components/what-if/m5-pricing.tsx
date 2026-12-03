@@ -462,18 +462,19 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                     <span className="text-xs text-muted-foreground">
                       Target revenue
                     </span>
-                    <span className="text-[15px] font-semibold tabular-nums text-foreground">
+                    <span
+                      className="text-[15px] font-semibold tabular-nums text-foreground"
+                      title={`Target RevPAR × ${hotelCapacity ?? "—"} rooms × ${previewNights} nights; baseline ${
+                        baselineRevenuePreview != null
+                          ? formatEuro(baselineRevenuePreview, { compact: true })
+                          : "—"
+                      }`}
+                    >
                       {targetRevenuePreview != null
                         ? formatEuro(targetRevenuePreview)
                         : "—"}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-right text-[11px] text-muted-foreground">
-                    {previewNights} nights · baseline{" "}
-                    {baselineRevenuePreview != null
-                      ? formatEuro(baselineRevenuePreview, { compact: true })
-                      : "—"}
-                  </p>
                 </div>
               </div>
             ) : null}
