@@ -48,11 +48,11 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "cn";
 
-/* Guest price sensitivity — radio cards over the exact elasticity values. */
-const SENSITIVITY_CARDS = [
-  { value: -0.5, name: "Low", desc: "Guests barely react to price" },
-  { value: -0.8, name: "Medium", desc: "Default assumption" },
-  { value: -0.95, name: "High", desc: "Price-sensitive bookers" },
+/* Guest price sensitivity — compact presets; the exact value sits beside them. */
+const SENSITIVITY_PRESETS = [
+  { value: -0.5, label: "Low" },
+  { value: -0.8, label: "Medium" },
+  { value: -0.95, label: "High" },
 ];
 
 /* Revenue target presets, in percent. */
@@ -318,56 +318,33 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                 </Tooltip>
               </TooltipProvider>
             </Label>
-            <div
-              role="radiogroup"
-              aria-label="Guest price sensitivity"
-              className="grid grid-cols-1 gap-2"
-            >
-              {SENSITIVITY_CARDS.map((card) => {
-                const active = elasticityTyped === card.value;
-                return (
-                  <button
-                    key={card.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setElasticityInput(String(card.value))}
-                    className={cn(
-                      "rounded-lg border p-2.5 text-left transition-colors",
-                      active
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted/60",
-                    )}
-                  >
-                    <span className="flex items-center justify-between gap-2 text-[13px] font-medium text-foreground">
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          className={cn(
-                            "size-2 shrink-0 rounded-full",
-                            active ? "bg-primary" : "bg-muted-foreground/30",
-                          )}
-                        />
-                        {card.name}
-                      </span>
-                      <span className="font-mono text-[11px] font-normal text-muted-foreground">
-                        {card.value}
-                      </span>
-                    </span>
-                    <span className="mt-0.5 block pl-3.5 text-xs leading-snug text-muted-foreground">
-                      {card.desc} · +10% rate → ~
-                      {Math.round(Math.abs(card.value) * 10)}% fewer rooms
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="space-y-1 pt-1">
-              <Label htmlFor="m5-elasticity" className="text-xs">
-                Or type the exact value
-                <span className="ml-1 font-normal text-muted-foreground">
-                  (−0.99 to −0.01)
-                </span>
-              </Label>
+            <div className="flex items-center gap-2">
+              <div
+                role="radiogroup"
+                aria-label="Guest price sensitivity preset"
+                className="inline-flex h-9 min-w-0 flex-1 items-stretch rounded-lg bg-muted p-0.5"
+              >
+                {SENSITIVITY_PRESETS.map((preset) => {
+                  const active = elasticityTyped === preset.value;
+                  return (
+                    <button
+                      key={preset.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setElasticityInput(String(preset.value))}
+                      className={cn(
+                        "h-full flex-1 whitespace-nowrap rounded-md px-1.5 text-[12px] font-medium transition-colors",
+                        active
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
               <Input
                 id="m5-elasticity"
                 type="number"
@@ -379,21 +356,22 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                 onChange={(e) => setElasticityInput(e.target.value)}
                 aria-label="Exact price sensitivity"
                 aria-invalid={elasticityInvalid}
+                className="h-9 w-20 shrink-0 text-right"
               />
-              {elasticityInvalid ? (
-                <p className="text-xs font-medium text-warn-ink">
-                  Enter a negative value between −0.99 and −0.01.
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  At {elasticity.toFixed(2)}, a 10% rate rise cuts demand by
-                  about {Math.round(Math.abs(elasticity) * 10)}%.
-                  {elasticityClamped
-                    ? " The value is capped to the UI range."
-                    : ""}
-                </p>
-              )}
             </div>
+            {elasticityInvalid ? (
+              <p className="text-xs font-medium text-warn-ink">
+                Enter a negative value between −0.99 and −0.01.
+              </p>
+            ) : (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Low −0.5 · Medium −0.8 · High −0.95. At{" "}
+                {elasticity.toFixed(2)}, +10% rate → ~
+                {Math.round(Math.abs(elasticity) * 10)}% fewer rooms; range
+                −0.99 to −0.01.
+                {elasticityClamped ? " Value capped to the model range." : ""}
+              </p>
+            )}
           </div>
 
           <div className="space-y-2.5 border-t pt-5">
