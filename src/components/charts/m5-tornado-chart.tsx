@@ -39,7 +39,11 @@ function parameterLabel(parameter: string): string {
   return PARAMETER_LABELS[parameter] ?? parameter;
 }
 
-function TornadoTooltip({ active, payload }: RechartsTooltipProps) {
+function TornadoTooltip({
+  active,
+  payload,
+  shockPct,
+}: RechartsTooltipProps & { shockPct: number }) {
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload as TornadoRow | undefined;
   if (!row) return null;
@@ -49,14 +53,14 @@ function TornadoTooltip({ active, payload }: RechartsTooltipProps) {
       items={[
         { label: "Base", value: formatEuro(row.base, { decimals: 2 }) },
         {
-          label: "At −20%",
+          label: `At −${shockPct}%`,
           value:
             row.low != null
               ? formatEuro(row.low, { decimals: 2 })
               : "not reachable",
         },
         {
-          label: "At +20%",
+          label: `At +${shockPct}%`,
           value:
             row.high != null
               ? formatEuro(row.high, { decimals: 2 })
@@ -68,12 +72,18 @@ function TornadoTooltip({ active, payload }: RechartsTooltipProps) {
 }
 
 /**
- * Classic tornado — the required ADR at −20% and +20% of each input,
+ * Classic tornado — the required ADR at −x% and +x% of each input,
  * anchored on the dashed base line. Bars are plotted as deltas from the
  * base so they can extend either side without clipping; the x-axis labels
  * add the base back, so the axis and the tooltip show the same actual rate.
  */
-export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
+export function M5TornadoChart({
+  tornado,
+  shockPct = 20,
+}: {
+  tornado: M5TornadoRow[];
+  shockPct?: number;
+}) {
   const chart = useChartTheme();
 
   const { data, domain, ticks, base } = useMemo(() => {
@@ -149,7 +159,7 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
             axisLine={false}
           />
           <Tooltip
-            content={<TornadoTooltip />}
+            content={<TornadoTooltip shockPct={shockPct} />}
             cursor={{ fill: chart.grid, opacity: 0.5 }}
           />
           <Legend
@@ -174,14 +184,14 @@ export function M5TornadoChart({ tornado }: { tornado: M5TornadoRow[] }) {
           />
           <Bar
             dataKey="lowDelta"
-            name="At −20%"
+            name={`At −${shockPct}%`}
             fill={chart.neutral}
             maxBarSize={14}
             isAnimationActive={false}
           />
           <Bar
             dataKey="highDelta"
-            name="At +20%"
+            name={`At +${shockPct}%`}
             fill={chart.accent}
             maxBarSize={14}
             isAnimationActive={false}
