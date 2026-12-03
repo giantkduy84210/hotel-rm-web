@@ -365,8 +365,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                +10% rate → ~{Math.round(Math.abs(elasticity) * 10)}% fewer
-                rooms.
+                +1% rate → −{Number(Math.abs(elasticity).toFixed(2))}% rooms.
                 {elasticityClamped ? " Value capped to −0.99…−0.01." : ""}
               </p>
             )}
