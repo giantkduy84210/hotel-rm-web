@@ -488,7 +488,12 @@ export function M3Allocation() {
                     <TableHeader className="sticky top-0 z-10 bg-card">
                       <TableRow>
                         <TableHead>Type</TableHead>
-                        <TableHead className="text-right">Rooms</TableHead>
+                        <TableHead
+                          className="text-right"
+                          title="Most rooms of this type sold in a single night, Oct 2015 – Aug 2017."
+                        >
+                          Peak / night
+                        </TableHead>
                         <TableHead className="text-right">Rate</TableHead>
                       </TableRow>
                     </TableHeader>
