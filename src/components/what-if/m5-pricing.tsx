@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Play, RefreshCw, TriangleAlert } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { fetchMonthlySummary, runM5 } from "@/lib/api";
 import type {
   Hotel,
@@ -16,12 +16,10 @@ import { useAnalytic } from "@/hooks/use-analytic";
 import { AdornedInput } from "@/components/adorned-input";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
-import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton } from "@/components/loading";
 import { M5SensitivityChart } from "@/components/charts/m5-sensitivity-chart";
 import { ToggleGroup } from "@/components/olap/toggle-group";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -83,7 +81,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   const [lastBlocked, setLastBlocked] = useState<M5UnreachableResult | null>(
     null,
   );
-  const [lastRunParams, setLastRunParams] = useState<M5Params | null>(null);
+  const [, setLastRunParams] = useState<M5Params | null>(null);
   const [lastBlockedParams, setLastBlockedParams] = useState<M5Params | null>(
     null,
   );
@@ -155,10 +153,6 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     baselineRevpar != null && hotelCapacity != null
       ? baselineRevpar * (1 + uplift) * hotelCapacity * previewNights
       : null;
-  const baselineRevenuePreview =
-    baselineRevpar != null && hotelCapacity != null
-      ? baselineRevpar * hotelCapacity * previewNights
-      : null;
   const resultCapacity = result
     ? (hotels.find((h) => h.code === result.hotel)?.capacity ?? null)
     : null;
@@ -172,23 +166,10 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
       ? result.baseline.RevPAR_0 * resultCapacity * resultNights
       : null;
 
-  const sensitivityRange = useMemo(() => {
-    if (!result) return null;
-    const values = Object.values(result.sensitivity)
-      .flat()
-      .map((point) => point.adr)
-      .filter((value): value is number => value != null);
-    if (values.length === 0) return null;
-    return { min: Math.min(...values), max: Math.max(...values) };
-  }, [result]);
-
   const currentParams = useMemo<M5Params>(
     () => ({ hotel, month, elasticity, target_uplift: uplift }),
     [hotel, month, elasticity, uplift],
   );
-  const inputsDirty =
-    lastRunParams != null &&
-    JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
   const blockedDirty =
     lastBlockedParams != null &&
     JSON.stringify(lastBlockedParams) !== JSON.stringify(currentParams);
@@ -203,26 +184,32 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     setTargetMode(mode === "revpar" ? "revpar" : "pct");
   };
 
+  const requestId = useRef(0);
   const run = () => {
     setRunning(true);
     setError(null);
+    const mine = ++requestId.current;
     const params = currentParams;
     runM5(params)
       .then((data) => {
+        if (mine !== requestId.current) return;
         if (data.reachable) {
           setLastRun(data);
           setLastRunParams(params);
           setLastBlocked(null);
           setLastBlockedParams(null);
         } else {
-          // unreachable target: show the plain-language reason, keep the
-          // previous result on the page
+          // unreachable target: show only the reason; an older result belongs
+          // to different inputs and would read as the answer to this one
+          setLastRun(null);
+          setLastRunParams(null);
           setLastBlocked(data);
           setLastBlockedParams(params);
         }
         setRunning(false);
       })
       .catch((err: unknown) => {
+        if (mine !== requestId.current) return;
         setError(err instanceof Error ? err.message : "Model run failed.");
         setLastRun(null);
         setLastRunParams(null);
@@ -230,153 +217,152 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
       });
   };
 
+  const canRun =
+    hydrated &&
+    !elasticityInvalid &&
+    !revparTargetInvalid &&
+    !(targetMode === "pct" && upliftInvalid);
+  useEffect(() => {
+    if (!canRun) return;
+    const timer = setTimeout(run, 600);
+    return () => clearTimeout(timer);
+    // run only reads currentParams
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canRun, currentParams]);
+
+  const fact = (label: string, value: string, strong = false) => (
+    <div className="flex items-baseline justify-between gap-3 rounded-md border bg-background px-3 py-2">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <b className={cn("text-[13px] font-semibold tabular-nums", strong ? "text-primary-ink" : "text-foreground")}>{value}</b>
+    </div>
+  );
+
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-      {/* ── Control panel ────────────────────────────────────────── */}
-      <Card className="h-fit">
-        <CardHeader>
-          <CardTitle>Pricing setup</CardTitle>
-          <CardDescription>
-            What rate do we need to hit our revenue target?
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="space-y-2">
-            <Label htmlFor="m5-month">Month</Label>
-            <Select
-              value={String(month)}
-              items={Object.fromEntries(MONTHS.map((m) => [String(m.value), m.label]))}
-              onValueChange={(v) => {
-                if (v != null) setMonth(Number(v));
-              }}
-            >
-              <SelectTrigger
-                id="m5-month"
-                className="w-full"
-                aria-label="Month"
+    <div className="space-y-4">
+      {/* ── The question ───────────────────────────────────────── */}
+      <Card>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 lg:grid-cols-[0.8fr_1.1fr_1.3fr]">
+            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
+              <Label htmlFor="m5-month" className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">Month</Label>
+              <Select
+                value={String(month)}
+                items={Object.fromEntries(MONTHS.map((m) => [String(m.value), m.label]))}
+                onValueChange={(v) => {
+                  if (v != null) setMonth(Number(v));
+                }}
               >
-                <SelectValue placeholder="Month" />
-              </SelectTrigger>
-              <SelectContent>
-                {MONTHS.map((m) => (
-                  <SelectItem key={m.value} value={String(m.value)}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2 border-t pt-5">
-            <Label className="flex items-center gap-1.5">
-              Guest price sensitivity
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
-                        aria-label="What price sensitivity means"
-                      >
-                        i
-                      </button>
-                    }
-                  />
-                  <TooltipContent
-                    side="top"
-                    className="max-w-[240px] text-xs leading-relaxed"
-                  >
-                    How much demand falls when the rate rises — the % change in
-                    rooms sold for a 1% change in rate. It is an assumption:
-                    this dataset has no price variation to estimate it.
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </Label>
-            <div className="flex items-center gap-2">
-              <div
-                role="radiogroup"
-                aria-label="Guest price sensitivity preset"
-                className="inline-flex h-9 min-w-0 flex-1 items-stretch rounded-lg bg-muted p-0.5"
-              >
-                {SENSITIVITY_PRESETS.map((preset) => {
-                  const active = elasticityTyped === preset.value;
-                  return (
-                    <button
-                      key={preset.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setElasticityInput(String(preset.value))}
-                      className={cn(
-                        "h-full flex-1 whitespace-nowrap rounded-md px-1.5 text-[12px] font-medium transition-colors",
-                        active
-                          ? "bg-primary text-primary-foreground shadow-xs"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <Input
-                id="m5-elasticity"
-                type="number"
-                min={-0.99}
-                max={-0.01}
-                step={0.01}
-                inputMode="decimal"
-                value={elasticityInput}
-                onChange={(e) => setElasticityInput(e.target.value)}
-                aria-label="Exact price sensitivity"
-                aria-invalid={elasticityInvalid}
-                className="h-9 w-20 shrink-0 text-right"
-              />
+                <SelectTrigger id="m5-month" className="h-10 w-full bg-background font-medium" aria-label="Month">
+                  <SelectValue placeholder="Month" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MONTHS.map((m) => (
+                    <SelectItem key={m.value} value={String(m.value)}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            {elasticityInvalid ? (
-              <p className="text-xs font-medium text-warn-ink">
-                Enter a negative value between −0.99 and −0.01.
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                +1% rate → −{Number(Math.abs(elasticity).toFixed(2))}% rooms.
-                {elasticityClamped ? " Value capped to −0.99…−0.01." : ""}
-              </p>
-            )}
-          </div>
 
-          <div className="space-y-2.5 border-t pt-5">
-            <Label>Revenue target</Label>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              RevPAR (revenue per available room) relative to the{" "}
-              {monthLabel(month)} baseline.
-            </p>
-            <ToggleGroup
-              ariaLabel="Target mode"
-              options={[
-                { value: "pct", label: "Raise by %" },
-                { value: "revpar", label: "Target RevPAR €" },
-              ]}
-              value={targetMode}
-              onChange={switchTargetMode}
-              className="w-full"
-            />
-            {targetMode === "pct" ? (
-              <>
-                <ToggleGroup
-                  ariaLabel="Revenue target"
-                  options={UPLIFT_PRESETS}
-                  value={
-                    Number.isFinite(Number(upliftInput))
-                      ? String(Number(upliftInput))
-                      : ""
-                  }
-                  onChange={(v) => setUpliftInput(v)}
-                  className="w-full"
+            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
+              <Label className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Guest price sensitivity
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <button
+                          type="button"
+                          className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium normal-case leading-none text-muted-foreground"
+                          aria-label="What price sensitivity means"
+                        >
+                          i
+                        </button>
+                      }
+                    />
+                    <TooltipContent side="top" className="max-w-[260px] text-xs normal-case leading-relaxed">
+                      How much demand falls when the rate rises — the % change in rooms sold for a 1% change in rate. It is an assumption: this dataset has no price variation to estimate it.
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </Label>
+              <div className="flex items-center gap-2">
+                <div
+                  role="radiogroup"
+                  aria-label="Guest price sensitivity preset"
+                  className="inline-flex h-9 min-w-0 flex-1 items-stretch rounded-lg bg-background p-0.5"
+                >
+                  {SENSITIVITY_PRESETS.map((preset) => {
+                    const active = elasticityTyped === preset.value;
+                    return (
+                      <button
+                        key={preset.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setElasticityInput(String(preset.value))}
+                        className={cn(
+                          "h-full flex-1 whitespace-nowrap rounded-md px-1.5 text-[12px] font-medium transition-colors",
+                          active
+                            ? "bg-primary text-primary-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <Input
+                  id="m5-elasticity"
+                  type="number"
+                  min={-0.99}
+                  max={-0.01}
+                  step={0.01}
+                  inputMode="decimal"
+                  value={elasticityInput}
+                  onChange={(e) => setElasticityInput(e.target.value)}
+                  aria-label="Exact price sensitivity"
+                  aria-invalid={elasticityInvalid}
+                  className="h-9 w-20 shrink-0 bg-background text-right font-semibold"
                 />
+              </div>
+              {elasticityInvalid ? (
+                <p className="text-xs font-medium text-warn-ink">
+                  Enter a negative value between −0.99 and −0.01.
+                </p>
+              ) : (
+                <p className="mt-auto rounded-md border bg-background px-3 py-2 text-[13px] text-foreground">
+                  +1% rate → <b className="font-semibold tabular-nums">−{Number(Math.abs(elasticity).toFixed(2))}%</b> rooms
+                  {elasticityClamped ? " · capped to −0.99…−0.01" : ""}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">Revenue target <span className="normal-case tracking-normal">· per available room (RevPAR)</span></Label>
+              </div>
+              <ToggleGroup
+                ariaLabel="Target mode"
+                options={[
+                  { value: "pct", label: "Raise by %" },
+                  { value: "revpar", label: "Target RevPAR €" },
+                ]}
+                value={targetMode}
+                onChange={switchTargetMode}
+                className="w-full bg-background"
+              />
+              {targetMode === "pct" ? (
                 <div className="flex items-center gap-2">
+                  <ToggleGroup
+                    ariaLabel="Revenue target"
+                    options={UPLIFT_PRESETS}
+                    value={Number.isFinite(Number(upliftInput)) ? String(Number(upliftInput)) : ""}
+                    onChange={(v) => setUpliftInput(v)}
+                    className="min-w-0 flex-1 bg-background"
+                  />
                   <AdornedInput
                     adornment="%"
                     side="right"
@@ -385,163 +371,65 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                     max={200}
                     step={5}
                     inputMode="decimal"
-                    className="w-24"
+                    className="w-24 shrink-0 [&_input]:h-9 [&_input]:bg-background [&_input]:font-semibold"
                     value={upliftInput}
                     onChange={(e) => setUpliftInput(e.target.value)}
                     aria-label="Custom revenue target, in percent"
                     aria-invalid={upliftInvalid}
                   />
-                  <span className="text-xs text-muted-foreground">
-                    custom raise
-                  </span>
                 </div>
-              </>
-            ) : (
-              <div className="flex items-center gap-2">
+              ) : (
                 <AdornedInput
                   adornment="€"
                   type="number"
                   min={1}
                   step={1}
                   inputMode="decimal"
-                  className="w-28"
+                  className="[&_input]:h-9 [&_input]:bg-background [&_input]:font-semibold"
                   value={targetRevparInput}
                   onChange={(e) => setTargetRevparInput(e.target.value)}
                   aria-label="Target RevPAR in euro"
                   aria-invalid={revparTargetInvalid}
                 />
-                <span className="text-xs text-muted-foreground">
-                  per available room
-                </span>
-              </div>
-            )}
-            {baselineRevpar != null && monthRow ? (
-              <div className="rounded-lg border bg-muted/30 p-3">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-xs text-muted-foreground">
-                    {monthLabel(month)} baseline
-                  </span>
-                  <span className="text-[15px] font-semibold tabular-nums text-foreground">
-                    {formatEuro(baselineRevpar, { decimals: 2 })}
-                  </span>
-                </div>
-                <div className="mt-1 flex items-baseline justify-between gap-3">
-                  <span className="text-xs text-muted-foreground">Target</span>
-                  <span className="text-[15px] font-semibold tabular-nums text-primary-ink">
-                    {formatEuro(baselineRevpar * (1 + uplift), {
-                      decimals: 2,
-                    })}
-                  </span>
-                </div>
-                <div className="mt-1">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="text-xs text-muted-foreground">
-                      Target revenue
-                    </span>
-                    <span
-                      className="text-[15px] font-semibold tabular-nums text-foreground"
-                      title={`Target RevPAR × ${hotelCapacity ?? "—"} rooms × ${previewNights} nights; baseline ${
-                        baselineRevenuePreview != null
-                          ? formatEuro(baselineRevenuePreview, { compact: true })
-                          : "—"
-                      }`}
-                    >
-                      {targetRevenuePreview != null
-                        ? formatEuro(targetRevenuePreview)
-                        : "—"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-            {targetMode === "pct" && upliftInvalid ? (
-              <p className="text-xs font-medium text-warn-ink">
-                Enter a target between +1% and +200%.
-              </p>
-            ) : null}
-            {targetMode === "pct" && upliftClamped ? (
-              <p className="text-xs font-medium text-warn-ink">
-                Revenue target is capped at +1% to +200% — running +
-                {Math.round(uplift * 100)}%.
-              </p>
-            ) : null}
-            {revparTargetInvalid && !revparTargetTooHigh ? (
-              <p className="text-xs font-medium text-warn-ink">
-                {baselineRevpar != null
-                  ? `The target must be at least +1% above the ${monthLabel(month)} baseline (€${baselineRevpar.toFixed(2)}).`
-                  : "The baseline is still loading — try again in a moment."}
-              </p>
-            ) : null}
-            {revparTargetTooHigh && baselineRevpar != null ? (
-              <p className="text-xs font-medium text-warn-ink">
-                The target is capped at +200% over baseline (€
-                {(baselineRevpar * 3).toFixed(2)}).
-              </p>
-            ) : null}
-          </div>
-
-          <div className="rounded-lg border bg-muted/30 p-3">
-            <p className="text-xs font-semibold text-foreground">Baseline</p>
-            <dl className="mt-2.5 space-y-2 text-xs">
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">Baseline occupancy</dt>
-                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
-                  {monthRow?.avg_occ_pct != null
-                    ? formatPercent(monthRow.avg_occ_pct, 1)
-                    : "—"}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">Baseline ADR</dt>
-                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
-                  {monthRow?.avg_adr != null
-                    ? formatEuro(monthRow.avg_adr, { decimals: 2 })
-                    : "—"}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">Baseline RevPAR</dt>
-                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
+              )}
+              {targetMode === "pct" && upliftInvalid ? (
+                <p className="text-xs font-medium text-warn-ink">Enter a target between +1% and +200%.</p>
+              ) : null}
+              {targetMode === "pct" && upliftClamped ? (
+                <p className="text-xs font-medium text-warn-ink">
+                  Capped at +1% to +200% — running +{Math.round(uplift * 100)}%.
+                </p>
+              ) : null}
+              {revparTargetInvalid && !revparTargetTooHigh ? (
+                <p className="text-xs font-medium text-warn-ink">
                   {baselineRevpar != null
-                    ? formatEuro(baselineRevpar, { decimals: 2 })
-                    : "—"}
-                </dd>
-              </div>
-            </dl>
+                    ? `The target must be at least +1% above the ${monthLabel(month)} baseline (€${baselineRevpar.toFixed(2)}).`
+                    : "The baseline is still loading — try again in a moment."}
+                </p>
+              ) : null}
+              {revparTargetTooHigh && baselineRevpar != null ? (
+                <p className="text-xs font-medium text-warn-ink">
+                  The target is capped at +200% over baseline (€{(baselineRevpar * 3).toFixed(2)}).
+                </p>
+              ) : null}
+            </div>
           </div>
-
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={run}
-            disabled={
-              running ||
-              !hydrated ||
-              elasticityInvalid ||
-              revparTargetInvalid ||
-              (targetMode === "pct" && upliftInvalid)
-            }
-          >
-            {running ? (
-              <RefreshCw className="size-4 animate-spin" />
-            ) : (
-              <Play className="size-4" />
-            )}
-            {running ? "Finding the rate…" : "Find the rate we need"}
-          </Button>
-
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            {fact(`Typical ${monthLabel(month)} occupancy`, monthRow?.avg_occ_pct != null ? formatPercent(monthRow.avg_occ_pct, 1) : "—")}
+            {fact("Average rate", monthRow?.avg_adr != null ? formatEuro(monthRow.avg_adr, { decimals: 2 }) : "—")}
+            {fact("Per room now", baselineRevpar != null ? formatEuro(baselineRevpar, { decimals: 2 }) : "—")}
+            {fact("Per room target", baselineRevpar != null ? formatEuro(baselineRevpar * (1 + uplift), { decimals: 2 }) : "—", true)}
+            {fact("Month revenue at target", targetRevenuePreview != null ? formatEuro(targetRevenuePreview) : "—")}
+          </div>
           {error ? <ErrorNote message={error} /> : null}
         </CardContent>
       </Card>
 
-      {/* ── Results ──────────────────────────────────────────────── */}
-      <div className="space-y-4">
-        {!running && result && inputsDirty ? <StaleResultNote /> : null}
-        {!running && result ? (
-          <ResultWarnings warnings={result.warnings} />
-        ) : null}
+      {/* ── The answer ──────────────────────────────────────────── */}
+      <div className={cn("space-y-4 transition-opacity duration-300", running && result && "opacity-60")}>
+        {result ? <ResultWarnings warnings={result.warnings} /> : null}
 
-        {!running && blocked && !blockedDirty ? (
+        {blocked && !blockedDirty ? (
           <>
             <Alert className="border-warn/40 bg-warn/[0.04]">
               <TriangleAlert className="text-warn-ink" />
@@ -550,28 +438,13 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
               </AlertTitle>
               <AlertDescription className="text-muted-foreground">
                 {blocked.message}
-                {result
-                  ? " Your previous result is still shown below."
-                  : " Try a lower target or a lower guest price sensitivity, then run again."}
               </AlertDescription>
             </Alert>
             <ResultWarnings warnings={blocked.warnings} />
           </>
         ) : null}
 
-        {!result && !running ? (
-          <div className="rounded-xl border border-dashed bg-card p-6">
-            <p className="text-sm font-medium text-foreground">
-              No result yet
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Choose a month, guest price sensitivity and a revenue target,
-              then press Find the rate we need.
-            </p>
-          </div>
-        ) : null}
-
-        {running ? (
+        {running && !result && !blocked ? (
           <>
             <Skeleton className="h-28 w-full rounded-xl" />
             <ChartSkeleton height={300} />
@@ -579,31 +452,31 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
           </>
         ) : null}
 
-        {!running && result ? (
+        {result ? (
           <>
             {/* The answer */}
             <Card>
-              <CardContent className="py-6">
+              <CardContent>
                 <div className="space-y-5">
                   <div>
                     <p className="text-[13px] font-medium text-muted-foreground">
-                      Required nightly ADR
+                      Rate needed per night
                     </p>
                     <p className="mt-1 text-[48px] font-semibold leading-none tracking-tight tabular-nums text-primary">
                       {formatEuro(result.required_adr, { decimals: 2 })}
                     </p>
                     <p className="mt-2 text-sm text-muted-foreground">
-                      to reach the target RevPAR of{" "}
+                      on average, to earn{" "}
                       <span className="font-medium tabular-nums text-foreground">
                         {formatEuro(result.target_revpar, { decimals: 2 })}
                       </span>{" "}
-                      in {result.month_name}
+                      per available room in {result.month_name}
                     </p>
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div className="rounded-lg border bg-muted/30 p-3">
                       <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                        ADR increase
+                        Rate change
                       </p>
                       <p
                         className={cn(
@@ -617,13 +490,13 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                         {result.adr_increase_pct.toFixed(1)}%
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        from baseline{" "}
+                        from{" "}
                         {formatEuro(result.baseline.ADR_0, { decimals: 2 })}
                       </p>
                     </div>
                     <div className="rounded-lg border bg-muted/30 p-3">
                       <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                        Implied occupancy
+                        Occupancy then
                       </p>
                       <p className="mt-1 text-[22px] font-semibold tabular-nums text-foreground">
                         {formatPercent(
@@ -631,7 +504,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                         )}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        baseline{" "}
+                        now{" "}
                         {formatPercent(result.baseline.occ_0 * 100, 1)}
                       </p>
                     </div>
@@ -645,7 +518,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                           : "—"}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        baseline{" "}
+                        now{" "}
                         {baselineRevenue != null
                           ? formatEuro(baselineRevenue, { compact: true })
                           : "—"}
@@ -653,6 +526,14 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                     </div>
                   </div>
                 </div>
+                {result.adr_increase_pct > 50 && result.occupancy_at_required_adr <= 1 ? (
+                  <p className="mt-4 flex items-start gap-2 border-t pt-3 text-sm font-medium text-warn-ink">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                    This needs the rate to rise {result.adr_increase_pct.toFixed(0)}%.
+                    At this price sensitivity, raising the rate loses a lot of
+                    guests, so try a smaller target.
+                  </p>
+                ) : null}
                 {result.occupancy_at_required_adr > 1 ? (
                   <p className="mt-4 flex items-start gap-2 border-t pt-3 text-sm font-medium text-warn-ink">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" />
@@ -667,26 +548,13 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
 
             <Card>
               <CardHeader>
-                <CardTitle>Try other assumptions</CardTitle>
+                <CardTitle>If the assumptions are off</CardTitle>
+                <CardDescription>
+                  How the rate needed moves when each input is 20% higher or
+                  lower.
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                  <span>
-                    Base{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      {formatEuro(result.required_adr, { decimals: 2 })}
-                    </span>
-                  </span>
-                  {sensitivityRange ? (
-                    <span className="tabular-nums">
-                      across ±20%:{" "}
-                      <span className="font-medium text-foreground">
-                        {formatEuro(sensitivityRange.min, { decimals: 0 })}–
-                        {formatEuro(sensitivityRange.max, { decimals: 0 })}
-                      </span>
-                    </span>
-                  ) : null}
-                </div>
                 <M5SensitivityChart
                   sensitivity={result.sensitivity}
                   base={result.required_adr}

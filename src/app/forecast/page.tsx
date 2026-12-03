@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Play, RefreshCw, Star } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Minus, Plus } from "lucide-react";
 import { fetchBacktest, fetchDashboard, fetchHotels, runM1 } from "@/lib/api";
 import type { BacktestResponse, Hotel, M1Params, M1Result } from "@/lib/types";
 import { formatDate, formatNumber, methodLabel } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
-import { StatCard, StatGrid } from "@/components/stat-card";
+import { ProgressFill, StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
-import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton, StatGridSkeleton, TableSkeleton } from "@/components/loading";
 import { ForecastChart } from "@/components/charts/forecast-chart";
 import { BacktestChart } from "@/components/charts/backtest-chart";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -90,16 +88,8 @@ export default function ForecastPage() {
   const [run, setRun] = useState<M1Result | null>(null);
   const [lastRunParams, setLastRunParams] = useState<M1Params | null>(null);
 
-  /* Keep the old result visible when an input changes, but mark it stale.
-     The snapshot is the exact request that produced the result. */
+  // the forecast re-runs by itself on every change, so there is no stale state to show
   const result = run;
-  const currentParams = useMemo<M1Params>(
-    () => ({ hotel, horizon, method }),
-    [hotel, horizon, method],
-  );
-  const inputsDirty =
-    lastRunParams != null &&
-    JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
 
@@ -158,23 +148,40 @@ export default function ForecastPage() {
     };
   }, [hotel, hydrated]);
 
+  /* Only the newest request may update the page: with auto-run, a slow
+     earlier response must not overwrite a newer forecast. */
+  const requestId = useRef(0);
   const runForecast = () => {
+    const mine = ++requestId.current;
     setRunning(true);
     setRunError(null);
     const params: M1Params = { hotel, horizon, method };
     runM1(params)
       .then((data) => {
+        if (mine !== requestId.current) return;
         setRun(data);
         setLastRunParams(params);
         setRunning(false);
       })
       .catch((err: unknown) => {
+        if (mine !== requestId.current) return;
         setRunError(err instanceof Error ? err.message : "Forecast failed.");
         setRun(null);
         setLastRunParams(null);
         setRunning(false);
       });
   };
+
+  /* The forecast shows as soon as the page opens and follows every change of
+     length or method (short delay so typing a length does not fire a run per
+     keystroke). The button stays for a manual re-run. */
+  useEffect(() => {
+    if (!hydrated || horizonInvalid) return;
+    const timer = setTimeout(runForecast, 350);
+    return () => clearTimeout(timer);
+    // runForecast only reads the three values listed here
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, horizonInvalid, hotel, horizon, method]);
 
   const stats = useMemo(() => {
     if (!result || result.forecast.length === 0) return null;
@@ -214,8 +221,9 @@ export default function ForecastPage() {
         subtitle="How many rooms will we sell in the coming weeks?"
       />
 
-      {/* ── Controls: length row, method row, then run ──────────── */}
-      <Card>
+      <div className="grid items-start gap-6 xl:grid-cols-[324px_minmax(0,1fr)]">
+      {/* ── Controls (left, stays in view while scrolling) ──────── */}
+      <Card className="xl:sticky xl:top-20">
         <CardContent className="space-y-5">
           <div className="space-y-2">
             <Label className="text-xs text-muted-foreground">
@@ -227,9 +235,17 @@ export default function ForecastPage() {
                 options={HORIZONS.map((h) => ({ value: h.value, label: h.label }))}
                 value={String(horizon)}
                 onChange={(v) => setHorizonInput(v)}
-                className="w-fit"
+                className="w-full"
               />
               <span className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="One night fewer"
+                  onClick={() => setHorizonInput(String(Math.max(1, horizon - 1)))}
+                  className="flex size-9 items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-all hover:border-primary/50 hover:text-primary active:scale-90"
+                >
+                  <Minus className="size-3.5" />
+                </button>
                 <input
                   type="number"
                   min={1}
@@ -240,11 +256,28 @@ export default function ForecastPage() {
                   aria-invalid={horizonInvalid}
                   className="h-9 w-[72px] rounded-lg border border-input bg-background px-2.5 text-center text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
                 />
+                <button
+                  type="button"
+                  aria-label="One night more"
+                  onClick={() => setHorizonInput(String(Math.min(56, horizon + 1)))}
+                  className="flex size-9 items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-all hover:border-primary/50 hover:text-primary active:scale-90"
+                >
+                  <Plus className="size-3.5" />
+                </button>
                 <span className="text-xs text-muted-foreground">nights</span>
               </span>
               {forecastWindow ? (
-                <p className="ml-auto text-[13px] font-medium tabular-nums text-foreground">
+                <p
+                  key={forecastWindow}
+                  className={cn(
+                    "flex w-full items-center justify-center gap-2 rounded-full border border-amber-300/70 bg-gradient-to-r from-amber-50 to-transparent px-3 py-1.5 text-[13px] font-medium tabular-nums text-foreground animate-in fade-in zoom-in-95 duration-300 dark:from-amber-500/10",
+                    running && "animate-pulse",
+                  )}
+                >
                   {forecastWindow}
+                  {running ? (
+                    <span className="text-[11px] font-normal text-muted-foreground">updating…</span>
+                  ) : null}
                 </p>
               ) : null}
             </div>
@@ -270,7 +303,7 @@ export default function ForecastPage() {
             <div
               role="radiogroup"
               aria-label="Forecast method"
-              className="grid grid-cols-2 gap-2 md:grid-cols-4"
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1"
             >
               {METHODS.map((m) => {
                 const active = method === m.value;
@@ -282,28 +315,28 @@ export default function ForecastPage() {
                     aria-checked={active}
                     onClick={() => setMethod(m.value)}
                     className={cn(
-                      "flex h-full flex-col rounded-lg border p-2.5 text-left transition-colors",
+                      "group relative flex h-full flex-col overflow-hidden rounded-xl border p-3 text-left transition-all duration-300",
+                      "hover:-translate-y-0.5 hover:shadow-pop active:scale-[0.98]",
                       active
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted/60",
+                        ? "border-primary bg-primary/[0.06] shadow-card ring-1 ring-primary/30"
+                        : "border-border hover:border-primary/40",
+                      m.recommended && !active && "border-amber-300/70 bg-gradient-to-br from-amber-50/60 to-transparent dark:from-amber-500/10",
                     )}
                   >
-                    <span className="flex w-full items-start gap-2 text-[13px] font-medium text-foreground">
-                      <span
-                        className={cn(
-                          "mt-[5px] size-2 shrink-0 rounded-full",
-                          active ? "bg-primary" : "bg-muted-foreground/30",
-                        )}
-                      />
+                    <span className="flex w-full items-center gap-2.5 text-[13px] font-semibold text-foreground">
                       <span className="leading-snug">{m.name}</span>
                       {m.recommended ? (
-                        <Star
-                          aria-hidden="true"
-                          className="ml-auto size-3.5 shrink-0 fill-warn text-warn"
-                        />
+                        <span className="rounded-full border border-amber-400/60 px-1.5 py-px text-[9px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
+                          Best fit
+                        </span>
+                      ) : null}
+                      {active ? (
+                        <span className="ml-auto flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground animate-in zoom-in-50 duration-300">
+                          <Check className="size-3" strokeWidth={3} aria-hidden="true" />
+                        </span>
                       ) : null}
                     </span>
-                    <span className="mt-1 block pl-4 text-xs leading-snug text-muted-foreground">
+                    <span className="mt-2 block text-xs leading-snug text-muted-foreground">
                       {m.desc}
                     </span>
                   </button>
@@ -312,30 +345,11 @@ export default function ForecastPage() {
             </div>
           </div>
 
-          <div className="flex justify-end border-t pt-4">
-            <Button
-              size="lg"
-              className="w-full sm:w-auto"
-              onClick={runForecast}
-              disabled={running || !hydrated || horizonInvalid}
-            >
-              {running ? (
-                <RefreshCw className="size-4 animate-spin" />
-              ) : (
-                <Play className="size-4" />
-              )}
-              {running ? "Forecasting…" : "Run forecast"}
-            </Button>
-          </div>
-
           {runError ? <ErrorNote message={runError} /> : null}
         </CardContent>
       </Card>
 
-      <div className="space-y-4">
-          {!running && result && inputsDirty ? (
-            <StaleResultNote />
-          ) : null}
+      <div className="min-w-0 space-y-4">
           {!running && result ? (
             <ResultWarnings warnings={result.warnings} />
           ) : null}
@@ -346,23 +360,31 @@ export default function ForecastPage() {
             <StatGrid>
               <StatCard
                 label="Total room-nights"
+                accent="blue"
+                count={{ value: result.total_rooms, format: (n) => formatNumber(n) }}
                 value={formatNumber(result.total_rooms)}
                 dominant
+                highlight
                 sub={`Across ${result.horizon} nights`}
               />
               <StatCard
                 label="Method used"
-                value={methodLabel(result.method).split(" (")[0]}
+                accent="amber"
+                value={methodLabel(result.method).split(" (")[0].replace("-", "\u2011")}
                 sub={lastRunParams?.method === "auto" ? "Selected by backtest" : "Your selection"}
               />
               <StatCard
                 label="Average per night"
+                accent="green"
+                count={{ value: stats.avg, format: (n) => formatNumber(n, 1) }}
                 value={formatNumber(stats.avg, 1)}
+                progress={capacity ? Math.min(100, (stats.avg / capacity) * 100) : undefined}
                 sub={capacity ? `Capacity ${formatNumber(capacity)} rooms` : undefined}
-                sparkline={result.forecast.map((p) => p.rooms)}
               />
               <StatCard
                 label="Peak night"
+                accent="violet"
+                count={{ value: stats.peak, format: (n) => formatNumber(n, 1) }}
                 value={formatNumber(stats.peak, 1)}
                 sub={formatDate(stats.peakDate)}
               />
@@ -393,7 +415,7 @@ export default function ForecastPage() {
                 <div className="flex h-[320px] flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-center text-sm">
                   <p className="font-medium text-foreground">No forecast yet</p>
                   <p className="text-muted-foreground">
-                    Pick a length and method, then press Run forecast.
+                    Pick a length and method — the forecast follows.
                   </p>
                 </div>
               )}
@@ -489,7 +511,7 @@ export default function ForecastPage() {
                         {backtest.metrics.map((row) => {
                           const isWinner = row.method === backtest.winner;
                           return (
-                            <TableRow key={row.method}>
+                            <TableRow key={row.method} className="transition-colors hover:bg-muted/50">
                               <TableCell>
                                 <span className="flex items-center gap-2">
                                   <span
@@ -516,19 +538,9 @@ export default function ForecastPage() {
                                     aria-hidden="true"
                                     className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-muted"
                                   >
-                                    <span
-                                      className={cn(
-                                        "block h-full rounded-full",
-                                        isWinner
-                                          ? "bg-primary"
-                                          : "bg-muted-foreground/50",
-                                      )}
-                                      style={{
-                                        width: `${Math.max(
-                                          4,
-                                          (row.WAPE / backtestMaxWape) * 100,
-                                        )}%`,
-                                      }}
+                                    <ProgressFill
+                                      pct={Math.max(4, (row.WAPE / backtestMaxWape) * 100)}
+                                      className={isWinner ? "bg-primary" : "bg-muted-foreground/50"}
                                     />
                                   </span>
                                   <span>{(row.WAPE * 100).toFixed(1)}%</span>
@@ -548,6 +560,7 @@ export default function ForecastPage() {
               )}
             </CardContent>
           </Card>
+      </div>
       </div>
     </div>
   );

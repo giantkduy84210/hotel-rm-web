@@ -66,6 +66,8 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
   const [data, setData] = useState<RollupResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // bar and table row light each other up
+  const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -106,11 +108,11 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
   const roomTypes = data?.available_room_types ?? [];
 
   return (
-    <div className="space-y-4">
-      {/* ── Controls ─────────────────────────────────────────────── */}
-      <Card>
-        <CardContent className="space-y-5 py-5">
-          <div className="grid gap-5 sm:grid-cols-2">
+    <div className="grid items-start gap-6 xl:grid-cols-[324px_minmax(0,1fr)]">
+      {/* ── Controls (left, stays in view while scrolling) ───────── */}
+      <Card className="xl:sticky xl:top-20">
+        <CardContent className="space-y-5">
+          <div className="grid gap-5">
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">
                 Aggregate by
@@ -133,7 +135,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5 border-t pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label className="text-xs text-muted-foreground">Segment</Label>
               <FilterActions
@@ -149,7 +151,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5 border-t pt-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label className="text-xs text-muted-foreground">Room type</Label>
               <FilterActions
@@ -170,12 +172,18 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
         </CardContent>
       </Card>
 
+      <div className="min-w-0 space-y-4">
       {error ? <ErrorNote message={error} /> : null}
 
       <Card>
         <CardHeader>
-          <CardTitle>
+          <CardTitle className="flex items-baseline gap-2">
             {olapMeasureLabel(measure)} by {level}
+            {rows.length > 0 ? (
+              <span className="text-[13px] font-normal tabular-nums text-muted-foreground">
+                {formatPeriod(rows[0].period)} – {formatPeriod(rows[rows.length - 1].period)}
+              </span>
+            ) : null}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -183,7 +191,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
             <ChartSkeleton height={360} />
           ) : rows.length > 0 ? (
             <>
-              <OlapRollupChart data={rows} measure={measure} />
+              <OlapRollupChart data={rows} measure={measure} active={active} onActive={setActive} />
               <p className="mt-2 text-xs text-muted-foreground">
                 Totals per {PERIOD_LABEL[level].toLowerCase()}; the data table
                 below gives the exact values.
@@ -222,7 +230,15 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
                 </TableHeader>
                 <TableBody>
                   {rows.map((row) => (
-                    <TableRow key={row.period}>
+                    <TableRow
+                      key={row.period}
+                      onMouseEnter={() => setActive(row.period)}
+                      onMouseLeave={() => setActive(null)}
+                      className={
+                        "transition-colors " +
+                        (active === row.period ? "bg-primary/10 shadow-[inset_3px_0_0_var(--color-primary)]" : "hover:bg-muted/50")
+                      }
+                    >
                       <TableCell className="font-medium">
                         {formatPeriod(row.period)}
                       </TableCell>
@@ -251,6 +267,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

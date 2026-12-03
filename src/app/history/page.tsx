@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, X } from "lucide-react";
-import { fetchRuns } from "@/lib/api";
+import { ChevronLeft, ChevronRight, RefreshCw, X } from "lucide-react";
+import { fetchRuns, type RunQuery } from "@/lib/api";
 import type { RunRecord } from "@/lib/types";
 import { modelTask } from "@/lib/format";
 import {
@@ -34,14 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { cn } from "cn";
 
 const MODEL_FILTERS = [
@@ -52,6 +44,15 @@ const MODEL_FILTERS = [
   { value: "M4", label: "Overbooking" },
   { value: "M5", label: "Pricing" },
 ];
+
+const SORTS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "kpi_desc", label: "Headline, high to low" },
+  { value: "kpi_asc", label: "Headline, low to high" },
+];
+
+const PAGE_SIZES = [25, 50, 100, 200];
 
 const HEADLINE_LABELS: Record<string, string> = {
   M1: "Total room-nights",
@@ -66,39 +67,110 @@ function monthParamLabel(value: unknown): string {
   return typeof value === "number" ? monthLabel(value) : "—";
 }
 
-function summarizeParams(modelId: string, p: Record<string, unknown>): string {
-  const hotel = typeof p.hotel === "string" ? p.hotel : "";
+/** The recorded inputs as short, readable facts (first one is the hotel). */
+function paramFacts(modelId: string, p: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  if (typeof p.hotel === "string") out.push(p.hotel);
+  const n = (v: unknown) => Number(v);
   switch (modelId) {
     case "M1":
-      return `${hotel} · ${String(p.horizon ?? "?")}-night horizon · ${methodLabel(
-        String(p.method ?? "auto"),
-      )}`;
+      out.push(`${String(p.horizon ?? "?")} nights ahead`);
+      out.push(`${methodLabel(String(p.method ?? "auto"))} method`.replace("Auto (backtest winner) method", "Best method"));
+      break;
     case "M2":
-      return `${hotel} · ${formatDate(p.arrival_date as string)} · ${String(
-        p.rooms,
-      )} rooms × ${String(p.nights)} nights @ ${formatEuro(Number(p.rate))}`;
+      out.push(formatDate(p.arrival_date as string));
+      out.push(`${String(p.rooms)} rooms × ${String(p.nights)} nights`);
+      out.push(`${formatEuro(n(p.rate))} per night`);
+      break;
     case "M3": {
       const offers = Array.isArray(p.offers) ? p.offers.length : 0;
-      return `${hotel} · ${formatDate(p.start_date as string)} → ${formatDate(
-        p.end_date as string,
-      )} · ${offers} offer${offers === 1 ? "" : "s"}`;
+      out.push(`${formatDate(p.start_date as string)} – ${formatDate(p.end_date as string)}`);
+      out.push(`${offers} offer${offers === 1 ? "" : "s"}`);
+      break;
     }
     case "M4":
-      return `${hotel} · ${monthParamLabel(p.month)} · cut-off ${String(
-        p.cutoff ?? 7,
-      )} days · walk cost ×${String(p.walk_cost_multiple ?? 1.5)}${
-        p.showup_override != null
-          ? ` · show-up ${(Number(p.showup_override) * 100).toFixed(1)}%`
-          : ""
-      }`;
+      out.push(monthParamLabel(p.month));
+      out.push(`decided ${String(p.cutoff ?? 7)} days ahead`);
+      out.push(`walk cost ×${String(p.walk_cost_multiple ?? 1.5)}`);
+      if (p.showup_override != null)
+        out.push(`show-up ${(n(p.showup_override) * 100).toFixed(1)}%`);
+      break;
     case "M5":
-      return `${hotel} · ${monthParamLabel(p.month)} · sensitivity ${String(
-        p.elasticity ?? -0.8,
-      )} · uplift +${Math.round(Number(p.target_uplift ?? 0.2) * 100)}%`;
-    default:
-      return hotel;
+      out.push(monthParamLabel(p.month));
+      out.push(`sensitivity ${String(p.elasticity ?? -0.8)}`);
+      out.push(`target +${Math.round(n(p.target_uplift ?? 0.2) * 100)}%`);
+      break;
   }
+  return out;
 }
+
+function Facts({ modelId, params }: { modelId: string; params: Record<string, unknown> }) {
+  const facts = paramFacts(modelId, params);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {facts.map((f, i) => (
+        <span
+          key={`${f}-${i}`}
+          className={cn(
+            "rounded-md px-1.5 py-0.5 text-[11.5px] leading-tight",
+            i === 0
+              ? "bg-primary/10 font-semibold text-primary-ink"
+              : "bg-muted text-foreground/80",
+          )}
+        >
+          {f}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const HEADLINE_SUB: Record<string, string> = {
+  M1: "room-nights forecast",
+  M2: "vs keeping the rooms",
+  M3: "revenue from the window",
+  M4: "bookings to accept",
+  M5: "needed to hit the target",
+};
+
+function Headline({ modelId, value }: { modelId: string; value: number | null }) {
+  if (value == null) {
+    return (
+      <div className="text-right">
+        <span className="text-[13px] font-medium text-muted-foreground">Not reachable</span>
+        <span className="block text-[11px] text-muted-foreground">no price hits the target</span>
+      </div>
+    );
+  }
+  const big =
+    modelId === "M1" ? formatNumber(value)
+    : modelId === "M2" ? formatSignedEuro(value)
+    : modelId === "M3" ? formatEuro(value)
+    : modelId === "M4" ? formatNumber(value)
+    : formatEuro(value, { decimals: 2 });
+  const tone =
+    modelId === "M2" ? (value >= 0 ? "text-up-ink" : "text-down-ink") : "text-foreground";
+  return (
+    <div className="text-right">
+      <span className={cn("text-[15px] font-semibold tabular-nums", tone)}>{big}</span>
+      <span className="block text-[11px] text-muted-foreground">
+        {modelId === "M2"
+          ? value >= 0
+            ? "better than keeping the rooms"
+            : "worse than keeping the rooms"
+          : HEADLINE_SUB[modelId]}
+      </span>
+    </div>
+  );
+}
+
+const MODEL_DOT: Record<string, string> = {
+  M1: "bg-sky-500",
+  M2: "bg-violet-500",
+  M3: "bg-emerald-500",
+  M4: "bg-amber-500",
+  M5: "bg-rose-500",
+};
 
 function formatHeadline(modelId: string, value: number | null): string {
   if (value == null) return "—";
@@ -129,7 +201,7 @@ const PARAM_LABELS: Record<string, string> = {
   p_H: "Non-group rate (€)",
   mu: "Forecast demand (rooms)",
   sigma: "Forecast swing (rooms)",
-  cutoff: "Decision lead (days)",
+  cutoff: "Days ahead of arrival",
   walk_cost_multiple: "Walk-cost multiple",
   showup_override: "Show-up override",
   elasticity: "Price sensitivity",
@@ -274,12 +346,116 @@ function runKey(run: RunRecord, index: number): string {
     : `fallback-${run.model_id}-${run.run_at}-${index}`;
 }
 
+function FilterSelect({
+  value,
+  options,
+  onChange,
+  label,
+  width = "w-[200px]",
+}: {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+  label: string;
+  width?: string;
+}) {
+  return (
+    <Select
+      value={value}
+      items={Object.fromEntries(options.map((o) => [o.value, o.label]))}
+      onValueChange={(v) => onChange(v ?? options[0].value)}
+    >
+      <SelectTrigger className={width} aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Inputs as one quiet line: the hotel first, the rest separated by dots. */
+function FactLine({ modelId, params }: { modelId: string; params: Record<string, unknown> }) {
+  const [first, ...rest] = paramFacts(modelId, params);
+  return (
+    <p className="text-[13px] leading-snug text-muted-foreground">
+      <b className="font-semibold text-foreground">{first}</b>
+      {rest.map((f, i) => (
+        <span key={`${f}-${i}`}>
+          <span aria-hidden="true" className="mx-1.5 text-muted-foreground/50">
+            ·
+          </span>
+          {f}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+interface RunGroup {
+  key: string;
+  run: RunRecord;
+  /** Back-to-back runs with exactly the same inputs and result. */
+  count: number;
+}
+
+/** Fold neighbouring runs that repeat the same question and answer — the
+    screens re-run on every edit, so the same call often appears several times. */
+function collapse(runs: RunRecord[]): RunGroup[] {
+  const out: RunGroup[] = [];
+  runs.forEach((run, i) => {
+    const prev = out[out.length - 1];
+    if (
+      prev &&
+      prev.run.model_id === run.model_id &&
+      prev.run.headline_kpi === run.headline_kpi &&
+      JSON.stringify(prev.run.params) === JSON.stringify(run.params)
+    ) {
+      prev.count += 1;
+      return;
+    }
+    out.push({ key: runKey(run, i), run, count: 1 });
+  });
+  return out;
+}
+
+const DAY = new Intl.DateTimeFormat("en", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+function dayLabel(runAt: string): string {
+  const d = new Date(runAt.replace(" ", "T").slice(0, 19));
+  if (Number.isNaN(d.getTime())) return runAt.slice(0, 10);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date()) - day(d)) / 86_400_000);
+  const base = DAY.format(d);
+  return diff === 0 ? `Today · ${base}` : diff === 1 ? `Yesterday · ${base}` : base;
+}
+
+function timeOf(runAt: string): string {
+  const d = new Date(runAt.replace(" ", "T").slice(0, 19));
+  return Number.isNaN(d.getTime())
+    ? runAt
+    : new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+}
+
 export default function HistoryPage() {
   const [runs, setRuns] = useState<RunRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modelFilter, setModelFilter] = useState("all");
-  const [includeTests, setIncludeTests] = useState(false);
+  const [sort, setSort] = useState<NonNullable<RunQuery["sort"]>>("newest");
+  const [pageSize, setPageSize] = useState(50);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -290,13 +466,16 @@ export default function HistoryPage() {
       setLoading(true);
       setError(null);
       try {
-        const data = await fetchRuns(
-          modelFilter === "all" ? undefined : modelFilter,
-          50,
-          includeTests,
-        );
+        const data = await fetchRuns({
+          modelId: modelFilter === "all" ? undefined : modelFilter,
+          limit: pageSize,
+          offset: page * pageSize,
+          source: "mine",   // runs made from the screens; scripts/tests are not history
+          sort,
+        });
         if (cancelled) return;
-        setRuns(data);
+        setRuns(data.runs);
+        setTotal(data.total);
         setLoading(false);
       } catch (err: unknown) {
         if (cancelled) return;
@@ -309,7 +488,21 @@ export default function HistoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [modelFilter, includeTests, refreshKey]);
+  }, [modelFilter, sort, pageSize, page, refreshKey]);
+
+  /* Coming back to the tab (e.g. after running something on another screen)
+     reloads the list, so new runs show without pressing Refresh. */
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setRefreshKey((k) => k + 1);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, []);
 
   /* Drop selections whose run_id disappeared after a refresh. */
   useEffect(() => {
@@ -335,6 +528,20 @@ export default function HistoryPage() {
     });
   };
 
+  const groups = useMemo(() => collapse(runs), [runs]);
+  const byDay = sort === "newest" || sort === "oldest";
+  const sections = useMemo(() => {
+    if (!byDay) return [{ label: null as string | null, items: groups }];
+    const out: { label: string | null; items: RunGroup[] }[] = [];
+    for (const g of groups) {
+      const label = dayLabel(g.run.run_at);
+      const last = out[out.length - 1];
+      if (last && last.label === label) last.items.push(g);
+      else out.push({ label, items: [g] });
+    }
+    return out;
+  }, [groups, byDay]);
+
   const selectedRuns = useMemo(() => {
     return runs.filter((run, index) => selected.has(runKey(run, index)));
   }, [selected, runs]);
@@ -343,20 +550,13 @@ export default function HistoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Run history"
-        subtitle={runs.length > 0 ? `latest ${runs.length} runs` : undefined}
+        subtitle={
+          total > 0
+            ? `${total.toLocaleString()} runs`
+            : undefined
+        }
         actions={
           <>
-            <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground">
-              <Checkbox
-                checked={includeTests}
-                onCheckedChange={(v) => {
-                  setIncludeTests(v === true);
-                  setSelected(new Set());
-                }}
-                aria-label="Include test runs"
-              />
-              Include test runs
-            </label>
             <Select
               value={modelFilter}
               items={Object.fromEntries(
@@ -364,6 +564,7 @@ export default function HistoryPage() {
               )}
               onValueChange={(v) => {
                 setModelFilter(v ?? "all");
+                setPage(0);
                 setSelected(new Set());
               }}
             >
@@ -395,7 +596,7 @@ export default function HistoryPage() {
       {/* ── The run table ─────────────────────────────────────── */}
       <Card>
         <CardHeader>
-          <CardTitle>Scenario runs</CardTitle>
+          <CardTitle>Your runs</CardTitle>
           <CardAction>
             <span className="text-xs text-muted-foreground">
               Select two runs to compare
@@ -403,76 +604,154 @@ export default function HistoryPage() {
           </CardAction>
         </CardHeader>
         <CardContent>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <FilterSelect
+              label="Sort"
+              value={sort}
+              options={SORTS}
+              width="w-[190px]"
+              onChange={(v) => {
+                setSort(v as typeof sort);
+                setPage(0);
+                setSelected(new Set());
+              }}
+            />
+            <FilterSelect
+              label="Runs per page"
+              value={String(pageSize)}
+              options={PAGE_SIZES.map((n) => ({ value: String(n), label: `${n} per page` }))}
+              width="w-[140px]"
+              onChange={(v) => {
+                setPageSize(Number(v));
+                setPage(0);
+                setSelected(new Set());
+              }}
+            />
+          </div>
           {loading ? (
             <TableSkeleton rows={8} />
           ) : !error && runs.length === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">
-              No runs yet. Run a model from Forecast or Decision.
+              {modelFilter !== "all"
+                ? "No runs for this task yet."
+                : "No runs yet. Run a model from Forecast or Decision."}
             </p>
           ) : error && runs.length === 0 ? null : (
-            <Table scrollLabel="Run history table">
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8">
-                    <span className="sr-only">Compare</span>
-                  </TableHead>
-                  <TableHead className="hidden sm:table-cell">Run</TableHead>
-                  <TableHead>Model</TableHead>
-                  <TableHead className="hidden md:table-cell">Scenario</TableHead>
-                  <TableHead className="hidden lg:table-cell">Parameters</TableHead>
-                  <TableHead className="text-right">Headline KPI</TableHead>
-                  <TableHead className="hidden text-right sm:table-cell">Run at</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {runs.map((run, i) => {
-                  const key = runKey(run, i);
-                  return (
-                  <TableRow
-                    key={key}
-                    className={cn(selected.has(key) && "bg-accent/60")}
-                  >
-                    <TableCell>
-                      <Checkbox
-                        aria-label={`Select run ${run.run_id ?? i + 1} for comparison`}
-                        checked={selected.has(key)}
-                        onCheckedChange={() => toggleSelected(key)}
-                      />
-                    </TableCell>
-                    <TableCell className="hidden text-[12px] text-muted-foreground sm:table-cell">
-                      #{run.run_id ?? i + 1}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="cursor-default">
-                        {modelTask(run.model_id)}
-                      </Badge>
-                      <span className="mt-0.5 block text-[11px] tabular-nums text-muted-foreground sm:hidden">
-                        #{run.run_id ?? i + 1}
-                      </span>
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "hidden max-w-[180px] truncate md:table-cell",
-                        !run.scenario_name && "text-muted-foreground",
-                      )}
-                    >
-                      {run.scenario_name ?? "—"}
-                    </TableCell>
-                    <TableCell className="hidden max-w-md truncate text-[12px] text-muted-foreground lg:table-cell">
-                      {summarizeParams(run.model_id, run.params)}
-                    </TableCell>
-                    <TableCell className="text-right text-[13px] font-medium tabular-nums">
-                      {formatHeadline(run.model_id, run.headline_kpi)}
-                    </TableCell>
-                    <TableCell className="hidden text-right text-[12px] text-muted-foreground sm:table-cell">
-                      {formatDateTime(run.run_at)}
-                    </TableCell>
-                  </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <div className="overflow-hidden rounded-xl border">
+              <div className="hidden grid-cols-[28px_150px_170px_minmax(0,1fr)_200px] items-center gap-x-4 border-b bg-muted/40 px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground lg:grid">
+                <span aria-hidden="true" />
+                <span>{byDay ? "Time" : "Run at"}</span>
+                <span>Task</span>
+                <span>Inputs</span>
+                <span className="text-right">Result</span>
+              </div>
+              {sections.map((section, si) => (
+                <div key={section.label ?? `flat-${si}`}>
+                  {section.label ? (
+                    <div className="flex items-baseline justify-between gap-3 border-b bg-muted/20 px-4 py-2">
+                      <p className="text-[13px] font-semibold text-foreground">{section.label}</p>
+                      <p className="text-xs tabular-nums text-muted-foreground">
+                        {section.items.reduce((n, g) => n + g.count, 0)} runs
+                      </p>
+                    </div>
+                  ) : null}
+                  {section.items.map((g) => {
+                    const run = g.run;
+                    const key = g.key;
+                    const on = selected.has(key);
+                    return (
+                      <div
+                        key={key}
+                        className={cn(
+                          "grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 border-b px-4 py-3 transition-colors last:border-b-0 lg:grid-cols-[28px_150px_170px_minmax(0,1fr)_200px]",
+                          on ? "bg-primary/[0.06]" : "hover:bg-muted/40",
+                        )}
+                      >
+                        <Checkbox
+                          aria-label={`Select run ${run.run_id ?? ""} for comparison`}
+                          checked={on}
+                          onCheckedChange={() => toggleSelected(key)}
+                          className="mt-0.5"
+                        />
+                        <div className="order-3 col-span-2 col-start-2 flex items-baseline gap-2 lg:order-none lg:col-span-1 lg:col-start-auto">
+                          <span className="text-[13px] font-semibold tabular-nums text-foreground">
+                            {byDay ? timeOf(run.run_at) : formatDateTime(run.run_at)}
+                          </span>
+                          <span className="text-[11px] tabular-nums text-muted-foreground">
+                            #{run.run_id ?? "—"}
+                          </span>
+                          {g.count > 1 ? (
+                            <span
+                              className="rounded-full bg-muted px-1.5 py-px text-[11px] font-medium tabular-nums text-muted-foreground"
+                              title={`${g.count} identical runs in a row`}
+                            >
+                              ×{g.count}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="order-1 min-w-0 lg:order-none">
+                          <span className="inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-medium text-foreground">
+                            <span
+                              className={cn("size-2 rounded-full", MODEL_DOT[run.model_id] ?? "bg-muted-foreground")}
+                              aria-hidden="true"
+                            />
+                            {modelTask(run.model_id)}
+                          </span>
+                          <div className="mt-1 lg:hidden">
+                            <FactLine modelId={run.model_id} params={run.params} />
+                          </div>
+                        </div>
+                        <div className="hidden min-w-0 lg:block">
+                          <FactLine modelId={run.model_id} params={run.params} />
+                        </div>
+                        <div className="order-2 lg:order-none">
+                          <Headline modelId={run.model_id} value={run.headline_kpi} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           )}
+          {total > 0 ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground">
+              <span>
+                Showing {(page * pageSize + 1).toLocaleString()}–
+                {Math.min(total, (page + 1) * pageSize).toLocaleString()} of{" "}
+                {total.toLocaleString()}
+              </span>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page === 0 || loading}
+                  onClick={() => {
+                    setPage((p) => p - 1);
+                    setSelected(new Set());
+                  }}
+                >
+                  <ChevronLeft className="size-3.5" />
+                  Newer
+                </Button>
+                <span className="px-2 tabular-nums">
+                  Page {page + 1} of {Math.max(1, Math.ceil(total / pageSize))}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={(page + 1) * pageSize >= total || loading}
+                  onClick={() => {
+                    setPage((p) => p + 1);
+                    setSelected(new Set());
+                  }}
+                >
+                  Older
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -534,11 +813,6 @@ export default function HistoryPage() {
                         className="border-l px-4 py-2.5"
                       >
                         {modelTask(run.model_id)}
-                        {run.scenario_name ? (
-                          <span className="block text-xs text-muted-foreground">
-                            {run.scenario_name}
-                          </span>
-                        ) : null}
                       </td>
                     ))}
                   </tr>
@@ -580,9 +854,9 @@ export default function HistoryPage() {
                     {selectedRuns.map((run, i) => (
                       <td
                         key={run.run_id ?? `p-${i}`}
-                        className="border-l px-4 py-2.5 text-xs text-muted-foreground"
+                        className="border-l px-4 py-2.5"
                       >
-                        {summarizeParams(run.model_id, run.params)}
+                        <Facts modelId={run.model_id} params={run.params} />
                       </td>
                     ))}
                   </tr>

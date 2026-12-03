@@ -236,8 +236,8 @@ export function M4ProfitCurve({
             stroke={chart.accent}
             strokeDasharray="5 4"
             label={{
-              value: `Estimated rooms ${formatNumber(capacity)}`,
-              position: "insideTopLeft",
+              value: `Capacity ${formatNumber(capacity)}`,
+              position: "insideBottomLeft",
               fill: chart.accent,
               fontSize: 10,
             }}

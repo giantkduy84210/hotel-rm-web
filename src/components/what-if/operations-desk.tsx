@@ -1,691 +1,534 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { fetchM3Context, fetchM3Latest, runM2, runM4 } from "@/lib/api";
+import { TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Stepper } from "@/components/what-if/fields";
+import { RateScale } from "@/components/what-if/m2-group-decision";
+import { AdornedInput } from "@/components/adorned-input";
+import { cn } from "cn";
+import {
+  fetchM2Defaults,
+  runM2,
+  runM4,
+} from "@/lib/api";
 import type {
+  Hotel,
   M2Result,
-  M3Context,
-  M3LatestPlan,
   M4Result,
 } from "@/lib/types";
-import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
-import { MONTHS } from "@/lib/months";
+import {
+  formatDateShort,
+  formatEuro,
+  formatNumber,
+  formatPercent,
+} from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
+import { useAnalytic } from "@/hooks/use-analytic";
+import { groupVerdict } from "@/lib/group-verdict";
+import { lastNight, stayRange } from "@/lib/stay";
 import { ErrorNote } from "@/components/error-note";
 import { StatCard, StatGrid } from "@/components/stat-card";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-
-const MONTH_ABBR = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-/** "2017-08-07" → "7 Aug" without going through a timezone. */
-function dayLabel(iso: string): string {
-  const [, m, d] = iso.split("-").map(Number);
-  return `${d} ${MONTH_ABBR[m - 1]}`;
-}
 
 /**
- * The operations desk applies the plan; it never re-optimises.
+ * The operations desk applies the models with their default assumptions.
  * Each card is written as the sentence the person at the desk needs:
  * take it / quote this number / stop at this limit.
  */
-export function OperationsDesk() {
+export function OperationsDesk({ hotels }: { hotels: Hotel[] }) {
   const { hotel } = useSelectedHotel();
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 text-[13px] leading-relaxed text-amber-900">
-        The desk <span className="font-medium">applies</span> the plan: the
-        floor comes from the allocation plan, the group line from the group
-        model, the limit from the overbooking model. Nothing is re-optimised
-        here.
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <GroupOfferCard hotel={hotel} />
+    <Tabs defaultValue="group">
+      <TabsList className="max-w-full overflow-x-auto">
+        <TabsTrigger value="group">Group offer</TabsTrigger>
+        <TabsTrigger value="arrival">Arrival night</TabsTrigger>
+      </TabsList>
+      <TabsContent value="group" className="mt-4">
+        <GroupOfferCard hotel={hotel} hotels={hotels} />
+      </TabsContent>
+      <TabsContent value="arrival" className="mt-4">
         <ArrivalNightCard hotel={hotel} />
-      </div>
+      </TabsContent>
+    </Tabs>
+  );
+}
 
-      <NightlyFloorCard hotel={hotel} />
+/** The decision, set apart: a small label, then the one line to act on. */
+function YourAnswer({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-primary/30 bg-primary/[0.06] px-5 py-4">
+      <p className="text-xs font-medium uppercase tracking-[0.14em] text-primary-ink">
+        Your answer
+      </p>
+      <p className="mt-1 text-xl font-semibold leading-snug text-foreground">
+        {children}
+      </p>
     </div>
   );
 }
 
 /* ── 1. a group offer at the desk ───────────────────────────── */
 
-function GroupOfferCard({ hotel }: { hotel: string }) {
-  const [arrival, setArrival] = useState("2017-08-15");
+/**
+ * A group phones in. Four facts from the call, one of three answers, and the
+ * sentence to say. The minimum rate is the group model's breakeven, set by the
+ * revenue manager's model; the desk only applies it.
+ */
+function GroupOfferCard({ hotel, hotels }: { hotel: string; hotels: Hotel[] }) {
+  const [arrival, setArrival] = useState("2017-08-31");
   const [nights, setNights] = useState(3);
   const [rooms, setRooms] = useState(25);
   const [rate, setRate] = useState(100);
+  const [pHInput, setPHInput] = useState("");
   const [result, setResult] = useState<M2Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [shownAbove, setShownAbove] = useState(false);
+
+  const capacity = hotels.find((h) => h.code === hotel)?.capacity ?? 187;
+  const roomCount = Math.min(capacity, Math.max(1, rooms));
+
+  // The individual-guest rate for the arrival month, to catch an offer that
+  // is already at or above it (the model only prices discounts).
+  const defaults = useAnalytic(
+    hotel,
+    hotel !== "",
+    useCallback((h: string) => fetchM2Defaults(h, arrival), [arrival]),
+  );
+  const pHOverride = Number(pHInput) > 0 ? Number(pHInput) : null;
+  const pH = pHOverride ?? defaults.data?.p_H ?? null;
+  const aboveIndividual = pH != null && rate >= pH;
+
+  // The model prices every night like the arrival night, so say when the stay
+  // leaves the arrival month or runs past the last night in the data.
+  const stay = stayRange(arrival, nights);
+  const end = lastNight(arrival, nights);
+  const beyondData = end != null && end > "2017-08-31";
+  const crossesMonth = end != null && end.slice(0, 7) !== arrival.slice(0, 7);
+  const stayWarning = beyondData
+    ? "This stay runs past the data, which ends on 31 Aug 2017."
+    : crossesMonth
+      ? "This stay crosses into another month."
+      : null;
+
+  // An answer belongs to the call it was asked for; while it is being
+  // refreshed the old one stays on screen, dimmed.
+  const callKey = `${hotel}|${arrival}|${nights}|${roomCount}|${rate}|${pHOverride ?? ""}`;
+  const [answeredKey, setAnsweredKey] = useState("");
+  const stale = loading || answeredKey !== callKey;
+  const requestId = useRef(0);
 
   async function check() {
-    setLoading(true);
     setError(null);
+    const mine = ++requestId.current;
+    if (aboveIndividual) {
+      setResult(null);
+      setShownAbove(true);
+      setAnsweredKey(callKey);
+      return;
+    }
+    setShownAbove(false);
+    setLoading(true);
     try {
-      setResult(
-        await runM2({
-          hotel,
-          arrival_date: arrival,
-          nights,
-          rooms,
-          rate,
-        }),
-      );
+      const data = await runM2({
+        hotel,
+        arrival_date: arrival,
+        nights,
+        rooms: roomCount,
+        rate,
+        ...(pHOverride != null ? { p_H: pHOverride } : {}),
+      });
+      if (mine !== requestId.current) return;
+      setResult(data);
+      setAnsweredKey(callKey);
     } catch (e) {
+      if (mine !== requestId.current) return;
+      setResult(null);
       setError(e instanceof Error ? e.message : "The model call failed.");
     } finally {
-      setLoading(false);
+      if (mine === requestId.current) setLoading(false);
     }
   }
 
-  const gap =
-    result != null ? Math.abs(result.p_L - result.breakeven_rate) : null;
+  // The answer follows the call (short delay while typing or dragging).
+  useEffect(() => {
+    if (hotel === "" || rate <= 0 || defaults.loading) return;
+    const timer = setTimeout(check, 600);
+    return () => clearTimeout(timer);
+    // check only reads the values in callKey and the individual rate
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callKey, defaults.loading, defaults.data]);
+
+  const verdict = result
+    ? groupVerdict(result.p_L, result.breakeven_rate, result.p_H)
+    : null;
+  const tone = {
+    take: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200",
+    decline: "border-red-300 bg-red-50 text-red-900 dark:bg-red-500/10 dark:text-red-200",
+  };
+  const cap = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
+  const tile = "flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Group offer</CardTitle>
-        <CardDescription>
-          What the block must pay per room-night to be worth more than the
-          rooms it takes.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="ops-arrival" className="text-xs">
-              Arrival
-            </Label>
-            <Input
-              id="ops-arrival"
-              type="date"
-              value={arrival}
-              onChange={(e) => setArrival(e.target.value)}
-              className="h-9"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ops-nights" className="text-xs">
-              Nights
-            </Label>
-            <Input
-              id="ops-nights"
-              type="number"
-              min={1}
-              max={30}
-              value={nights}
-              onChange={(e) => setNights(Math.max(1, Number(e.target.value) || 1))}
-              className="h-9"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ops-rooms" className="text-xs">
-              Rooms
-            </Label>
-            <Input
-              id="ops-rooms"
-              type="number"
-              min={1}
-              max={187}
-              value={rooms}
-              onChange={(e) => setRooms(Math.max(1, Number(e.target.value) || 1))}
-              className="h-9"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ops-rate" className="text-xs">
-              Offered € / room-night
-            </Label>
-            <Input
-              id="ops-rate"
-              type="number"
-              min={1}
-              step={0.01}
-              value={rate}
-              onChange={(e) => setRate(Number(e.target.value) || 0)}
-              className="h-9"
-            />
-          </div>
-        </div>
-
-        <Button onClick={check} disabled={loading || hotel === ""}>
-          {loading ? "Checking…" : "Check the offer"}
-        </Button>
-
-        {error ? <ErrorNote message={error} /> : null}
-
-        {result ? (
-          <div className="space-y-3">
-            <div
-              className={
-                result.accept
-                  ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5"
-                  : "rounded-lg border border-red-200 bg-red-50 px-3 py-2.5"
-              }
-            >
-              <p
-                className={
-                  result.accept
-                    ? "text-base font-semibold text-emerald-800"
-                    : "text-base font-semibold text-red-800"
-                }
-              >
-                {result.accept ? "Take the block" : "Counter or decline"}
-              </p>
-              <p className="mt-1 text-[13px] leading-relaxed text-foreground/80">
-                {result.accept
-                  ? `The block stays profitable down to ${formatEuro(result.breakeven_rate, { decimals: 2 })} per room-night; at ${formatEuro(result.p_L, { decimals: 2 })} it is above that line.`
-                  : `${formatEuro(result.p_L, { decimals: 2 })} is ${formatEuro(gap, { decimals: 2 })} below the line.`}
-              </p>
-              <p className="mt-2 text-[13px] font-medium text-foreground">
-                {result.accept
-                  ? "At the desk: accept it."
-                  : `At the desk: “We can do ${formatEuro(result.breakeven_rate, { decimals: 2 })} per room-night, not ${formatEuro(result.p_L, { decimals: 2 })}.”`}
-              </p>
-            </div>
-
-            <StatGrid cols={3}>
-              <StatCard
-                label="Breakeven rate"
-                value={formatEuro(result.breakeven_rate, { decimals: 2 })}
-                sub={`per room-night; ${formatEuro(result.breakeven_rate * result.nights, { decimals: 2 })} per room for ${result.nights} nights`}
-                dominant
-              />
-              <StatCard
-                label={result.accept ? "Better than holding" : "Worse than holding"}
-                value={formatEuro(Math.abs(result.delta_revenue), { decimals: 0 })}
-                sub={`over ${result.nights} nights`}
-                tone={result.accept ? "positive" : "negative"}
-              />
-              <StatCard
-                label="Non-group rate"
-                value={formatEuro(result.p_H, { decimals: 2 })}
-                sub={`${result.month_name} benchmark`}
-              />
-            </StatGrid>
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
-  );
-}
-
-/* ── 2. one request against the night's floor ───────────────── */
-
-function NightlyFloorCard({ hotel }: { hotel: string }) {
-  const [plan, setPlan] = useState<M3LatestPlan | null | undefined>(undefined);
-  const [context, setContext] = useState<M3Context | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [date, setDate] = useState("");
-  const [type, setType] = useState("");
-  const [rooms, setRooms] = useState(1);
-  const [rate, setRate] = useState<string>("");
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchM3Latest(hotel)
-      .then((p) => {
-        if (cancelled) return;
-        setPlan(p);
-        if (p && p.bid_prices.length > 0) {
-          const first = p.bid_prices[0];
-          setDate(first.date);
-          setType(first.room_type);
-        }
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        setLoadError(e instanceof Error ? e.message : "Could not load the plan.");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [hotel]);
-
-  // The forecast for the plan's nights explains why the floor sits where it
-  // does; it is context, not a second model call for the request itself.
-  useEffect(() => {
-    if (!plan?.window) return;
-    let cancelled = false;
-    fetchM3Context(hotel, plan.window[0], plan.window[1])
-      .then((c) => {
-        if (!cancelled) setContext(c);
-      })
-      .catch(() => {
-        /* context is explanatory only; the card works without it */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [hotel, plan]);
-
-  const dates = useMemo(
-    () => (plan ? [...new Set(plan.bid_prices.map((b) => b.date))] : []),
-    [plan],
-  );
-  const types = useMemo(
-    () =>
-      plan
-        ? [
-            ...new Set(
-              plan.bid_prices
-                .filter((b) => b.date === date)
-                .map((b) => b.room_type),
-            ),
-          ]
-        : [],
-    [plan, date],
-  );
-  const allTypes = useMemo(
-    () => (plan ? [...new Set(plan.bid_prices.map((b) => b.room_type))] : []),
-    [plan],
-  );
-  const floorByKey = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const b of plan?.bid_prices ?? []) {
-      map.set(`${b.date}|${b.room_type}`, b.bid_price);
-    }
-    return map;
-  }, [plan]);
-
-  // Derive the type instead of writing it back in an effect: after a plan
-  // change the previous type may not be priced on the chosen night.
-  const effectiveType = types.includes(type) ? type : (types[0] ?? "");
-  const floor = floorByKey.get(`${date}|${effectiveType}`) ?? null;
-
-  const offered = Number(rate);
-  const valid = rate !== "" && Number.isFinite(offered);
-  const perRoom = floor != null && valid ? offered - floor : null;
-  const total = perRoom != null ? perRoom * rooms : null;
-  const accept = perRoom != null ? perRoom >= 0 : null;
-
-  const ctxNight = context?.nights.find((n) => n.date === date) ?? null;
-  const capacity = context?.capacity ?? null;
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Check a request</CardTitle>
-        <CardDescription>
-          Answer the question at the desk: take this booking, or quote the
-          floor.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {loadError ? <ErrorNote message={loadError} /> : null}
-
-        {plan === undefined && !loadError ? (
-          <p className="text-sm text-muted-foreground">Loading the plan…</p>
-        ) : null}
-
-        {plan === null ? (
-          <p className="text-sm text-muted-foreground">
-            No allocation plan has been logged for {hotel} yet. Run{" "}
-            <span className="font-medium text-foreground">Allocation</span>{" "}
-            first — the floors come from that plan.
-          </p>
-        ) : null}
-
-        {plan ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="ops-night" className="text-xs">
-                  Night
-                </Label>
-                <Select value={date} onValueChange={(v) => setDate(v ?? "")}>
-                  <SelectTrigger id="ops-night" className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {dates.map((d) => (
-                      <SelectItem key={d} value={d}>
-                        {dayLabel(d)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ops-type" className="text-xs">
-                  Room type
-                </Label>
-                <Select
-                  value={effectiveType}
-                  onValueChange={(v) => setType(v ?? "")}
-                >
-                  <SelectTrigger id="ops-type" className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {types.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {t}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ops-rooms-request" className="text-xs">
-                  Rooms
-                </Label>
-                <Input
-                  id="ops-rooms-request"
-                  type="number"
+    <div className="space-y-4">
+      <Card>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 lg:grid-cols-[1.55fr_1fr_1.1fr]">
+            <div className={tile}>
+              <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="ops-arrival" className={cap}>
+                    Arrival
+                  </Label>
+                  <Input
+                    id="ops-arrival"
+                    type="date"
+                    min="2015-10-01"
+                    max={defaults.data?.max_arrival_date ?? "2017-08-31"}
+                    value={arrival}
+                    onChange={(e) => setArrival(e.target.value)}
+                    className="h-10 bg-background font-medium"
+                  />
+                </div>
+                <Stepper
+                  stacked
+                  id="ops-nights"
+                  label="Nights"
+                  unit="nights"
+                  value={nights}
                   min={1}
-                  max={187}
-                  value={rooms}
-                  onChange={(e) =>
-                    setRooms(Math.max(1, Number(e.target.value) || 1))
-                  }
-                  className="h-9"
+                  max={30}
+                  onChange={setNights}
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ops-offer" className="text-xs">
-                  Rate offered €
-                </Label>
-                <Input
-                  id="ops-offer"
-                  type="number"
-                  min={0}
-                  step={0.01}
-                  value={rate}
-                  onChange={(e) => setRate(e.target.value)}
-                  placeholder="per room-night"
-                  className="h-9"
-                />
-              </div>
+              {stay ? (
+                <p className="mt-auto flex items-baseline justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-[13px] tabular-nums">
+                  <span className="text-muted-foreground">Stay</span>
+                  <b className="font-semibold text-foreground">{stay}</b>
+                </p>
+              ) : null}
             </div>
 
-            {/* The answer comes first; the floor is the only number it needs. */}
-            <div
-              className={
-                accept == null
-                  ? "rounded-lg border bg-muted/40 px-4 py-3"
-                  : accept
-                    ? "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3"
-                    : "rounded-lg border border-red-200 bg-red-50 px-4 py-3"
-              }
-            >
-              {accept == null ? (
-                <>
-                  <p className="text-sm font-medium text-foreground">
-                    What is the guest offering?
-                  </p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-foreground/75">
-                    The floor for {dayLabel(date)}, type {effectiveType} is{" "}
-                    <span className="font-semibold text-foreground">
-                      {floor != null
-                        ? `${formatEuro(floor, { decimals: 2 })} per room-night`
-                        : "not priced that night"}
+            <div className={tile}>
+              <Stepper
+                stacked
+                id="ops-rooms"
+                label="Rooms"
+                unit="rooms"
+                value={rooms}
+                min={1}
+                max={capacity}
+                invalid={rooms !== roomCount}
+                onChange={setRooms}
+              />
+              <p className="mt-auto flex items-baseline justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-[13px] tabular-nums">
+                <span className="text-muted-foreground">
+                  {roomCount} × {nights}
+                </span>
+                <b className="whitespace-nowrap font-semibold text-foreground">
+                  {formatNumber(roomCount * nights)}&nbsp;room‑nights
+                </b>
+              </p>
+              {rooms !== roomCount ? (
+                <p className="text-xs font-medium text-amber-800">
+                  {hotel} has {capacity} rooms — checking {roomCount}.
+                </p>
+              ) : null}
+            </div>
+
+            <div className={tile}>
+              <Label htmlFor="ops-rate" className={cap}>
+                Offered rate per room per night
+              </Label>
+              <AdornedInput
+                id="ops-rate"
+                adornment="€"
+                type="number"
+                min={1}
+                step={1}
+                value={rate}
+                onChange={(e) => setRate(Number(e.target.value) || 0)}
+                className="[&_input]:h-10 [&_input]:bg-background [&_input]:text-base [&_input]:font-semibold"
+              />
+              {defaults.data ? (
+                <button
+                  type="button"
+                  onClick={() => setRate(Math.round(defaults.data!.p_H))}
+                  className="group/ind mt-auto flex items-center justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-left text-[13px] text-foreground transition-all hover:border-primary/50 hover:shadow-card active:scale-[0.98]"
+                >
+                  <span>
+                    Individual{" "}
+                    <b className="font-semibold tabular-nums">
+                      {formatEuro(defaults.data.p_H, { decimals: 0 })}
+                    </b>{" "}
+                    <span className="text-muted-foreground">
+                      in {defaults.data.month_name}
                     </span>
-                    . Enter the rate above to see whether to take it.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p
-                    className={
-                      accept
-                        ? "text-lg font-semibold text-emerald-800"
-                        : "text-lg font-semibold text-red-800"
-                    }
-                  >
-                    {accept ? "Take the booking" : "Too low — quote the floor"}
-                  </p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-foreground/80">
-                    {accept
-                      ? `${formatEuro(offered, { decimals: 2 })} is ${formatEuro(perRoom, { decimals: 2 })} above the floor${
-                          rooms > 1
-                            ? ` per room — ${formatEuro(total, { decimals: 2 })} in total`
-                            : ""
-                        }.`
-                      : `${formatEuro(offered, { decimals: 2 })} is ${formatEuro(perRoom != null ? -perRoom : null, { decimals: 2 })} below the floor.`}
-                  </p>
-                  <p className="mt-2 text-[13px] font-medium text-foreground">
-                    {accept
-                      ? "At the desk: accept it."
-                      : `At the desk: “The lowest we can do is ${formatEuro(floor, { decimals: 2 })} per room-night.”`}
-                  </p>
-                </>
-              )}
+                  </span>
+                  <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary-ink transition-colors group-hover/ind:bg-primary group-hover/ind:text-primary-foreground">
+                    Use
+                  </span>
+                </button>
+              ) : null}
             </div>
+          </div>
 
-            {ctxNight ? (
-              <p className="text-[12px] leading-relaxed text-muted-foreground">
-                Why this floor: the plan prices the night against forecast
-                demand — {formatNumber(ctxNight.demand_bound)} rooms sold
-                {capacity != null
-                  ? ` of ${formatNumber(capacity)} available`
-                  : ""}
-                . The fuller the house, the higher the floor.
+          <details className="w-fit min-w-[220px] rounded-lg border bg-muted/30">
+            <summary className="cursor-pointer select-none px-3 py-2.5 text-xs font-semibold text-foreground">
+              Advanced
+            </summary>
+            <div className="space-y-1.5 border-t px-3 py-3">
+              <Label htmlFor="ops-ph" className="text-xs">
+                Individual-guest rate (optional)
+              </Label>
+              <Input
+                id="ops-ph"
+                type="number"
+                min={1}
+                step={0.01}
+                placeholder={
+                  defaults.data
+                    ? `${defaults.data.p_H.toFixed(2)} (${defaults.data.month_name} average)`
+                    : ""
+                }
+                value={pHInput}
+                onChange={(e) => setPHInput(e.target.value)}
+                className="h-9"
+              />
+              <p className="text-[12px] text-muted-foreground">
+                Fill in only if the revenue manager gave you a different rate.
               </p>
-            ) : null}
+            </div>
+          </details>
 
-            <details className="rounded-lg border">
-              <summary className="cursor-pointer px-3 py-2 text-[12px] font-medium text-foreground select-none">
-                All floors in this plan (
-                {formatNumber(plan.bid_prices.length)} room-nights)
-                {plan.window
-                  ? ` · ${dayLabel(plan.window[0])} – ${dayLabel(plan.window[1])}`
-                  : ""}
-              </summary>
-              <div className="max-h-72 overflow-auto border-t">
-                <table className="w-full text-left text-[11px]">
-                  <thead className="sticky top-0 bg-muted/80 text-muted-foreground">
-                    <tr>
-                      <th className="px-2 py-1.5 font-medium">Night</th>
-                      {allTypes.map((t) => (
-                        <th
-                          key={t}
-                          className="px-2 py-1.5 text-right font-medium"
-                        >
-                          {t}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {dates.map((d) => (
-                      <tr key={d} className="border-t border-border/60">
-                        <td className="whitespace-nowrap px-2 py-1 tabular-nums">
-                          {dayLabel(d)}
-                        </td>
-                        {allTypes.map((t) => {
-                          const price = floorByKey.get(`${d}|${t}`);
-                          const selected = d === date && t === effectiveType;
-                          return (
-                            <td key={t} className="p-0 text-right">
-                              {price == null ? (
-                                <span className="block px-2 py-1 text-muted-foreground/50">
-                                  —
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setDate(d);
-                                    setType(t);
-                                  }}
-                                  aria-label={`Floor for ${dayLabel(d)}, type ${t}: ${formatEuro(price, { decimals: 2 })}`}
-                                  className={
-                                    selected
-                                      ? "block w-full bg-primary/10 px-2 py-1 text-right font-semibold tabular-nums text-primary-ink"
-                                      : "block w-full px-2 py-1 text-right tabular-nums hover:bg-muted"
-                                  }
-                                >
-                                  {formatEuro(price, { decimals: 0 })}
-                                </button>
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {stayWarning ? (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <p>
+                <span className="font-semibold">{stayWarning}</span> Every night
+                is priced like the arrival night.
+              </p>
+            </div>
+          ) : null}
+          {error ? <ErrorNote message={error} /> : null}
+        </CardContent>
+      </Card>
+
+      <Card className={cn("transition-opacity duration-300", stale && (result || shownAbove) && "opacity-60")}>
+        <CardContent>
+          {shownAbove && pH != null ? (
+            <div className="space-y-4">
+              <div className={`rounded-xl border px-5 py-4 ${tone.take}`}>
+                <p className="text-2xl font-semibold">Take the block</p>
+                <p className="mt-1 text-[14px] text-foreground/80">
+                  {formatEuro(rate, { decimals: 2 })} is{" "}
+                  {Math.abs(rate - pH) < 0.005 ? "equal to" : "above"} the
+                  individual-guest rate ({formatEuro(pH, { decimals: 2 })}).
+                </p>
               </div>
-              <p className="border-t px-3 py-2 text-[11px] text-muted-foreground">
-                Rounded to the euro in the grid. A floor is what the room is
-                expected to earn from a later guest; taking less means the room
-                was worth more unsold.
-              </p>
-            </details>
-          </>
-        ) : null}
-      </CardContent>
-    </Card>
+              <YourAnswer>Accept it.</YourAnswer>
+            </div>
+          ) : result && verdict ? (
+            <div className="space-y-4">
+              <div className={`rounded-xl border px-5 py-4 ${tone[verdict.kind]}`}>
+                <p className="text-2xl font-semibold">
+                  {verdict.kind === "take" ? "Take the block" : "Decline at this rate"}
+                </p>
+                <p className="mt-1 text-[14px] text-foreground/80">
+                  {formatEuro(result.p_L, { decimals: 2 })}{" "}
+                  {verdict.kind === "take" ? "clears" : "is below"} the minimum of{" "}
+                  {formatEuro(verdict.minimum, { decimals: 2 })}.
+                </p>
+              </div>
+
+              <RateScale
+                offered={rate > 0 ? rate : result.p_L}
+                minimum={verdict.minimum}
+                individual={result.p_H}
+                onChange={(n) => setRate(n)}
+              />
+
+              <YourAnswer>
+                {verdict.kind === "take"
+                  ? "Accept it."
+                  : `“For ${result.rooms} rooms we can offer ${formatEuro(verdict.ask, { decimals: 2 })} per room per night.”`}
+              </YourAnswer>
+              <StatGrid cols={2}>
+                <StatCard
+                  label="Lowest worth accepting"
+                  value={formatEuro(verdict.minimum, { decimals: 2 })}
+                  sub="per room per night"
+                  dominant
+                />
+                <StatCard
+                  label="They offered"
+                  value={formatEuro(result.p_L, { decimals: 2 })}
+                  sub={`individual guests pay ${formatEuro(result.p_H, { decimals: 2 })}${pHOverride != null ? " (your entry)" : ""}`}
+                />
+              </StatGrid>
+              <div className="rounded-lg bg-muted/40 px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
+                <p>
+                  <span className="font-medium text-foreground">
+                    Lowest worth accepting
+                  </span>{" "}
+                  is the rate at which the group earns the same as those rooms
+                  would from other guests.
+                </p>
+                <p>Assumes the group stays every night it books.</p>
+              </div>
+            </div>
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              Enter the call — the answer appears here.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
-/* ── 3. the arrival night: limit and walks ──────────────────── */
+/* ── 2. the arrival night: limit and walks ──────────────────── */
+
+function addIsoDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
 function ArrivalNightCard({ hotel }: { hotel: string }) {
-  const [month, setMonth] = useState(8);
-  const [cutoff, setCutoff] = useState(7);
+  /* "Today" is the last day of the data, as in the group card. The month and
+     the days ahead both follow from the arrival date, so the clerk enters one
+     thing instead of two numbers. */
+  const today = "2017-08-31";
+  const [arrival, setArrival] = useState(addIsoDays(today, 7));
+  const cutoff = Math.round(
+    (Date.parse(`${arrival}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) /
+      86_400_000,
+  );
+  const month = Number(arrival.slice(5, 7));
+  const validArrival = arrival.length === 10 && cutoff >= 1 && cutoff <= 30;
   const [result, setResult] = useState<M4Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const callKey = `${hotel}|${month}|${cutoff}`;
+  const [answeredKey, setAnsweredKey] = useState("");
+  const stale = loading || answeredKey !== callKey;
+  const requestId = useRef(0);
 
   async function check() {
     setLoading(true);
     setError(null);
+    const mine = ++requestId.current;
     try {
-      setResult(await runM4({ hotel, month, cutoff }));
+      const data = await runM4({ hotel, month, cutoff });
+      if (mine !== requestId.current) return;
+      setResult(data);
+      setAnsweredKey(callKey);
     } catch (e) {
+      if (mine !== requestId.current) return;
+      setResult(null);
       setError(e instanceof Error ? e.message : "The model call failed.");
     } finally {
-      setLoading(false);
+      if (mine === requestId.current) setLoading(false);
     }
   }
 
+  useEffect(() => {
+    if (hotel === "" || !validArrival) return;
+    const timer = setTimeout(check, 400);
+    return () => clearTimeout(timer);
+    // check only reads the values in callKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callKey, validArrival]);
+
+  const walks = result ? Number(result.expected_walks) : 0;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Arrival night</CardTitle>
-        <CardDescription>
-          How many bookings to take before walk risk costs more than the rooms
-          earn.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="ops-month" className="text-xs">
-              Month
-            </Label>
-            <Select
-              value={String(month)}
-              onValueChange={(v) => {
-                if (v != null) setMonth(Number(v));
-              }}
-            >
-              <SelectTrigger id="ops-month" className="h-9">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MONTHS.map((m) => (
-                  <SelectItem key={m.value} value={String(m.value)}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ops-cutoff" className="text-xs">
-              Days before arrival
-            </Label>
-            <Input
-              id="ops-cutoff"
-              type="number"
-              min={1}
-              max={30}
-              value={cutoff}
-              onChange={(e) =>
-                setCutoff(Math.min(30, Math.max(1, Number(e.target.value) || 1)))
-              }
-              className="h-9"
-            />
-          </div>
-        </div>
-
-        <Button onClick={check} disabled={loading || hotel === ""}>
-          {loading ? "Checking…" : "Check the night"}
-        </Button>
-
-        {error ? <ErrorNote message={error} /> : null}
-
-        {result ? (
-          <div className="space-y-3">
-            <div className="rounded-lg border bg-muted/40 px-4 py-3">
-              <p className="text-lg font-semibold text-foreground">
-                Take bookings up to {formatNumber(result.B_star)}
-              </p>
-              <p className="mt-1 text-[13px] leading-relaxed text-foreground/80">
-                That is {formatNumber(result.overbooking_level)} over the{" "}
-                {formatNumber(result.capacity)} rooms. If the house fills to
-                that limit, expect {formatNumber(result.expected_walks)} walked{" "}
-                {Number(result.expected_walks) === 1 ? "guest" : "guests"} —{" "}
-                {formatPercent(result.p_walk_at_least_one * 100, 1)} chance of
-                at least one — at{" "}
-                {formatEuro(result.walk_cost, { decimals: 2 })} each.
-              </p>
-              <p className="mt-2 text-[13px] font-medium text-foreground">
-                At the desk: stop at the limit; a walk is cheaper than an empty
-                room.
+    <div className="space-y-4">
+      <Card>
+        <CardContent className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-[minmax(240px,320px)_1fr]">
+            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
+              <Label htmlFor="ops-night" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Arrival night
+              </Label>
+              <Input
+                id="ops-night"
+                type="date"
+                min={addIsoDays(today, 1)}
+                max={addIsoDays(today, 30)}
+                value={arrival}
+                onChange={(e) => setArrival(e.target.value)}
+                className="h-10 bg-background font-medium"
+              />
+            </div>
+            <div className="flex items-center">
+              <p className="rounded-md border bg-background px-3 py-2 text-[13px] text-foreground">
+                {validArrival ? (
+                  <>
+                    Today is <b className="font-semibold">{formatDateShort(today)}</b>, so{" "}
+                    <b className="font-semibold tabular-nums">{cutoff}</b>{" "}
+                    {cutoff === 1 ? "day" : "days"} ahead.
+                  </>
+                ) : (
+                  "Pick a night within 30 days of today."
+                )}
               </p>
             </div>
-
-            <StatGrid cols={2}>
-              <StatCard
-                label="Booking limit"
-                value={`${formatNumber(result.B_star)} rooms`}
-                sub={`capacity ${formatNumber(result.capacity)} + ${formatNumber(result.overbooking_level)} overbooking`}
-              />
-              <StatCard
-                label="Walk risk at the limit"
-                value={formatPercent(result.p_walk_at_least_one * 100, 1)}
-                sub="at least one guest walked"
-              />
-              <StatCard
-                label="Expected walks"
-                value={formatNumber(result.expected_walks)}
-                sub="guests, if we sell to the limit"
-              />
-              <StatCard
-                label="Cost per walk"
-                value={formatEuro(result.walk_cost, { decimals: 2 })}
-                sub="rehousing the guest"
-              />
-            </StatGrid>
           </div>
-        ) : null}
-      </CardContent>
-    </Card>
+          {error ? <ErrorNote message={error} /> : null}
+        </CardContent>
+      </Card>
+
+      <Card className={cn("transition-opacity duration-300", stale && result && "opacity-60")}>
+        <CardContent>
+          {result ? (
+            <div className="space-y-4">
+              <div className="rounded-xl border bg-muted/40 px-5 py-4">
+                <p className="text-[13px] text-muted-foreground">
+                  Stop taking bookings at
+                </p>
+                <p className="mt-0.5 text-[56px] font-semibold leading-none tracking-tight tabular-nums text-primary">
+                  {formatNumber(result.B_star)}
+                </p>
+                <p className="mt-2 text-[14px] text-foreground/80">
+                  {formatNumber(result.overbooking_level)} more than the{" "}
+                  {formatNumber(result.capacity)} rooms.
+                </p>
+              </div>
+              <YourAnswer>
+                Sell up to {formatNumber(result.B_star)}, then stop.
+              </YourAnswer>
+              <StatGrid cols={3}>
+                <StatCard
+                  label="Chance of a walk"
+                  value={formatPercent(result.p_walk_at_least_one * 100, 1)}
+                  sub="at least one guest"
+                />
+                <StatCard
+                  label="Walks expected"
+                  value={formatNumber(walks, 2)}
+                  sub={walks === 1 ? "guest per night" : "guests per night"}
+                />
+                <StatCard
+                  label="Cost per walk"
+                  value={formatEuro(result.walk_cost, { decimals: 2 })}
+                  sub="compensation and goodwill"
+                />
+              </StatGrid>
+            </div>
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              Pick the arrival night — the answer appears here.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

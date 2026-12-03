@@ -236,3 +236,25 @@
     scrollbar-color: var(--border) transparent;
   }
 }
+
+/* Range slider thumb (what-if inputs) */
+.lux-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--color-card, #fff);
+  border: 2px solid var(--color-primary);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+  transition: transform 0.15s;
+}
+.lux-range:hover::-webkit-slider-thumb { transform: scale(1.15); }
+.lux-range:active::-webkit-slider-thumb { transform: scale(1.25); }
+.lux-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--color-card, #fff);
+  border: 2px solid var(--color-primary);
+}

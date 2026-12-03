@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Bar,
   BarChart,
@@ -39,6 +40,7 @@ function DayOfWeekTooltip({ active, payload }: RechartsTooltipProps) {
  */
 export function DayOfWeekChart({ data }: { data: DayOfWeekRow[] }) {
   const chart = useChartTheme();
+  const [active, setActive] = useState<number | null>(null);
   const avg =
     data.length > 0
       ? data.reduce((acc, r) => acc + r.avg_rooms, 0) / data.length
@@ -61,7 +63,25 @@ export function DayOfWeekChart({ data }: { data: DayOfWeekRow[] }) {
       ) : null}
       <div className="h-[300px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <BarChart
+            data={data}
+            margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+            onMouseMove={(st) => {
+              const i = Number(st?.activeTooltipIndex);
+              setActive(Number.isFinite(i) ? i : null);
+            }}
+            onMouseLeave={() => setActive(null)}
+          >
+            <defs>
+              <linearGradient id="dow-blue" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor={chart.primary} stopOpacity={1} />
+                <stop offset="100%" stopColor={chart.primary} stopOpacity={0.4} />
+              </linearGradient>
+              <linearGradient id="dow-amber" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor={chart.accent} stopOpacity={1} />
+                <stop offset="100%" stopColor={chart.accent} stopOpacity={0.45} />
+              </linearGradient>
+            </defs>
             <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
             <XAxis
               dataKey="day"
@@ -92,13 +112,17 @@ export function DayOfWeekChart({ data }: { data: DayOfWeekRow[] }) {
             <Bar
               dataKey="avg_rooms"
               name="Avg rooms sold"
-              radius={[1, 1, 0, 0]}
+              radius={[6, 6, 0, 0]}
               maxBarSize={36}
+              animationDuration={900}
+              animationEasing="ease-out"
             >
-              {data.map((row) => (
+              {data.map((row, i) => (
                 <Cell
                   key={row.day}
-                  fill={WEEKEND.has(row.day) ? chart.accent : chart.primary}
+                  fill={WEEKEND.has(row.day) ? "url(#dow-amber)" : "url(#dow-blue)"}
+                  fillOpacity={active == null || active === i ? 1 : 0.35}
+                  style={{ transition: "fill-opacity .2s" }}
                 />
               ))}
             </Bar>

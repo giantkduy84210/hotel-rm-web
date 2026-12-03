@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { fetchHotels } from "@/lib/api";
 import type { Hotel } from "@/lib/types";
 import { M2GroupDecision } from "@/components/what-if/m2-group-decision";
@@ -9,9 +10,9 @@ import { M4Overbooking } from "@/components/what-if/m4-overbooking";
 import { M5Pricing } from "@/components/what-if/m5-pricing";
 import { OperationsDesk } from "@/components/what-if/operations-desk";
 import { PageHeader } from "@/components/page-header";
-import { ToggleGroup } from "@/components/olap/toggle-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSelectedHotel } from "@/hooks/use-hotel";
+import { useRole } from "@/hooks/use-role";
 
 const TABS = [
   { value: "m2", label: "Group decision", short: "Groups" },
@@ -20,15 +21,15 @@ const TABS = [
   { value: "m5", label: "Pricing", short: "Pricing" },
 ] as const;
 
-const ROLES = [
-  { value: "rm" as const, label: "Revenue manager" },
-  { value: "ops" as const, label: "Operations desk" },
-];
-
-export default function WhatIfPage() {
+function WhatIfContent() {
+  const params = useSearchParams();
+  const requested = params.get("tab");
+  const initialTab = TABS.some((t) => t.value === requested)
+    ? (requested as string)
+    : "m2";
   const { hotel } = useSelectedHotel();
   const [hotels, setHotels] = useState<Hotel[]>([]);
-  const [role, setRole] = useState<"rm" | "ops">("rm");
+  const { role } = useRole();
 
   useEffect(() => {
     fetchHotels()
@@ -45,19 +46,10 @@ export default function WhatIfPage() {
             ? "Set the policy — rates, group blocks, allocation, the booking limit"
             : "Apply the plan — counter-offers, tonight's floor, walk exposure"
         }
-        actions={
-          <ToggleGroup
-            options={ROLES}
-            value={role}
-            onChange={setRole}
-            ariaLabel="Who is using the screen"
-            className="w-auto"
-          />
-        }
       />
 
       {role === "rm" ? (
-        <Tabs defaultValue="m2">
+        <Tabs defaultValue={initialTab}>
           <TabsList className="max-w-full overflow-x-auto">
             {TABS.map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value} className="shrink-0">
@@ -76,8 +68,17 @@ export default function WhatIfPage() {
           ))}
         </Tabs>
       ) : (
-        <OperationsDesk key={hotel} />
+        <OperationsDesk key={hotel} hotels={hotels} />
       )}
     </div>
+  );
+}
+
+export default function WhatIfPage() {
+  // useSearchParams needs a Suspense boundary in the App Router
+  return (
+    <Suspense fallback={null}>
+      <WhatIfContent />
+    </Suspense>
   );
 }

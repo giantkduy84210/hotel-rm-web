@@ -96,7 +96,7 @@ export function OccupancyScatterChart({
   const averageLine = chart.isDark ? "#cbd5e1" : "#1e293b";
 
   return (
-    <div className="w-full">
+    <div key={year} className="w-full animate-in fade-in duration-500">
       {avg != null ? (
         <div className="mb-1.5 flex items-center justify-end gap-1.5 text-[11px] text-muted-foreground">
           <span
@@ -139,7 +139,10 @@ export function OccupancyScatterChart({
               axisLine={false}
               width={44}
             />
-            <Tooltip content={<OccupancyTooltip />} />
+            <Tooltip
+              content={<OccupancyTooltip />}
+              cursor={{ stroke: chart.axis, strokeDasharray: "3 3" }}
+            />
             {avg != null ? (
               <ReferenceLine
                 y={avg}
@@ -151,7 +154,8 @@ export function OccupancyScatterChart({
               name="Daily occupancy"
               data={rest}
               fill={chart.primary}
-              fillOpacity={0.55}
+              fillOpacity={0.6}
+              animationDuration={900}
             />
             {above.length > 0 ? (
               <Scatter
@@ -159,6 +163,7 @@ export function OccupancyScatterChart({
                 data={above}
                 fill={chart.accent}
                 fillOpacity={0.9}
+                animationDuration={1200}
               />
             ) : null}
           </ScatterChart>

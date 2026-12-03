@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Area,
   CartesianGrid,
@@ -13,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { useChartTheme } from "@/lib/charts";
+import { cn } from "cn";
 import { formatDate, formatDateShort, formatNumber } from "@/lib/format";
 import type { ForecastPoint } from "@/lib/types";
 import {
@@ -61,6 +62,7 @@ export function ForecastChart({
   history?: { date: string; rooms: number }[];
 }) {
   const chart = useChartTheme();
+  const [show, setShow] = useState({ actual: true, forecast: true, capacity: true });
 
   /* Merge actuals and forecast onto one X axis; dates are normalized to
      YYYY-MM-DD (occupancy dates arrive with a time suffix). The bridge
@@ -88,35 +90,35 @@ export function ForecastChart({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-4 pb-3 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="inline-block h-0.5 w-4 rounded-full"
-            style={{ backgroundColor: chart.axis }}
-          />
-          Actual
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="inline-block h-0.5 w-4 rounded-full"
-            style={{ backgroundColor: chart.primary }}
-          />
-          Forecast
-        </span>
-        {capacity ? (
-          <span className="flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="inline-block h-0.5 w-4 rounded-full opacity-70"
-              style={{
-                background: `repeating-linear-gradient(to right, ${chart.accent} 0 4px, transparent 4px 8px)`,
-              }}
-            />
-            Capacity
-          </span>
-        ) : null}
+      <div className="flex flex-wrap items-center gap-2 pb-3">
+        {(
+          [
+            { key: "actual", label: "Actual", color: chart.axis, on: true },
+            { key: "forecast", label: "Forecast", color: chart.primary, on: true },
+            { key: "capacity", label: "Capacity", color: chart.accent, on: Boolean(capacity) },
+          ] as const
+        )
+          .filter((c) => c.on)
+          .map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              aria-pressed={show[c.key]}
+              onClick={() => setShow((v) => ({ ...v, [c.key]: !v[c.key] }))}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-95",
+                show[c.key]
+                  ? "border-transparent bg-muted text-foreground"
+                  : "border-dashed text-muted-foreground line-through opacity-70",
+              )}
+            >
+              <span
+                className="size-2 rounded-full transition-transform"
+                style={{ backgroundColor: c.color, transform: show[c.key] ? "scale(1)" : "scale(0.5)" }}
+              />
+              {c.label}
+            </button>
+          ))}
       </div>
       <div className="h-[340px] w-full">
         <ResponsiveContainer width="100%" height="100%">
@@ -146,7 +148,16 @@ export function ForecastChart({
               axisLine={false}
               width={44}
             />
-            <Tooltip content={<ForecastTooltip />} />
+            <defs>
+              <linearGradient id="fc-grad" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor={chart.primary} stopOpacity={0.35} />
+                <stop offset="100%" stopColor={chart.primary} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <Tooltip
+              content={<ForecastTooltip />}
+              cursor={{ stroke: chart.axis, strokeDasharray: "3 3" }}
+            />
             {firstForecastDate ? (
               <ReferenceLine
                 x={firstForecastDate}
@@ -154,7 +165,7 @@ export function ForecastChart({
                 strokeDasharray="4 4"
               />
             ) : null}
-            {capacity ? (
+            {capacity && show.capacity ? (
               <ReferenceLine
                 y={capacity}
                 stroke={chart.accent}
@@ -167,37 +178,45 @@ export function ForecastChart({
                 }}
               />
             ) : null}
-            <Area
-              type="monotone"
-              dataKey="actual"
-              name="Actual rooms"
-              stroke={chart.axis}
-              strokeWidth={1.5}
-              fill="none"
-              dot={false}
-              activeDot={{ r: 3, fill: chart.axis }}
-            />
-            <Area
-              type="monotone"
-              dataKey="forecast"
-              name="Forecast rooms"
-              stroke={chart.primary}
-              strokeWidth={2}
-              fill={chart.primary}
-              fillOpacity={0.07}
-              dot={false}
-              activeDot={{ r: 3, fill: chart.accent, stroke: chart.surface, strokeWidth: 1.5 }}
-            />
-            <Line
-              type="monotone"
-              dataKey="bridge"
-              name="Join"
-              stroke={chart.primary}
-              strokeWidth={2}
-              dot={false}
-              activeDot={false}
-              isAnimationActive={false}
-            />
+            {show.actual ? (
+              <Area
+                type="monotone"
+                dataKey="actual"
+                name="Actual rooms"
+                stroke={chart.axis}
+                strokeWidth={1.75}
+                fill="none"
+                dot={false}
+                activeDot={{ r: 4, fill: chart.axis, stroke: chart.surface, strokeWidth: 2 }}
+                animationDuration={900}
+              />
+            ) : null}
+            {show.forecast ? (
+              <Area
+                type="monotone"
+                dataKey="forecast"
+                name="Forecast rooms"
+                stroke={chart.primary}
+                strokeWidth={2.5}
+                fill="url(#fc-grad)"
+                dot={false}
+                activeDot={{ r: 5, fill: chart.accent, stroke: chart.surface, strokeWidth: 2 }}
+                animationDuration={1400}
+                style={{ filter: "drop-shadow(0 3px 5px rgba(74,125,255,.35))" }}
+              />
+            ) : null}
+            {show.forecast ? (
+              <Line
+                type="monotone"
+                dataKey="bridge"
+                name="Join"
+                stroke={chart.primary}
+                strokeWidth={2.5}
+                dot={false}
+                activeDot={false}
+                isAnimationActive={false}
+              />
+            ) : null}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

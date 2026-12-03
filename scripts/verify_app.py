@@ -208,6 +208,7 @@ def verify_web(api_refs: dict) -> None:
         # -- dashboard: canonical KPI figures + non-degenerate charts ------
         page.goto(WEB + "/", wait_until="domcontentloaded")
         page.wait_for_selector("text=RevPAR", timeout=60_000)
+        page.wait_for_selector("text=€77.71", timeout=15_000)   # figures count up first
         text = page.inner_text("body")
         c = CANONICAL["dashboard_h1"]
         check("dashboard shows canonical KPI figures",
@@ -226,9 +227,15 @@ def verify_web(api_refs: dict) -> None:
 
         # -- what-if M2: interface run agrees with the API ------------------
         m2 = api_refs["m2"]
-        verdict = ("Accept this group" if m2["accept"] else "Reject this group")
+        verdict = ("Accept this group" if m2["accept"] else "Reject at this rate")
         page.goto(WEB + "/what-if", wait_until="domcontentloaded")
-        page.get_by_role("button", name="Evaluate this group").click()
+        # the screen opens on the last day of the data; the canonical request
+        # (the golden number) arrives on 15 August 2016
+        page.wait_for_selector("#m2-arrival")
+        page.wait_for_timeout(2000)      # let the page hydrate before typing
+        page.fill("#m2-arrival", "2016-08-15")
+        page.wait_for_timeout(500)
+        # the group is evaluated by itself after a short pause
         page.wait_for_selector(f"text={verdict}", timeout=120_000)
         text = page.inner_text("body")
         expected_delta = f"€{abs(m2['delta_revenue']):,.0f}"     # -€1,017 -> €1,017 in prose
@@ -243,8 +250,9 @@ def verify_web(api_refs: dict) -> None:
         # -- forecast: interface run agrees with the API ---------------------
         m1 = api_refs["m1"]
         page.goto(WEB + "/forecast", wait_until="domcontentloaded")
-        page.get_by_role("button", name="Run forecast").click()
+        # the forecast runs by itself when the page opens
         page.wait_for_selector("text=Total room-nights", timeout=120_000)
+        page.wait_for_selector(f"text={m1['total_rooms']:,.0f}", timeout=15_000)
         text = page.inner_text("body")
         expected_total = f"{m1['total_rooms']:,.0f}"              # 4,827
         ok, detail = chart_sizes_ok(page)

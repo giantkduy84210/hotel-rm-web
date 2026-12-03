@@ -1,15 +1,17 @@
 "use client";
 
+import { useState } from "react";
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { useChartTheme } from "@/lib/charts";
+import { cn } from "cn";
 import { formatNumber, methodLabel } from "@/lib/format";
 import type { BacktestMetric } from "@/lib/types";
 import {
@@ -39,8 +41,8 @@ function BacktestTooltip({ active, payload, label }: RechartsTooltipProps) {
 }
 
 /**
- * Backtest error profile — one line per method across the three
- * room-scaled metrics. WAPE is scale-free and gets its own table below.
+ * Backtest error profile — grouped bars: for each room-scaled metric, one bar
+ * per method (shorter is better). WAPE is scale-free and gets its own table below.
  */
 export function BacktestChart({
   data,
@@ -50,6 +52,7 @@ export function BacktestChart({
   winner?: string;
 }) {
   const chart = useChartTheme();
+  const [focus, setFocus] = useState<string | null>(null);
   const rows = METRICS.map((metric) => {
     const row: Record<string, string | number> = { metric: metric.label };
     for (const r of data) row[r.method] = r[metric.key];
@@ -77,34 +80,47 @@ export function BacktestChart({
 
   return (
     <div className="w-full">
-      <div className="flex flex-wrap items-center gap-4 pb-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 pb-2" onMouseLeave={() => setFocus(null)}>
         {data.map((row, i) => {
           const color = colorFor(row.method, i);
           const isWinner = row.method === winner;
           return (
-            <span key={row.method} className="flex items-center gap-1.5">
+            <button
+              key={row.method}
+              type="button"
+              onMouseEnter={() => setFocus(row.method)}
+              onFocus={() => setFocus(row.method)}
+              onBlur={() => setFocus(null)}
+              className={cn(
+                "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-all active:scale-95",
+                focus === row.method ? "border-primary/50 bg-muted shadow-sm" : "border-transparent bg-muted/60",
+                focus != null && focus !== row.method && "opacity-50",
+              )}
+            >
               <span
                 aria-hidden="true"
-                className="inline-block h-0.5 w-4 rounded-full"
+                className="inline-block size-2.5 rounded-sm"
                 style={{ backgroundColor: color }}
               />
-              <span className={isWinner ? "font-medium text-foreground" : undefined}>
+              <span className={isWinner ? "font-medium text-foreground" : "text-muted-foreground"}>
                 {methodLabel(row.method)}
               </span>
               {isWinner ? (
-                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                  BEST
+                <span className="rounded-full border border-amber-400/60 px-1.5 py-px text-[9px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
+                  Best
                 </span>
               ) : null}
-            </span>
+            </button>
           );
         })}
       </div>
       <div className="h-[260px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart
+          <BarChart
             data={rows}
             margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+            barCategoryGap="22%"
+            barGap={3}
           >
             <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
             <XAxis
@@ -122,26 +138,28 @@ export function BacktestChart({
               axisLine={false}
               width={44}
             />
-            <Tooltip content={<BacktestTooltip />} />
+            <Tooltip
+              content={<BacktestTooltip />}
+              cursor={{ fill: chart.grid, fillOpacity: 0.35 }}
+            />
             {ordered.map((row) => {
               const rank = data.findIndex((r) => r.method === row.method);
               const color = colorFor(row.method, rank);
-              const isWinner = row.method === winner;
               return (
-                <Line
+                <Bar
                   key={row.method}
-                  type="monotone"
                   dataKey={row.method}
                   name={methodLabel(row.method)}
-                  stroke={color}
-                  strokeWidth={isWinner ? 2.5 : 1.75}
-                  dot={{ r: 3, fill: color, stroke: chart.surface, strokeWidth: 1.5 }}
-                  activeDot={{ r: 4, fill: color, stroke: chart.surface, strokeWidth: 1.5 }}
-                  isAnimationActive={false}
+                  fill={color}
+                  fillOpacity={focus == null || focus === row.method ? 1 : 0.25}
+                  style={{ transition: "fill-opacity .2s" }}
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={36}
+                  animationDuration={900}
                 />
               );
             })}
-          </LineChart>
+          </BarChart>
         </ResponsiveContainer>
       </div>
     </div>

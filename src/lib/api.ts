@@ -14,13 +14,13 @@ import type {
   LeadTimeResponse,
   M1Params,
   M1Result,
+  M2Curve,
   M2Defaults,
   M2Params,
   M2Result,
   M3Params,
   M3Result,
   M3Context,
-  M3LatestPlan,
   M4Params,
   M4Result,
   M5Params,
@@ -198,15 +198,51 @@ export function fetchMonthlySummary(hotel: string): Promise<MonthlySummaryRespon
   );
 }
 
-export function fetchRuns(
-  modelId?: string,
-  limit = 50,
-  includeTests = false,
-): Promise<RunRecord[]> {
-  const qs = new URLSearchParams({ limit: String(limit) });
-  if (modelId) qs.set("model_id", modelId);
-  if (includeTests) qs.set("include_tests", "true");
-  return request<RunRecord[]>(`/api/runs?${qs.toString()}`);
+export interface RunQuery {
+  modelId?: string;
+  limit?: number;
+  offset?: number;
+  includeTests?: boolean;
+  source?: "all" | "mine" | "scenarios" | "probes";
+  sort?: "newest" | "oldest" | "kpi_desc" | "kpi_asc";
+  q?: string;
+}
+
+function runQueryString(o: RunQuery, paged: boolean): string {
+  const qs = new URLSearchParams();
+  if (o.modelId) qs.set("model_id", o.modelId);
+  if (o.includeTests) qs.set("include_tests", "true");
+  if (o.source && o.source !== "all") qs.set("source", o.source);
+  if (o.q) qs.set("q", o.q);
+  if (paged) {
+    qs.set("limit", String(o.limit ?? 50));
+    qs.set("offset", String(o.offset ?? 0));
+    qs.set("sort", o.sort ?? "newest");
+  }
+  return qs.toString();
+}
+
+export async function fetchRuns(
+  o: RunQuery,
+): Promise<{ runs: RunRecord[]; total: number }> {
+  const [runs, count] = await Promise.all([
+    request<RunRecord[]>(`/api/runs?${runQueryString(o, true)}`),
+    request<{ total: number }>(`/api/runs/count?${runQueryString(o, false)}`),
+  ]);
+  return { runs, total: count.total };
+}
+
+export async function traceMbmsRun(
+  modelId: string,
+  params: Record<string, unknown>,
+): Promise<import("@/lib/types").MbmsTrace> {
+  const res = await fetch(`${API_BASE}/api/mbms/trace/${modelId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ params }),
+  });
+  if (!res.ok) throw new Error(`Trace failed (${res.status})`);
+  return res.json();
 }
 
 export function fetchModelCatalog(): Promise<ModelCatalogEntry[]> {
@@ -250,6 +286,18 @@ export function fetchM2Defaults(
   );
 }
 
+export function fetchM2Curve(
+  hotel: string,
+  date: string,
+  pH?: number,
+): Promise<M2Curve> {
+  const qs = new URLSearchParams({ date });
+  if (pH != null) qs.set("p_H", String(pH));
+  return request<M2Curve>(
+    `/api/m2/curve/${encodeURIComponent(hotel)}?${qs.toString()}`,
+  );
+}
+
 export function runM2(params: M2Params): Promise<M2Result> {
   return runModel<M2Params, M2Result>("M2", params);
 }
@@ -267,16 +315,6 @@ export function fetchM3Context(
 
 export function runM3(params: M3Params): Promise<M3Result> {
   return runModel<M3Params, M3Result>("M3", params);
-}
-
-/** The last logged M3 plan, or null when no plan exists for the hotel. */
-export function fetchM3Latest(hotel: string): Promise<M3LatestPlan | null> {
-  return request<M3LatestPlan>(
-    `/api/m3/latest/${encodeURIComponent(hotel)}`,
-  ).catch((error: unknown) => {
-    if (error instanceof ApiError && error.status === 404) return null;
-    throw error;
-  });
 }
 
 export function runM4(params: M4Params): Promise<M4Result> {

@@ -178,6 +178,22 @@ export interface M2Defaults {
   max_arrival_date: string | null;
 }
 
+export interface M2CurvePoint {
+  rooms: number;
+  breakeven: number;
+}
+
+/** Breakeven group rate by group size (read-only, not a logged run). */
+export interface M2Curve {
+  hotel: string;
+  arrival_date: string;
+  capacity: number;
+  p_H: number;
+  mu: number;
+  sigma: number;
+  points: M2CurvePoint[];
+}
+
 export interface M3Offer {
   arrival: string;
   nights: number;
@@ -190,6 +206,8 @@ export interface M3OfferResult {
   offer: M3Offer;
   accepted: boolean;
   revenue: number;
+  /** Lowest per-night rate at which the whole offer is worth taking; null = impossible. */
+  min_rate?: number | null;
 }
 
 export interface M3BidPrice {
@@ -224,23 +242,6 @@ export interface M3ContextType {
   capacity: number;
   share: number;
   rates: { month: number; rate: number | null }[];
-}
-
-export interface M3LatestBid {
-  date: string;
-  room_type: string;
-  bid_price: number;
-}
-
-/** The last allocation plan logged for a hotel: the desk applies it. */
-export interface M3LatestPlan {
-  hotel: string;
-  run_at: string;
-  window: [string, string] | null;
-  optimal_revenue: number | null;
-  accepted_count: number;
-  offer_count: number;
-  bid_prices: M3LatestBid[];
 }
 
 export interface M3ContextNight {
@@ -398,6 +399,26 @@ export interface ModelCatalogEntry {
   limitations: string;
   method: string;
   version: string;
+  runs: number;
+  last_run: string | null;
+  how_it_works: string[];
+  plain_assumptions: string[];
+  plain_limits: string;
+}
+
+export interface MbmsTraceStep {
+  step: string;
+  status: "ok" | "failed";
+  detail: string;
+  ms: number;
+  data: Record<string, unknown>;
+}
+
+export interface MbmsTrace {
+  ok: boolean;
+  steps: MbmsTraceStep[];
+  headline_kpi: number | null;
+  error: string | null;
 }
 
 /* ── OLAP Explorer (star-schema operations) ─────────────────── */

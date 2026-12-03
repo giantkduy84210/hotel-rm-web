@@ -2,6 +2,7 @@
 
 import {
   Bar,
+  Cell,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -53,9 +54,14 @@ function RollupTooltip({
 export function OlapRollupChart({
   data,
   measure,
+  active = null,
+  onActive,
 }: {
   data: RollupRow[];
   measure: OlapMeasure;
+  /** Period currently highlighted (from the chart or the table). */
+  active?: string | null;
+  onActive?: (period: string | null) => void;
 }) {
   const chart = useChartTheme();
   const dense = data.length > 60;
@@ -63,7 +69,21 @@ export function OlapRollupChart({
   return (
     <div className="h-[360px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <ComposedChart
+          data={data}
+          margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+          onMouseMove={(st) => {
+            const i = Number(st?.activeTooltipIndex);
+            onActive?.(Number.isFinite(i) && data[i] ? data[i].period : null);
+          }}
+          onMouseLeave={() => onActive?.(null)}
+        >
+          <defs>
+            <linearGradient id="rollup-grad" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor={chart.primary} stopOpacity={1} />
+              <stop offset="100%" stopColor={chart.primary} stopOpacity={0.45} />
+            </linearGradient>
+          </defs>
           <CartesianGrid
             stroke={chart.grid}
             strokeDasharray="2 4"
@@ -97,17 +117,29 @@ export function OlapRollupChart({
               dataKey="value"
               name={olapMeasureLabel(measure)}
               stroke={chart.primary}
-              strokeWidth={1.5}
+              strokeWidth={1.75}
               dot={false}
+              activeDot={{ r: 4, fill: chart.accent, stroke: chart.surface, strokeWidth: 2 }}
+              animationDuration={900}
             />
           ) : (
             <Bar
               dataKey="value"
               name={olapMeasureLabel(measure)}
-              fill={chart.primary}
-              radius={[1, 1, 0, 0]}
+              fill="url(#rollup-grad)"
+              radius={[6, 6, 0, 0]}
               maxBarSize={26}
-            />
+              animationDuration={800}
+            >
+              {data.map((row) => (
+                <Cell
+                  key={row.period}
+                  fill={active === row.period ? chart.accent : "url(#rollup-grad)"}
+                  fillOpacity={active == null || active === row.period ? 1 : 0.4}
+                  style={{ transition: "fill-opacity .2s" }}
+                />
+              ))}
+            </Bar>
           )}
         </ComposedChart>
       </ResponsiveContainer>

@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import { Play, RefreshCw, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TriangleAlert } from "lucide-react";
+import { MiniStepper } from "@/components/what-if/fields";
+import { cn } from "cn";
 import { fetchMonthlySummary, fetchShowupRates, runM4 } from "@/lib/api";
 import type { Hotel, M4Params, M4Result } from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
@@ -11,11 +13,9 @@ import { useAnalytic } from "@/hooks/use-analytic";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
-import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton, StatGridSkeleton } from "@/components/loading";
 import { M4ProfitCurve } from "@/components/charts/m4-profit-curve";
 import { ToggleGroup } from "@/components/olap/toggle-group";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -54,10 +54,16 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
   const [walkCostMultiple, setWalkCostMultiple] = useState(1.5);
 
   const [lastRun, setLastRun] = useState<M4Result | null>(null);
-  const [lastRunParams, setLastRunParams] = useState<M4Params | null>(null);
+  const [, setLastRunParams] = useState<M4Params | null>(null);
 
   // Keep the old result visible when an input changes, but mark it stale.
   const result = lastRun;
+  /* With exactly C bookings nobody can be walked, so expected income is
+     r × C × p (E[show-ups] = C·p). The gain is what the extra bookings add. */
+  const gainVsNoOverbooking = result
+    ? result.expected_profit -
+      result.adr * result.capacity * result.showup_probability
+    : 0;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -86,21 +92,21 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
     [hotel, month, cutoff, walkCostMultiple],
   );
 
-  const inputsDirty =
-    lastRunParams != null &&
-    JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
-
+  const requestId = useRef(0);
   const run = () => {
     setRunning(true);
     setError(null);
+    const mine = ++requestId.current;
     const params = currentParams;
     runM4(params)
       .then((data) => {
+        if (mine !== requestId.current) return;
         setLastRun(data);
         setLastRunParams(params);
         setRunning(false);
       })
       .catch((err: unknown) => {
+        if (mine !== requestId.current) return;
         setError(err instanceof Error ? err.message : "Model run failed.");
         setLastRun(null);
         setLastRunParams(null);
@@ -108,276 +114,170 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
       });
   };
 
-  return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-      {/* ── Control panel ────────────────────────────────────────── */}
-      <Card className="h-fit">
-        <CardHeader>
-          <CardTitle>Overbooking setup</CardTitle>
-          <CardDescription>How many bookings should we accept?</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="space-y-2">
-            <Label htmlFor="m4-month">Month</Label>
-            <Select
-              value={String(month)}
-              items={Object.fromEntries(MONTHS.map((m) => [String(m.value), m.label]))}
-              onValueChange={(v) => {
-                if (v != null) setMonth(Number(v));
-              }}
-            >
-              <SelectTrigger
-                id="m4-month"
-                className="w-full"
-                aria-label="Month"
-              >
-                <SelectValue placeholder="Month" />
-              </SelectTrigger>
-              <SelectContent>
-                {MONTHS.map((m) => (
-                  <SelectItem key={m.value} value={String(m.value)}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {monthShowup?.showup_rate != null ? (
-              <p className="text-xs text-muted-foreground">
-                Show-up rate estimated from this month&apos;s booking history
-              </p>
-            ) : null}
-          </div>
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = setTimeout(run, 600);
+    return () => clearTimeout(timer);
+    // run only reads currentParams
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, currentParams]);
 
-          <div className="space-y-2 border-t pt-5">
-            <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="m4-cutoff" className="flex items-center gap-1.5">
-                Days before arrival
+  const fact = (label: string, value: string) => (
+    <div className="flex items-baseline justify-between gap-3 rounded-md border bg-background px-3 py-2">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <b className="text-[13px] font-semibold tabular-nums text-foreground">{value}</b>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      {/* ── The question ───────────────────────────────────────── */}
+      <Card>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr]">
+            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
+              <Label htmlFor="m4-month" className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">Month</Label>
+              <Select
+                value={String(month)}
+                items={Object.fromEntries(MONTHS.map((m) => [String(m.value), m.label]))}
+                onValueChange={(v) => {
+                  if (v != null) setMonth(Number(v));
+                }}
+              >
+                <SelectTrigger id="m4-month" className="h-10 w-full bg-background font-medium" aria-label="Month">
+                  <SelectValue placeholder="Month" />
+                </SelectTrigger>
+                <SelectContent>
+                  {MONTHS.map((m) => (
+                    <SelectItem key={m.value} value={String(m.value)}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
+              <Label className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Decide how many days ahead
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger
                       render={
                         <button
                           type="button"
-                          className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
+                          className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium normal-case leading-none text-muted-foreground"
                           aria-label="How the decision lead works"
                         >
                           i
                         </button>
                       }
                     />
-                    <TooltipContent
-                      side="top"
-                      className="max-w-[240px] text-xs leading-relaxed"
-                    >
-                      The booking limit is decided this many days before
-                      arrival; only bookings on the books by then count. 7 is
-                      the default, 7–30 the usual revision window; model limit
-                      1–30.
+                    <TooltipContent side="top" className="max-w-[260px] text-xs normal-case leading-relaxed">
+                      Today is this many days before the guests arrive. The limit is for a night in the chosen month, using how many guests with a booking at this point really showed up. Closer to arrival, fewer guests are missing, so the limit is lower.
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
               </Label>
-              <span className="flex items-center gap-1.5">
-                <input
-                  id="m4-cutoff"
-                  type="number"
-                  min={1}
-                  max={30}
-                  step={1}
-                  value={cutoff}
-                  onChange={(e) => {
-                    if (e.target.value === "") return;
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) {
-                      setCutoff(Math.min(30, Math.max(1, Math.round(v))));
-                    }
-                  }}
-                  aria-label="Days before arrival"
-                  className="h-8 w-16 rounded-lg border border-input bg-background px-2 text-right text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
-                />
+              <span className="flex items-center gap-2">
+                <MiniStepper label="Days ahead of arrival" value={cutoff} min={1} max={30} onChange={setCutoff} />
                 <span className="text-xs text-muted-foreground">days</span>
               </span>
             </div>
-          </div>
 
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1.5">
-              Cost of walking a guest
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger
+            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
+              <Label className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Cost of walking a guest
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger
                       render={
                         <button
                           type="button"
-                          className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
+                          className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium normal-case leading-none text-muted-foreground"
                           aria-label="What the walk cost covers"
                         >
                           i
                         </button>
                       }
-                  />
-                  <TooltipContent
-                    side="top"
-                    className="max-w-[240px] text-xs leading-relaxed"
-                  >
-                    Compensation and goodwill lost per walked guest, as a
-                    multiple of the month&apos;s average rate. Default 1.5×;
-                    model range 0.5–5.0; the literature treats the walk cost as
-                    subjective.
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </Label>
-            <div className="flex items-center gap-2">
-              <ToggleGroup
-                ariaLabel="Cost of walking a guest"
-                options={WALK_COST_PRESETS}
-                value={String(walkCostMultiple)}
-                onChange={(v) => setWalkCostMultiple(Number(v))}
-                className="min-w-0 flex-1"
-              />
-              <span className="flex shrink-0 items-center gap-1">
-                <span className="text-xs text-muted-foreground">×</span>
-                <input
-                  type="number"
-                  min={0.5}
-                  max={5}
-                  step={0.05}
-                  value={walkCostMultiple}
-                  onChange={(e) => {
-                    if (e.target.value === "") return;
-                    const v = Number(e.target.value);
-                    if (Number.isFinite(v)) {
-                      setWalkCostMultiple(
-                        Math.min(5, Math.max(0.5, Math.round(v * 100) / 100)),
-                      );
-                    }
-                  }}
-                  aria-label="Walk-cost multiple"
-                  className="h-8 w-14 rounded-lg border border-input bg-background px-2 text-right text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
+                    />
+                    <TooltipContent side="top" className="max-w-[260px] text-xs normal-case leading-relaxed">
+                      Compensation and goodwill per walked guest, as a multiple of the month&apos;s average rate. Default 1.5×.
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </Label>
+              <div className="flex items-center gap-2">
+                <ToggleGroup
+                  ariaLabel="Cost of walking a guest"
+                  options={WALK_COST_PRESETS}
+                  value={String(walkCostMultiple)}
+                  onChange={(v) => setWalkCostMultiple(Number(v))}
+                  className="min-w-0 flex-1 bg-background"
                 />
-              </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <span className="text-xs text-muted-foreground">×</span>
+                  <input
+                    type="number"
+                    min={0.5}
+                    max={5}
+                    step={0.05}
+                    value={walkCostMultiple}
+                    onChange={(e) => {
+                      if (e.target.value === "") return;
+                      const v = Number(e.target.value);
+                      if (Number.isFinite(v)) {
+                        setWalkCostMultiple(Math.min(5, Math.max(0.5, Math.round(v * 100) / 100)));
+                      }
+                    }}
+                    aria-label="Walk-cost multiple"
+                    className="h-9 w-16 rounded-md border border-input bg-background px-2 text-center text-[13px] font-semibold tabular-nums text-foreground outline-none focus-visible:border-primary"
+                  />
+                </span>
+              </div>
             </div>
-            {monthSummary?.avg_adr != null ? (
-              <div className="rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-xs text-muted-foreground">
-                    Walk-cost basis
-                  </span>
-                  <span className="text-sm font-semibold tabular-nums text-primary-ink">
-                    {String(walkCostMultiple)} ×{" "}
-                    {formatEuro(monthSummary.avg_adr, { decimals: 2 })}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {monthLabel(month)} average daily rate
-                </p>
-              </div>
-            ) : null}
           </div>
 
-          <div className="rounded-lg border bg-muted/30 p-3">
-            <p className="text-xs font-semibold text-foreground">
-              Model inputs
-            </p>
-            <dl className="mt-2.5 space-y-2 text-xs">
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">
-                  Rate used ({monthLabel(month)} ADR)
-                </dt>
-                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
-                  {rateUsed != null ? formatEuro(rateUsed, { decimals: 2 }) : "—"}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">
-                  Show-up rate ({cutoff} days out)
-                </dt>
-                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
-                  {monthShowup?.showup_rate != null
-                    ? formatPercent(monthShowup.showup_rate * 100, 1)
-                    : "—"}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">Capacity</dt>
-                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
-                  {hotelCapacity != null
-                    ? `${formatNumber(hotelCapacity)} rooms`
-                    : "—"}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">Walk cost per guest</dt>
-                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
-                  {walkCost != null ? formatEuro(walkCost, { decimals: 2 }) : "—"}
-                </dd>
-              </div>
-            </dl>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {fact(`Rate used (${monthLabel(month)} ADR)`, rateUsed != null ? formatEuro(rateUsed, { decimals: 2 }) : "—")}
+            {fact(`Show-up rate (${cutoff} days ahead)`, monthShowup?.showup_rate != null ? formatPercent(monthShowup.showup_rate * 100, 1) : "—")}
+            {fact("Capacity", hotelCapacity != null ? `${formatNumber(hotelCapacity)} rooms` : "—")}
+            {fact("Walk cost per guest", walkCost != null ? formatEuro(walkCost, { decimals: 2 }) : "—")}
           </div>
-
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={run}
-            disabled={running || !hydrated}
-          >
-            {running ? (
-              <RefreshCw className="size-4 animate-spin" />
-            ) : (
-              <Play className="size-4" />
-            )}
-            {running ? "Recommending…" : "Recommend a booking limit"}
-          </Button>
-
           {error ? <ErrorNote message={error} /> : null}
         </CardContent>
       </Card>
 
-      {/* ── Results ──────────────────────────────────────────────── */}
-      <div className="space-y-4">
-        {!result && !running ? (
-          <div className="rounded-xl border border-dashed bg-card p-6">
-            <p className="text-sm font-medium text-foreground">
-              No booking limit yet
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Pick a hotel and month, then press Recommend a booking limit.
-            </p>
-          </div>
-        ) : null}
-
-        {running ? (
+      {/* ── The answer ──────────────────────────────────────────── */}
+      <div className={cn("space-y-4 transition-opacity duration-300", running && result && "opacity-60")}>
+        {running && !result ? (
           <>
-            <Skeleton className="h-28 w-full rounded-xl" />
+            <Skeleton className="h-40 w-full rounded-xl" />
             <StatGridSkeleton cells={3} />
             <ChartSkeleton height={320} />
           </>
         ) : null}
 
-        {!running && result && inputsDirty ? <StaleResultNote /> : null}
-        {!running && result ? (
+        {result ? (
           <ResultWarnings warnings={result.warnings} />
         ) : null}
 
-        {!running && result ? (
+        {result ? (
           <>
             {/* The answer */}
             <Card>
-              <CardContent className="py-6">
+              <CardContent>
                 {result.hit_scan_bound ? (
                   <div className="flex items-start gap-3">
                     <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn-ink" />
                     <div>
                       <p className="text-[15px] font-semibold text-foreground">
-                        No interior optimum within the model&apos;s search
-                        limit ({formatNumber(result.B_star)} bookings).
+                        No best limit found
                       </p>
                       <p className="mt-1.5 text-sm text-muted-foreground">
-                        Expected profit keeps rising with more bookings up to
-                        that limit, so there is no trade-off to optimise here —
-                        the hotel would need implausibly many bookings on the
-                        books before turning a guest away pays off.
+                        Profit keeps rising up to {formatNumber(result.B_star)}{" "}
+                        bookings, the most the model checks. At this show-up
+                        rate, turning a guest away never pays off.
                       </p>
                     </div>
                   </div>
@@ -392,25 +292,25 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                         {formatNumber(result.B_star)}
                       </p>
                       <p className="mt-2 text-sm text-muted-foreground">
-                        Expect about{" "}
+                        About{" "}
                         {formatNumber(
                           Math.round(
                             result.B_star * (1 - result.showup_probability),
                           ),
                         )}{" "}
-                        no-shows at the estimated show-up rate.
+                        of them are expected not to show up.
                       </p>
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div className="rounded-lg border bg-muted/30 p-3">
                         <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                          Rooms in hotel
+                          Gain from overbooking
                         </p>
-                        <p className="mt-1 text-[22px] font-semibold tabular-nums text-foreground">
-                          {formatNumber(result.capacity)}
-                          <span className="ml-1 text-[13px] font-normal text-muted-foreground">
-                            rooms
-                          </span>
+                        <p className="mt-1 text-[22px] font-semibold tabular-nums text-up-ink">
+                          +{formatEuro(gainVsNoOverbooking)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          per night vs {formatNumber(result.capacity)} bookings
                         </p>
                       </div>
                       <div className="rounded-lg border bg-muted/30 p-3">
@@ -421,12 +321,12 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                           +{formatNumber(result.overbooking_level)}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          over capacity
+                          above {formatNumber(result.capacity)} rooms
                         </p>
                       </div>
                       <div className="rounded-lg border border-primary/20 bg-primary/[0.06] p-3">
                         <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                          Expected profit
+                          Expected income
                         </p>
                         <p className="mt-1 text-[22px] font-semibold tabular-nums text-primary-ink">
                           {formatEuro(result.expected_profit)}
@@ -435,7 +335,7 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                           className="whitespace-nowrap text-[11px] text-muted-foreground"
                           title="2.5th–97.5th percentile of nightly profit across 20,000 simulated nights."
                         >
-                          95% range{" "}
+                          per night · 95% range{" "}
                           {formatEuro(result.mc.profit_ci95[0], { compact: true })}–
                           {formatEuro(result.mc.profit_ci95[1], { compact: true })}
                         </p>
@@ -461,7 +361,11 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
               <StatCard
                 label="Chance of walking at least one guest"
                 value={formatPercent(result.p_walk_at_least_one * 100, 1)}
-                sub={result.hit_scan_bound ? "At the search limit" : "At the recommended limit"}
+                sub={
+                  result.hit_scan_bound
+                    ? "At the search limit"
+                    : `Each walked guest costs ${formatEuro(result.walk_cost, { decimals: 2 })}`
+                }
               />
               <StatCard
                 label="Walked guests to expect"
@@ -472,15 +376,11 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
 
             <Card>
               <CardHeader>
-                <CardTitle>
-                  {result.hit_scan_bound
-                    ? "Profit at every booking limit (no optimum within the search limit)"
-                    : "Why this limit? Profit at every booking limit"}
-                  <span className="ml-2 text-[13px] font-normal text-muted-foreground">
-                    {result.hotel} · {result.month_name} · decided{" "}
-                    {result.cutoff_days} days ahead
-                  </span>
-                </CardTitle>
+                <CardTitle>Profit at each booking limit</CardTitle>
+                <CardDescription>
+                  {result.hotel} · {result.month_name} · decided{" "}
+                  {result.cutoff_days} days ahead
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <M4ProfitCurve

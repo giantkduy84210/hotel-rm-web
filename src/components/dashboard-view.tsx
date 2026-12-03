@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarRange, Database, LineChart, RefreshCw, SlidersHorizontal, WifiOff } from "lucide-react";
+import { ArrowRight, BedDouble, CalendarRange, Database, Gauge, LineChart, RefreshCw, SlidersHorizontal, Tag, Wallet, WifiOff } from "lucide-react";
 import {
   API_BASE,
   fetchDashboard,
@@ -18,7 +18,7 @@ import {
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
 import { ToggleGroup } from "@/components/olap/toggle-group";
-import { StatCard, StatGrid } from "@/components/stat-card";
+import { CountValue, ProgressFill, StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -229,27 +229,6 @@ export function DashboardView() {
   const kpiError = kpiWindow === "all" ? null : kpiCutError;
   const kpiSource = kpiWindow === "all" ? dashboard : kpiCut;
 
-  /* Sparkline series for the KPI cards — from the same period as the KPI.
-     RevPAR uses the daily occupancy capacity so the card's trend measures
-     the same ratio as its headline figure. */
-  const sparks = useMemo(() => {
-    const adr = (kpiSource?.monthly ?? []).map((m) => m.adr ?? 0);
-    const revenue = (kpiSource?.monthly ?? []).map((m) => m.revenue ?? 0);
-    const occupancy = (kpiSource?.occupancy ?? [])
-      .filter((o) => o.capacity > 0)
-      .map((o) => (o.rooms / o.capacity) * 100);
-    const revpar = (kpiSource?.monthly ?? []).flatMap((month) => {
-      const days = (kpiSource?.occupancy ?? []).filter(
-        (o) => o.date.slice(0, 7) === month.month,
-      );
-      const capacityNights = days.reduce((sum, day) => sum + day.capacity, 0);
-      return capacityNights > 0 && month.revenue != null
-        ? [month.revenue / capacityNights]
-        : [];
-    });
-    return { adr, occupancy, revpar, revenue };
-  }, [kpiSource]);
-
   /* Context facts — derived, never invented. Uses the same cut as the KPI
      strip, so RevPAR and revenue always describe the same period. */
   const context = useMemo(() => {
@@ -321,10 +300,11 @@ export function DashboardView() {
         />
         {kpiPeriod ? (
           <div
+            key={kpiWindow}
             role="note"
             aria-label={`KPI period: ${kpiPeriod.fullRange} — ${kpiPeriod.count}. Charts below keep the full data window.`}
             title={`KPI strip: ${kpiPeriod.fullRange} (${kpiPeriod.count}). The charts and month-of-year tables below keep the full data window.`}
-            className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
+            className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground animate-in fade-in slide-in-from-left-2 duration-300"
           >
             <CalendarRange className="size-3.5 shrink-0 text-primary" />
             <span className="whitespace-nowrap tabular-nums text-foreground">
@@ -344,9 +324,14 @@ export function DashboardView() {
           disabled={refreshing}
           aria-label="Refresh data"
           title="Refresh — re-query the warehouse now"
-          className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-colors hover:bg-muted/60 disabled:opacity-50"
+          className="group ml-auto flex size-9 shrink-0 items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-all hover:border-primary/50 hover:text-primary active:scale-90 disabled:opacity-50"
         >
-          <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
+          <RefreshCw
+            className={cn(
+              "size-4 transition-transform duration-500 group-hover:rotate-180",
+              refreshing && "animate-spin",
+            )}
+          />
         </button>
       </div>
 
@@ -357,18 +342,32 @@ export function DashboardView() {
         <StatGrid>
           <StatCard
             label="ADR"
+                        accent="violet"
+            icon={<Tag className="size-4" aria-hidden="true" />}
+            count={{ value: kpis.adr, format: (n) => formatEuro(n, { decimals: 2 }) }}
             value={formatEuro(kpis.adr, { decimals: 2 })}
             sub="Average rate per night sold"
-            sparkline={sparks.adr}
           />
           <StatCard
             label="Occupancy"
+                        accent="green"
+            progress={kpis.occupancy_pct}
+            delay={70}
+            icon={<BedDouble className="size-4" aria-hidden="true" />}
+            count={{ value: kpis.occupancy_pct, format: (n) => formatPercent(n) }}
             value={formatPercent(kpis.occupancy_pct)}
             sub={`Of ${formatNumber(kpis.capacity)} rooms`}
-            sparkline={sparks.occupancy.slice(-120)}
           />
           <StatCard
             label="RevPAR"
+                        accent="blue"
+            delay={140}
+            icon={<Gauge className="size-4" aria-hidden="true" />}
+            count={
+              context?.revpar != null
+                ? { value: context.revpar, format: (n) => formatEuro(n, { decimals: 2 }) }
+                : undefined
+            }
             value={
               context?.revpar != null
                 ? formatEuro(context.revpar, { decimals: 2 })
@@ -376,13 +375,15 @@ export function DashboardView() {
             }
             dominant
             highlight
-            sparkline={sparks.revpar}
           />
           <StatCard
             label="Revenue"
+                        accent="amber"
+            delay={210}
+            icon={<Wallet className="size-4" aria-hidden="true" />}
+            count={{ value: kpis.revenue, format: (n) => formatEuro(n, { compact: true }) }}
             value={formatEuro(kpis.revenue, { compact: true })}
             sub={`over ${kpiPeriod?.count ?? "the selected period"}`}
-            sparkline={sparks.revenue}
           />
         </StatGrid>
       ) : null}
@@ -434,7 +435,10 @@ export function DashboardView() {
                   Cancellation rate
                 </p>
                 <p className="text-[26px] font-semibold tracking-tight tabular-nums text-down">
-                  {formatPercent(kpis.cancellation_pct)}
+                  <CountValue
+                    value={kpis.cancellation_pct}
+                    format={(n) => formatPercent(n)}
+                  />
                 </p>
               </div>
               <p className="text-xs text-muted-foreground">
@@ -448,13 +452,11 @@ export function DashboardView() {
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Number(kpis.cancellation_pct.toFixed(1))}
-                className="h-2.5 w-full overflow-hidden rounded-full bg-muted"
+                className="relative h-3 w-full overflow-hidden rounded-full bg-muted"
               >
-                <div
-                  className="h-full rounded-full bg-down transition-[width] duration-500"
-                  style={{
-                    width: `${Math.min(Math.max(kpis.cancellation_pct, 0), 100)}%`,
-                  }}
+                <ProgressFill
+                  pct={kpis.cancellation_pct}
+                  className="bg-gradient-to-r from-down/60 to-down"
                 />
               </div>
               <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-muted-foreground">
@@ -530,20 +532,30 @@ export function DashboardView() {
 
       {/* ── Decide next ──────────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {DECIDE_NEXT.map((item) => (
+        {DECIDE_NEXT.map((item, i) => (
           <Link
             key={item.href}
             href={item.href}
-            className="group rounded-xl border bg-card p-5 shadow-card transition-colors hover:bg-muted/50"
+            style={{ animationDelay: `${i * 80}ms`, animationFillMode: "backwards" }}
+            className="group relative overflow-hidden rounded-xl border bg-card p-5 shadow-card transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 hover:-translate-y-1 hover:border-primary/50 hover:shadow-pop active:scale-[0.98]"
           >
-            <div className="flex items-start justify-between gap-3">
-              <item.icon className="mt-0.5 size-5 text-primary" />
-              <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            {/* soft wash that rises from the bottom on hover */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 translate-y-full bg-gradient-to-t from-primary/10 to-transparent transition-transform duration-500 group-hover:translate-y-0"
+            />
+            <div className="relative flex items-start justify-between gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition-all duration-300 group-hover:scale-110 group-hover:-rotate-6 group-hover:bg-primary group-hover:text-primary-foreground">
+                <item.icon className="size-5" />
+              </span>
+              <span className="flex size-7 items-center justify-center rounded-full border text-muted-foreground transition-all duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
+                <ArrowRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
+              </span>
             </div>
-            <p className="mt-3 text-[15px] font-semibold text-foreground">
+            <p className="relative mt-3 text-[15px] font-semibold text-foreground">
               {item.title}
             </p>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">{item.desc}</p>
+            <p className="relative mt-0.5 text-[13px] text-muted-foreground">{item.desc}</p>
           </Link>
         ))}
       </div>
