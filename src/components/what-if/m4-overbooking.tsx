@@ -167,7 +167,7 @@ export function M4Overbooking() {
             </Select>
             {monthShowup?.showup_rate != null ? (
               <p className="text-xs text-muted-foreground">
-                Estimated from this month&apos;s booking history
+                Show-up rate estimated from this month&apos;s booking history
               </p>
             ) : null}
           </div>
@@ -222,9 +222,6 @@ export function M4Overbooking() {
                 <span className="text-xs text-muted-foreground">days</span>
               </span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              1–30 days; 7 is the default.
-            </p>
           </div>
 
           <div className="space-y-2">
@@ -295,11 +292,11 @@ export function M4Overbooking() {
                   </span>
                   <span className="text-sm font-semibold tabular-nums text-primary-ink">
                     {String(walkCostMultiple)} ×{" "}
-                    {formatEuro(monthSummary.avg_adr, { decimals: 0 })}
+                    {formatEuro(monthSummary.avg_adr, { decimals: 2 })}
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {monthLabel(month)} average rate
+                  {monthLabel(month)} average daily rate
                 </p>
               </div>
             ) : null}
@@ -308,7 +305,7 @@ export function M4Overbooking() {
           <div className="space-y-2.5 border-t pt-5">
             <div className="flex items-center justify-between">
               <Label htmlFor="m4-override">
-                Your own estimate of arrivals
+                Your own show-up estimate
                 <span className="ml-1 font-normal text-muted-foreground">
                   (optional)
                 </span>
@@ -331,7 +328,7 @@ export function M4Overbooking() {
                   inputMode="decimal"
                   value={overridePct}
                   onChange={(e) => setOverridePct(e.target.value)}
-                  aria-label="Your own estimate of arrivals, in percent"
+                  aria-label="Your own show-up estimate, in percent"
                   aria-invalid={!overrideUsable}
                 />
                 {monthShowup?.showup_rate != null ? (
