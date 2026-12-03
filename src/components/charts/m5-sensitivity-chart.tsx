@@ -58,9 +58,12 @@ function SensitivityTooltip({
 export function M5SensitivityChart({
   sensitivity,
   base,
+  shockPct = 20,
 }: {
   sensitivity: M5Sensitivity;
   base: number;
+  /** Current tornado slice — marked as two vertical guides. */
+  shockPct?: number;
 }) {
   const chart = useChartTheme();
 
@@ -107,6 +110,16 @@ export function M5SensitivityChart({
           />
           <Tooltip content={<SensitivityTooltip />} />
           <ReferenceLine x={0} stroke={chart.neutral} strokeDasharray="4 4" />
+          <ReferenceLine
+            x={-shockPct}
+            stroke={chart.neutral}
+            strokeDasharray="2 4"
+          />
+          <ReferenceLine
+            x={shockPct}
+            stroke={chart.neutral}
+            strokeDasharray="2 4"
+          />
           <Legend
             iconType="square"
             iconSize={8}

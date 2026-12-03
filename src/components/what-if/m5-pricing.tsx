@@ -816,6 +816,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                 <M5SensitivityChart
                   sensitivity={result.sensitivity}
                   base={result.required_adr}
+                  shockPct={shockPct}
                 />
               </CardContent>
             </Card>
