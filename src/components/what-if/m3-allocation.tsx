@@ -377,6 +377,7 @@ export function M3Allocation() {
                         type="number"
                         min={1}
                         max={maxRoomsFor(offer.room_type)}
+                        title={`Up to ${maxRoomsFor(offer.room_type)} rooms of type ${offer.room_type}`}
                         value={offer.rooms}
                         onChange={(e) =>
                           updateOffer(i, {
@@ -479,17 +480,13 @@ export function M3Allocation() {
                   </span>
                 </div>
                 <div className="max-h-64 overflow-y-auto rounded-lg border">
-                  <Table scrollLabel="Per-type capacity and rate">
+                  <Table scrollLabel="Non-group rates by room type">
                     <TableHeader className="sticky top-0 z-10 bg-card">
                       <TableRow>
                         <TableHead>Type</TableHead>
-                        <TableHead
-                          className="text-right"
-                          title="Most rooms of this type sold in a single night, Oct 2015 – Aug 2017."
-                        >
-                          Peak / night
+                        <TableHead className="text-right">
+                          Non-group rate
                         </TableHead>
-                        <TableHead className="text-right">Rate</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -511,9 +508,6 @@ export function M3Allocation() {
                           <TableRow key={t.type}>
                             <TableCell className="font-medium">
                               Type {t.type}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums">
-                              {formatNumber(t.capacity)}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
                               {rateLabel}
