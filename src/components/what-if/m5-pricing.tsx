@@ -226,6 +226,19 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     };
   }, [tornadoRows]);
 
+  const tornadoMissing = useMemo(() => {
+    return tornadoRows.flatMap((row) => {
+      const sides = [
+        row.low == null ? `−${shockPct}%` : null,
+        row.high == null ? `+${shockPct}%` : null,
+      ].filter((side): side is string => side != null);
+      if (sides.length === 0) return [];
+      return [
+        `${TORNADO_LABELS[row.parameter] ?? row.parameter} (${sides.join(" / ")})`,
+      ];
+    });
+  }, [tornadoRows, shockPct]);
+
   const sensitivityRange = useMemo(() => {
     if (!result) return null;
     const values = Object.values(result.sensitivity)
@@ -768,6 +781,13 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                   </div>
                 </div>
                 <M5TornadoChart tornado={tornadoRows} shockPct={shockPct} />
+                {tornadoMissing.length > 0 ? (
+                  <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                    Not shown: {tornadoMissing.join("; ")} — at this shock the
+                    required rate falls outside the model&apos;s economic
+                    bracket (no meaningful finite answer).
+                  </p>
+                ) : null}
               </CardContent>
             </Card>
 
