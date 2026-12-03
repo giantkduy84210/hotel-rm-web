@@ -700,18 +700,18 @@ export function M3Allocation() {
                         side="top"
                         className="max-w-[280px] text-xs leading-relaxed"
                       >
-                        Bid price = room-type capacity dual + hotel-night dual:
-                        the opportunity cost of selling one more room-night of
-                        this type on this date.
+                        The revenue lost elsewhere when one more room of this
+                        type is sold on this date — the room-type and hotel
+                        capacity constraints both contribute to it.
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                 </CardTitle>
                 <CardDescription>
-                  The least a room-night must earn to beat its next-best use. In
-                  this window each type&apos;s marginal room displaces a
-                  non-group sale at that type&apos;s rate, so the bars match the
-                  rate card.
+                  The least a room-night must earn to beat its next-best use.
+                  This January week has flat rates and capacity, so the value is
+                  the same each night; each type&apos;s marginal room displaces
+                  a non-group sale at that type&apos;s rate.
                 </CardDescription>
               </CardHeader>
               <CardContent>
