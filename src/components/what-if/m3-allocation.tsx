@@ -638,9 +638,9 @@ export function M3Allocation() {
             </StatGrid>
 
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Per-type capacity = observed maximum rooms sold per type — a
-              limit, not a physical room count (H1 January: type B = 1 room,
-              type L = 0).
+              Per-type capacity is the most rooms of that type sold in a single
+              night — a lower bound, not a physical room count. H1: type B = 1
+              room, type L = 0 (excluded from the LP).
             </p>
 
             <Card>
@@ -680,7 +680,7 @@ export function M3Allocation() {
                           {formatEuro(row.revenue)}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Badge variant={row.accepted ? "success" : "outline"}>
+                          <Badge variant={row.accepted ? "success" : "destructive"}>
                             {row.accepted ? "Accepted" : "Rejected"}
                           </Badge>
                         </TableCell>
@@ -688,10 +688,6 @@ export function M3Allocation() {
                     ))}
                   </TableBody>
                 </Table>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  Offer value is rooms × nights × rate. A rejected offer earns
-                  nothing; it is listed so you can compare the mix.
-                </p>
               </CardContent>
             </Card>
 
