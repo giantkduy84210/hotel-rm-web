@@ -8,7 +8,6 @@ import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
 import { MONTHS, monthLabel } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
-import { AdornedInput } from "@/components/adorned-input";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
@@ -32,7 +31,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
@@ -54,8 +52,6 @@ export function M4Overbooking() {
   const [month, setMonth] = useState(8);
   const [cutoff, setCutoff] = useState(7);
   const [walkCostMultiple, setWalkCostMultiple] = useState(1.5);
-  const [overrideEnabled, setOverrideEnabled] = useState(false);
-  const [overridePct, setOverridePct] = useState("94.0");
 
   const [lastRun, setLastRun] = useState<M4Result | null>(null);
   const [lastRunParams, setLastRunParams] = useState<M4Params | null>(null);
@@ -75,40 +71,15 @@ export function M4Overbooking() {
   const monthSummary = monthly.data?.rows.find((r) => r.month === month) ?? null;
   const monthShowup = showup.data?.rows.find((r) => r.month === month) ?? null;
 
-  /* The override is entered in percent but sent as a probability. Blank is
-     not a value; out-of-range values clamp to the model's 5–100% band and
-     the form says so instead of silently switching to the estimate. */
-  const overrideTyped =
-    overridePct.trim() === "" ? Number.NaN : Number(overridePct);
-  const overrideUsable =
-    overrideEnabled && Number.isFinite(overrideTyped);
-  const overrideClampedPct = Number.isFinite(overrideTyped)
-    ? Math.min(100, Math.max(5, overrideTyped))
-    : null;
-  const overrideWasClamped =
-    overrideUsable &&
-    overrideClampedPct != null &&
-    Math.abs(overrideClampedPct - overrideTyped) > 1e-9;
-
-  const currentParams = useMemo<M4Params>(() => {
-    const params: M4Params = {
+  const currentParams = useMemo<M4Params>(
+    () => ({
       hotel,
       month,
       cutoff,
       walk_cost_multiple: walkCostMultiple,
-    };
-    if (overrideUsable && overrideClampedPct != null) {
-      params.showup_override = overrideClampedPct / 100;
-    }
-    return params;
-  }, [
-    hotel,
-    month,
-    cutoff,
-    walkCostMultiple,
-    overrideUsable,
-    overrideClampedPct,
-  ]);
+    }),
+    [hotel, month, cutoff, walkCostMultiple],
+  );
 
   const inputsDirty =
     lastRunParams != null &&
@@ -302,72 +273,11 @@ export function M4Overbooking() {
             ) : null}
           </div>
 
-          <div className="space-y-2.5 border-t pt-5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="m4-override">
-                Your own show-up estimate
-                <span className="ml-1 font-normal text-muted-foreground">
-                  (optional)
-                </span>
-              </Label>
-              <Switch
-                id="m4-override"
-                checked={overrideEnabled}
-                onCheckedChange={(v) => setOverrideEnabled(Boolean(v))}
-              />
-            </div>
-            {overrideEnabled ? (
-              <>
-                <AdornedInput
-                  adornment="%"
-                  side="right"
-                  type="number"
-                  min={5}
-                  max={100}
-                  step={0.1}
-                  inputMode="decimal"
-                  value={overridePct}
-                  onChange={(e) => setOverridePct(e.target.value)}
-                  aria-label="Your own show-up estimate, in percent"
-                  aria-invalid={!overrideUsable}
-                />
-                {monthShowup?.showup_rate != null ? (
-                  <p className="text-xs text-muted-foreground">
-                    Usually {formatPercent(monthShowup.showup_rate * 100, 0)} in{" "}
-                    {monthLabel(month)} at {hotel}
-                  </p>
-                ) : null}
-                {overrideUsable && overrideClampedPct != null ? (
-                  <>
-                    {overrideWasClamped ? (
-                      <p className="text-xs font-medium text-warn-ink">
-                        Arrival estimate is capped at 5–100% — using{" "}
-                        {formatPercent(overrideClampedPct, 1)}.
-                      </p>
-                    ) : null}
-                    <p className="text-xs text-muted-foreground">
-                      ≈{" "}
-                      <span className="font-medium tabular-nums text-foreground">
-                        {formatNumber(Math.max(0, 100 - overrideClampedPct))}
-                      </span>{" "}
-                      no-shows per 100 bookings
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-xs font-medium text-warn-ink">
-                    Enter an arrival estimate between 5% and 100%, or switch
-                    this off to use the month&apos;s history.
-                  </p>
-                )}
-              </>
-            ) : null}
-          </div>
-
           <Button
             size="lg"
             className="w-full"
             onClick={run}
-            disabled={running || !hydrated || (overrideEnabled && !overrideUsable)}
+            disabled={running || !hydrated}
           >
             {running ? (
               <RefreshCw className="size-4 animate-spin" />
