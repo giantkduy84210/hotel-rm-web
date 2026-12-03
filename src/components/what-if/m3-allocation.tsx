@@ -603,24 +603,24 @@ export function M3Allocation() {
           <>
             <StatGrid cols={3}>
               <StatCard
-                label="Window revenue"
-                value={formatEuro(result.optimal_revenue)}
-                dominant
-                sub={`${formatEuro(transientRevenue)} non-group guests + ${formatEuro(
-                  acceptedRevenue,
-                )} accepted offers`}
-              />
-              <StatCard
-                label="Offers accepted"
-                value={`${result.offers.filter((o) => o.accepted).length} of ${result.offers.length}`}
-                sub="best combination of your offers"
-              />
-              <StatCard
                 label="Window"
                 value={`${formatDateShort(result.window[0])} – ${formatDateShort(result.window[1])}`}
                 sub={`${formatNumber(
                   nightsBetween(result.window[0], result.window[1]),
                 )} nights`}
+              />
+              <StatCard
+                label="Offers accepted"
+                value={`${result.offers.filter((o) => o.accepted).length} of ${result.offers.length}`}
+                sub="Best combination of your offers"
+              />
+              <StatCard
+                label="Revenue"
+                value={formatEuro(result.optimal_revenue)}
+                dominant
+                sub={`${formatEuro(transientRevenue)} from non-group guests; ${formatEuro(
+                  acceptedRevenue,
+                )} from accepted offers`}
               />
             </StatGrid>
 
