@@ -453,11 +453,6 @@ export function M3Allocation() {
                 </div>
               ))}
             </div>
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              The window follows the offers. Each offer: nights up to 30 and
-              inside the data window, rooms up to its type&apos;s observed
-              capacity, rate up to €1,000 per room-night.
-            </p>
           </div>
 
           {/* Read-only warehouse inputs for the derived window. */}
