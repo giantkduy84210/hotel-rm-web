@@ -30,7 +30,8 @@ const SERIES: {
   { key: "target", label: "Revenue target" },
 ];
 
-const LEVELS = [-20, -10, -5, 0, 5, 10, 20];
+const LEVELS = Array.from({ length: 41 }, (_, i) => i - 20);
+const AXIS_TICKS = [-20, -10, -5, 0, 5, 10, 20];
 
 function SensitivityTooltip({
   active,
@@ -58,12 +59,9 @@ function SensitivityTooltip({
 export function M5SensitivityChart({
   sensitivity,
   base,
-  shockPct = 20,
 }: {
   sensitivity: M5Sensitivity;
   base: number;
-  /** Current tornado slice — marked as two vertical guides. */
-  shockPct?: number;
 }) {
   const chart = useChartTheme();
 
@@ -91,7 +89,7 @@ export function M5SensitivityChart({
             dataKey="pct"
             type="number"
             domain={[-20, 20]}
-            ticks={LEVELS}
+            ticks={AXIS_TICKS}
             tickFormatter={(v: number) => `${v > 0 ? "+" : ""}${v}%`}
             tick={{ fill: chart.axis, fontSize: 10 }}
             tickLine={false}
@@ -110,16 +108,6 @@ export function M5SensitivityChart({
           />
           <Tooltip content={<SensitivityTooltip />} />
           <ReferenceLine x={0} stroke={chart.neutral} strokeDasharray="4 4" />
-          <ReferenceLine
-            x={-shockPct}
-            stroke={chart.neutral}
-            strokeDasharray="2 4"
-          />
-          <ReferenceLine
-            x={shockPct}
-            stroke={chart.neutral}
-            strokeDasharray="2 4"
-          />
           <Legend
             iconType="square"
             iconSize={8}
@@ -137,7 +125,7 @@ export function M5SensitivityChart({
               name={s.label}
               stroke={chart.series[i % chart.series.length]}
               strokeWidth={1.75}
-              dot={{ r: 2.5, fill: chart.series[i % chart.series.length], strokeWidth: 0 }}
+              dot={{ r: 1.8, fill: chart.series[i % chart.series.length], strokeWidth: 0 }}
               activeDot={{ r: 3.5, stroke: chart.surface, strokeWidth: 1.5 }}
               connectNulls
             />

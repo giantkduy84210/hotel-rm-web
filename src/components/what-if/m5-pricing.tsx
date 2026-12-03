@@ -7,7 +7,6 @@ import type {
   Hotel,
   M5Params,
   M5ReachableResult,
-  M5TornadoRow,
   M5UnreachableResult,
 } from "@/lib/types";
 import { formatEuro, formatPercent } from "@/lib/format";
@@ -19,7 +18,6 @@ import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
 import { StaleResultNote } from "@/components/stale-result-note";
 import { ChartSkeleton } from "@/components/loading";
-import { M5TornadoChart } from "@/components/charts/m5-tornado-chart";
 import { M5SensitivityChart } from "@/components/charts/m5-sensitivity-chart";
 import { ToggleGroup } from "@/components/olap/toggle-group";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -33,7 +31,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
 import {
   Select,
   SelectContent,
@@ -64,23 +61,6 @@ const UPLIFT_PRESETS = [
   { value: "20", label: "+20%" },
 ];
 
-const TORNADO_LABELS: Record<string, string> = {
-  "elasticity e": "Guest price sensitivity",
-  "occupancy occ_0": "Today's occupancy",
-  "baseline ADR_0": "Today's average rate",
-  target: "Revenue target",
-};
-
-const TORNADO_PARAMS: {
-  parameter: string;
-  key: keyof M5ReachableResult["sensitivity"];
-}[] = [
-  { parameter: "elasticity e", key: "elasticity" },
-  { parameter: "occupancy occ_0", key: "occupancy" },
-  { parameter: "baseline ADR_0", key: "baseline_adr" },
-  { parameter: "target", key: "target" },
-];
-
 /** Days in the month for a representative non-leap year (2017). */
 function daysInMonth(month: number): number {
   return new Date(2017, month, 0).getDate();
@@ -94,7 +74,6 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   const [upliftInput, setUpliftInput] = useState("20");
   const [targetMode, setTargetMode] = useState<"pct" | "revpar">("pct");
   const [targetRevparInput, setTargetRevparInput] = useState("");
-  const [shockPct, setShockPct] = useState(20);
 
   const [lastRun, setLastRun] = useState<M5ReachableResult | null>(null);
   // The latest "can't reach this target" answer (reachable: false). It is
@@ -192,52 +171,6 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     result && resultCapacity != null && resultNights != null
       ? result.baseline.RevPAR_0 * resultCapacity * resultNights
       : null;
-
-  const tornadoRows = useMemo<M5TornadoRow[]>(() => {
-    if (!result) return [];
-    return TORNADO_PARAMS.map(({ parameter, key }) => {
-      const points = result.sensitivity[key];
-      const valueAt = (pct: number) => {
-        const point = points.find((p) => p.pct === pct);
-        return point?.in_bracket ? (point.adr ?? null) : null;
-      };
-      return {
-        parameter,
-        base: result.required_adr,
-        low: valueAt(-shockPct),
-        high: valueAt(shockPct),
-      };
-    });
-  }, [result, shockPct]);
-
-  const tornadoSummary = useMemo(() => {
-    const rows = tornadoRows;
-    if (rows.length === 0) return null;
-    const span = (row: (typeof rows)[number]) =>
-      Math.abs((row.high ?? row.base) - (row.low ?? row.base));
-    const widest = rows.reduce((a, b) => (span(b) > span(a) ? b : a));
-    const values = [widest.low, widest.high].filter(
-      (value): value is number => value != null,
-    );
-    return {
-      label: TORNADO_LABELS[widest.parameter] ?? widest.parameter,
-      min: values.length ? Math.min(...values) : null,
-      max: values.length ? Math.max(...values) : null,
-    };
-  }, [tornadoRows]);
-
-  const tornadoMissing = useMemo(() => {
-    return tornadoRows.flatMap((row) => {
-      const sides = [
-        row.low == null ? `−${shockPct}%` : null,
-        row.high == null ? `+${shockPct}%` : null,
-      ].filter((side): side is string => side != null);
-      if (sides.length === 0) return [];
-      return [
-        `${TORNADO_LABELS[row.parameter] ?? row.parameter} (${sides.join(" / ")})`,
-      ];
-    });
-  }, [tornadoRows, shockPct]);
 
   const sensitivityRange = useMemo(() => {
     if (!result) return null;
@@ -734,65 +667,6 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
 
             <Card>
               <CardHeader>
-                <CardTitle>What the rate depends on</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  {tornadoSummary ? (
-                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span>
-                        Largest swing:{" "}
-                        <span className="font-medium text-foreground">
-                          {tornadoSummary.label}
-                        </span>
-                      </span>
-                      <span className="tabular-nums">
-                        {tornadoSummary.min != null &&
-                        tornadoSummary.max != null
-                          ? `${formatEuro(tornadoSummary.min, {
-                              decimals: 2,
-                            })}–${formatEuro(tornadoSummary.max, {
-                              decimals: 2,
-                            })} at ±${shockPct}%`
-                          : `not reachable at ±${shockPct}%`}
-                      </span>
-                    </div>
-                  ) : null}
-                  <div className="flex items-center gap-2">
-                    <span className="whitespace-nowrap text-[11px] text-muted-foreground">
-                      Shock
-                    </span>
-                    <div className="w-28 shrink-0">
-                      <Slider
-                        value={[shockPct]}
-                        min={1}
-                        max={20}
-                        step={1}
-                        onValueChange={(v: number | readonly number[]) =>
-                          setShockPct(typeof v === "number" ? v : Number(v[0]))
-                        }
-                        className="w-full"
-                        aria-label="Assumption shock size"
-                      />
-                    </div>
-                    <span className="w-9 text-right text-xs font-medium tabular-nums text-foreground">
-                      ±{shockPct}%
-                    </span>
-                  </div>
-                </div>
-                <M5TornadoChart tornado={tornadoRows} shockPct={shockPct} />
-                {tornadoMissing.length > 0 ? (
-                  <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                    Not shown: {tornadoMissing.join("; ")} — at this shock the
-                    required rate falls outside the model&apos;s economic
-                    bracket (no meaningful finite answer).
-                  </p>
-                ) : null}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
                 <CardTitle>Try other assumptions</CardTitle>
               </CardHeader>
               <CardContent>
@@ -816,7 +690,6 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                 <M5SensitivityChart
                   sensitivity={result.sensitivity}
                   base={result.required_adr}
-                  shockPct={shockPct}
                 />
               </CardContent>
             </Card>
