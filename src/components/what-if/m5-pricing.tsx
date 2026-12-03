@@ -364,12 +364,10 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                 Enter a negative value between −0.99 and −0.01.
               </p>
             ) : (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Low −0.5 · Medium −0.8 · High −0.95. At{" "}
-                {elasticity.toFixed(2)}, +10% rate → ~
-                {Math.round(Math.abs(elasticity) * 10)}% fewer rooms; range
-                −0.99 to −0.01.
-                {elasticityClamped ? " Value capped to the model range." : ""}
+              <p className="text-xs text-muted-foreground">
+                +10% rate → ~{Math.round(Math.abs(elasticity) * 10)}% fewer
+                rooms.
+                {elasticityClamped ? " Value capped to −0.99…−0.01." : ""}
               </p>
             )}
           </div>
