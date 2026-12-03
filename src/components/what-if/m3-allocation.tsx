@@ -478,7 +478,7 @@ export function M3Allocation() {
             ) : context ? (
               <>
                 <div className="flex items-baseline justify-between text-xs">
-                  <span className="text-muted-foreground">Hotel capacity</span>
+                  <span className="text-muted-foreground">Capacity</span>
                   <span className="font-semibold tabular-nums text-foreground">
                     {formatNumber(context.capacity)} rooms
                   </span>
@@ -636,12 +636,6 @@ export function M3Allocation() {
                 }
               />
             </StatGrid>
-
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Per-type capacity is the most rooms of that type sold in a single
-              night — a lower bound, not a physical room count. H1: type B = 1
-              room, type L = 0 (excluded from the LP).
-            </p>
 
             <Card>
               <CardHeader>
