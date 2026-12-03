@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { fetchMonthlySummary, fetchShowupRates, runM4 } from "@/lib/api";
 import type { M4Params, M4Result } from "@/lib/types";
@@ -67,7 +67,11 @@ export function M4Overbooking() {
 
   /* Live context — fetched once per hotel, read for the selected month. */
   const monthly = useAnalytic(hotel, hydrated, fetchMonthlySummary);
-  const showup = useAnalytic(hotel, hydrated, fetchShowupRates);
+  const showup = useAnalytic(
+    hotel,
+    hydrated,
+    useCallback((h: string) => fetchShowupRates(h, cutoff), [cutoff]),
+  );
   const monthSummary = monthly.data?.rows.find((r) => r.month === month) ?? null;
   const monthShowup = showup.data?.rows.find((r) => r.month === month) ?? null;
 
