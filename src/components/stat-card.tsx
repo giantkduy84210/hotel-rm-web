@@ -49,7 +49,7 @@ export interface StatCardProps {
   /** Pre-formatted figure. */
   value: string;
   /** Short context line under the value. */
-  sub?: string;
+  sub?: ReactNode;
   /** The headline figure of the grid. */
   dominant?: boolean;
   /** Paint the value in the primary (blue) colour — the focus metric. */
@@ -97,7 +97,7 @@ export function StatCard({
       </p>
 
       {sub ? (
-        <p className="mt-1.5 text-xs text-muted-foreground">{sub}</p>
+        <div className="mt-1.5 text-xs text-muted-foreground">{sub}</div>
       ) : null}
     </div>
   );

@@ -618,9 +618,22 @@ export function M3Allocation() {
                 label="Revenue"
                 value={formatEuro(result.optimal_revenue)}
                 dominant
-                sub={`${formatEuro(transientRevenue)} from non-group guests; ${formatEuro(
-                  acceptedRevenue,
-                )} from accepted offers`}
+                sub={
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-4">
+                      <span>Non-group guests</span>
+                      <span className="font-medium tabular-nums text-foreground">
+                        {formatEuro(transientRevenue)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span>Accepted offers</span>
+                      <span className="font-medium tabular-nums text-foreground">
+                        {formatEuro(acceptedRevenue)}
+                      </span>
+                    </div>
+                  </div>
+                }
               />
             </StatGrid>
 
