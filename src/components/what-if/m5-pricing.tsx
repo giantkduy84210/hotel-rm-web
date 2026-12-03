@@ -4,11 +4,12 @@ import { useMemo, useState } from "react";
 import { Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { fetchMonthlySummary, runM5 } from "@/lib/api";
 import type {
+  Hotel,
   M5Params,
   M5ReachableResult,
   M5UnreachableResult,
 } from "@/lib/types";
-import { formatEuro, formatPercent } from "@/lib/format";
+import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
 import { MONTHS, monthLabel } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
@@ -61,7 +62,19 @@ const UPLIFT_PRESETS = [
   { value: "20", label: "+20%" },
 ];
 
-export function M5Pricing() {
+const TORNADO_LABELS: Record<string, string> = {
+  "elasticity e": "Guest price sensitivity",
+  "occupancy occ_0": "Today's occupancy",
+  "baseline ADR_0": "Today's average rate",
+  target: "Revenue target",
+};
+
+/** Days in the month for a representative non-leap year (2017). */
+function daysInMonth(month: number): number {
+  return new Date(2017, month, 0).getDate();
+}
+
+export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   const { hotel, hydrated } = useSelectedHotel();
 
   const [month, setMonth] = useState(1);
@@ -99,8 +112,8 @@ export function M5Pricing() {
     !Number.isFinite(elasticityTyped) ||
     elasticityTyped >= 0;
   const elasticity = Math.max(
-    -0.95,
-    Math.min(-0.05, Number.isFinite(elasticityTyped) ? elasticityTyped : -0.8),
+    -0.99,
+    Math.min(-0.01, Number.isFinite(elasticityTyped) ? elasticityTyped : -0.8),
   );
   const elasticityClamped =
     !elasticityInvalid && elasticity !== elasticityTyped;
@@ -120,21 +133,78 @@ export function M5Pricing() {
   const upliftInvalid =
     upliftInput.trim() === "" || !Number.isFinite(upliftTyped);
   const upliftPct = Math.min(
-    1,
-    Math.max(0.05, (Number.isFinite(upliftTyped) ? upliftTyped : 20) / 100),
+    2,
+    Math.max(0.01, (Number.isFinite(upliftTyped) ? upliftTyped : 20) / 100),
   );
   const upliftClamped =
     !upliftInvalid && Math.abs(upliftPct * 100 - upliftTyped) > 1e-9;
   const targetRevpar = Number(targetRevparInput);
-  const upliftRevpar =
+  const upliftRevparRaw =
     baselineRevpar != null && targetRevpar > baselineRevpar
-      ? Math.min(1, Math.max(0.05, targetRevpar / baselineRevpar - 1))
+      ? targetRevpar / baselineRevpar - 1
+      : null;
+  const upliftRevpar =
+    upliftRevparRaw != null && upliftRevparRaw >= 0.01 && upliftRevparRaw <= 2
+      ? upliftRevparRaw
       : null;
   const uplift =
     targetMode === "revpar" && upliftRevpar != null ? upliftRevpar : upliftPct;
   const revparTargetInvalid =
+    targetMode === "revpar" && upliftRevpar == null;
+  const revparTargetTooHigh =
     targetMode === "revpar" &&
-    (baselineRevpar == null || !(targetRevpar > baselineRevpar));
+    baselineRevpar != null &&
+    targetRevpar > baselineRevpar * 3;
+
+  const hotelCapacity =
+    hotels.find((h) => h.code === hotel)?.capacity ?? null;
+  const previewNights = daysInMonth(month);
+  const targetRevenuePreview =
+    baselineRevpar != null && hotelCapacity != null
+      ? baselineRevpar * (1 + uplift) * hotelCapacity * previewNights
+      : null;
+  const baselineRevenuePreview =
+    baselineRevpar != null && hotelCapacity != null
+      ? baselineRevpar * hotelCapacity * previewNights
+      : null;
+  const resultCapacity = result
+    ? (hotels.find((h) => h.code === result.hotel)?.capacity ?? null)
+    : null;
+  const resultNights = result ? daysInMonth(result.month) : null;
+  const targetRevenue =
+    result && resultCapacity != null && resultNights != null
+      ? result.target_revpar * resultCapacity * resultNights
+      : null;
+  const baselineRevenue =
+    result && resultCapacity != null && resultNights != null
+      ? result.baseline.RevPAR_0 * resultCapacity * resultNights
+      : null;
+
+  const tornadoSummary = useMemo(() => {
+    const rows = result?.tornado ?? [];
+    if (rows.length === 0) return null;
+    const span = (row: (typeof rows)[number]) =>
+      Math.abs((row.high ?? row.base) - (row.low ?? row.base));
+    const widest = rows.reduce((a, b) => (span(b) > span(a) ? b : a));
+    const values = [widest.low, widest.high].filter(
+      (value): value is number => value != null,
+    );
+    return {
+      label: TORNADO_LABELS[widest.parameter] ?? widest.parameter,
+      min: values.length ? Math.min(...values) : null,
+      max: values.length ? Math.max(...values) : null,
+    };
+  }, [result]);
+
+  const sensitivityRange = useMemo(() => {
+    if (!result) return null;
+    const values = Object.values(result.sensitivity)
+      .flat()
+      .map((point) => point.adr)
+      .filter((value): value is number => value != null);
+    if (values.length === 0) return null;
+    return { min: Math.min(...values), max: Math.max(...values) };
+  }, [result]);
 
   const currentParams = useMemo<M5Params>(
     () => ({ hotel, month, elasticity, target_uplift: uplift }),
@@ -295,15 +365,15 @@ export function M5Pricing() {
               <Label htmlFor="m5-elasticity" className="text-xs">
                 Or type the exact value
                 <span className="ml-1 font-normal text-muted-foreground">
-                  (−0.95 to −0.05)
+                  (−0.99 to −0.01)
                 </span>
               </Label>
               <Input
                 id="m5-elasticity"
                 type="number"
-                min={-0.95}
-                max={-0.05}
-                step={0.05}
+                min={-0.99}
+                max={-0.01}
+                step={0.01}
                 inputMode="decimal"
                 value={elasticityInput}
                 onChange={(e) => setElasticityInput(e.target.value)}
@@ -312,7 +382,7 @@ export function M5Pricing() {
               />
               {elasticityInvalid ? (
                 <p className="text-xs font-medium text-warn-ink">
-                  Enter a negative value between −0.95 and −0.05.
+                  Enter a negative value between −0.99 and −0.01.
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
@@ -360,8 +430,8 @@ export function M5Pricing() {
                     adornment="%"
                     side="right"
                     type="number"
-                    min={5}
-                    max={100}
+                    min={1}
+                    max={200}
                     step={5}
                     inputMode="decimal"
                     className="w-24"
@@ -423,22 +493,99 @@ export function M5Pricing() {
             ) : null}
             {targetMode === "pct" && upliftInvalid ? (
               <p className="text-xs font-medium text-warn-ink">
-                Enter a target between +5% and +100%.
+                Enter a target between +1% and +200%.
               </p>
             ) : null}
             {targetMode === "pct" && upliftClamped ? (
               <p className="text-xs font-medium text-warn-ink">
-                Revenue target is capped at +5% to +100% — running +
+                Revenue target is capped at +1% to +200% — running +
                 {Math.round(uplift * 100)}%.
               </p>
             ) : null}
-            {revparTargetInvalid ? (
+            {revparTargetInvalid && !revparTargetTooHigh ? (
               <p className="text-xs font-medium text-warn-ink">
                 {baselineRevpar != null
-                  ? `The target must be above the ${monthLabel(month)} baseline (€${baselineRevpar.toFixed(2)}).`
+                  ? `The target must be at least +1% above the ${monthLabel(month)} baseline (€${baselineRevpar.toFixed(2)}).`
                   : "The baseline is still loading — try again in a moment."}
               </p>
             ) : null}
+            {revparTargetTooHigh && baselineRevpar != null ? (
+              <p className="text-xs font-medium text-warn-ink">
+                The target is capped at +200% over baseline (€
+                {(baselineRevpar * 3).toFixed(2)}).
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-2 border-t pt-5">
+            <Label className="text-xs text-muted-foreground">
+              Model inputs (read-only)
+            </Label>
+            <dl className="space-y-1.5 text-xs">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">Baseline occupancy</dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {monthRow?.avg_occ_pct != null
+                    ? formatPercent(monthRow.avg_occ_pct, 1)
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">Baseline ADR</dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {monthRow?.avg_adr != null
+                    ? formatEuro(monthRow.avg_adr, { decimals: 2 })
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">Baseline RevPAR</dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {baselineRevpar != null
+                    ? formatEuro(baselineRevpar, { decimals: 2 })
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">Capacity</dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {hotelCapacity != null
+                    ? `${formatNumber(hotelCapacity)} rooms`
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">
+                  Target uplift / target RevPAR
+                </dt>
+                <dd className="text-right font-medium tabular-nums text-foreground">
+                  +{(uplift * 100).toFixed(1)}%
+                  {baselineRevpar != null ? (
+                    <span className="block text-[11px] font-normal text-muted-foreground">
+                      {formatEuro(baselineRevpar * (1 + uplift), {
+                        decimals: 2,
+                      })}
+                    </span>
+                  ) : null}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">
+                  Target revenue ({previewNights} nights)
+                </dt>
+                <dd className="text-right font-medium tabular-nums text-foreground">
+                  {targetRevenuePreview != null
+                    ? formatEuro(targetRevenuePreview)
+                    : "—"}
+                  <span className="block text-[11px] font-normal text-muted-foreground">
+                    baseline{" "}
+                    {baselineRevenuePreview != null
+                      ? formatEuro(baselineRevenuePreview, { compact: true })
+                      : "—"}
+                  </span>
+                </dd>
+              </div>
+            </dl>
           </div>
 
           <Button
@@ -515,7 +662,7 @@ export function M5Pricing() {
             {/* The answer */}
             <Card>
               <CardContent className="py-6">
-                <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                <div className="space-y-5">
                   <div>
                     <p className="text-[13px] font-medium text-muted-foreground">
                       Required nightly ADR
@@ -531,12 +678,14 @@ export function M5Pricing() {
                       in {result.month_name}
                     </p>
                   </div>
-                  <div className="grid gap-x-10 gap-y-3 sm:grid-cols-2 md:text-right">
-                    <div>
-                      <p className="text-xs text-muted-foreground">ADR increase</p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="rounded-lg border bg-muted/30 p-3">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        ADR increase
+                      </p>
                       <p
                         className={cn(
-                          "mt-0.5 text-[17px] font-medium tabular-nums",
+                          "mt-1 text-[22px] font-semibold tabular-nums",
                           result.adr_increase_pct >= 0
                             ? "text-up-ink"
                             : "text-down-ink",
@@ -546,18 +695,38 @@ export function M5Pricing() {
                         {result.adr_increase_pct.toFixed(1)}%
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        from baseline {formatEuro(result.baseline.ADR_0, { decimals: 2 })}
+                        from baseline{" "}
+                        {formatEuro(result.baseline.ADR_0, { decimals: 2 })}
                       </p>
                     </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">
+                    <div className="rounded-lg border bg-muted/30 p-3">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                         Implied occupancy
                       </p>
-                      <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
-                        {formatPercent(result.occupancy_at_required_adr * 100)}
+                      <p className="mt-1 text-[22px] font-semibold tabular-nums text-foreground">
+                        {formatPercent(
+                          result.occupancy_at_required_adr * 100,
+                        )}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        baseline {formatPercent(result.baseline.occ_0 * 100, 1)}
+                        baseline{" "}
+                        {formatPercent(result.baseline.occ_0 * 100, 1)}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-primary/20 bg-primary/[0.06] p-3">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        Target revenue
+                      </p>
+                      <p className="mt-1 text-[22px] font-semibold tabular-nums text-primary-ink">
+                        {targetRevenue != null
+                          ? formatEuro(targetRevenue)
+                          : "—"}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        baseline{" "}
+                        {baselineRevenue != null
+                          ? formatEuro(baselineRevenue, { compact: true })
+                          : "—"}
                       </p>
                     </div>
                   </div>
@@ -571,11 +740,6 @@ export function M5Pricing() {
                     the target.
                   </p>
                 ) : null}
-                <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">
-                  The baseline is the {result.month_name} month-of-year average;
-                  the curves below show how the answer moves with each
-                  assumption.
-                </p>
               </CardContent>
             </Card>
 
@@ -584,11 +748,26 @@ export function M5Pricing() {
                 <CardTitle>What the rate depends on</CardTitle>
               </CardHeader>
               <CardContent>
+                {tornadoSummary ? (
+                  <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span>
+                      Largest swing:{" "}
+                      <span className="font-medium text-foreground">
+                        {tornadoSummary.label}
+                      </span>
+                    </span>
+                    <span className="tabular-nums">
+                      {tornadoSummary.min != null && tornadoSummary.max != null
+                        ? `${formatEuro(tornadoSummary.min, {
+                            decimals: 2,
+                          })}–${formatEuro(tornadoSummary.max, {
+                            decimals: 2,
+                          })} at ±20%`
+                        : "not reachable at ±20%"}
+                    </span>
+                  </div>
+                ) : null}
                 <M5TornadoChart tornado={result.tornado} />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  How far the required rate moves when each assumption shifts
-                  ±20% around its baseline.
-                </p>
               </CardContent>
             </Card>
 
@@ -597,14 +776,27 @@ export function M5Pricing() {
                 <CardTitle>Try other assumptions</CardTitle>
               </CardHeader>
               <CardContent>
+                <div className="mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span>
+                    Base{" "}
+                    <span className="font-medium tabular-nums text-foreground">
+                      {formatEuro(result.required_adr, { decimals: 2 })}
+                    </span>
+                  </span>
+                  {sensitivityRange ? (
+                    <span className="tabular-nums">
+                      across ±20%:{" "}
+                      <span className="font-medium text-foreground">
+                        {formatEuro(sensitivityRange.min, { decimals: 0 })}–
+                        {formatEuro(sensitivityRange.max, { decimals: 0 })}
+                      </span>
+                    </span>
+                  ) : null}
+                </div>
                 <M5SensitivityChart
                   sensitivity={result.sensitivity}
                   base={result.required_adr}
                 />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Required rate as each assumption moves from −20% to +20%; the
-                  vertical scale is logarithmic so large shifts stay readable.
-                </p>
               </CardContent>
             </Card>
           </>

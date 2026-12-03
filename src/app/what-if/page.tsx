@@ -49,7 +49,7 @@ export default function WhatIfPage() {
             {tab.value === "m2" ? <M2GroupDecision hotels={hotels} /> : null}
             {tab.value === "m3" ? <M3Allocation key={hotel} /> : null}
             {tab.value === "m4" ? <M4Overbooking hotels={hotels} /> : null}
-            {tab.value === "m5" ? <M5Pricing /> : null}
+            {tab.value === "m5" ? <M5Pricing hotels={hotels} /> : null}
           </TabsContent>
         ))}
       </Tabs>
