@@ -48,7 +48,7 @@ export default function WhatIfPage() {
           <TabsContent key={tab.value} value={tab.value} className="mt-4">
             {tab.value === "m2" ? <M2GroupDecision hotels={hotels} /> : null}
             {tab.value === "m3" ? <M3Allocation key={hotel} /> : null}
-            {tab.value === "m4" ? <M4Overbooking /> : null}
+            {tab.value === "m4" ? <M4Overbooking hotels={hotels} /> : null}
             {tab.value === "m5" ? <M5Pricing /> : null}
           </TabsContent>
         ))}

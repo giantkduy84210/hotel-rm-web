@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Play, RefreshCw, TriangleAlert } from "lucide-react";
 import { fetchMonthlySummary, fetchShowupRates, runM4 } from "@/lib/api";
-import type { M4Params, M4Result } from "@/lib/types";
+import type { Hotel, M4Params, M4Result } from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
 import { MONTHS, monthLabel } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
@@ -41,12 +41,12 @@ import {
 
 /* Cost of walking a guest, as a multiple of the month's average rate. */
 const WALK_COST_PRESETS = [
-  { value: "1", label: "×1" },
-  { value: "1.5", label: "×1.5 · Default" },
+  { value: "1.25", label: "×1.25" },
+  { value: "1.5", label: "×1.5" },
   { value: "2", label: "×2" },
 ];
 
-export function M4Overbooking() {
+export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
   const { hotel, hydrated } = useSelectedHotel();
 
   const [month, setMonth] = useState(8);
@@ -70,6 +70,11 @@ export function M4Overbooking() {
   );
   const monthSummary = monthly.data?.rows.find((r) => r.month === month) ?? null;
   const monthShowup = showup.data?.rows.find((r) => r.month === month) ?? null;
+  const hotelCapacity =
+    hotels.find((h) => h.code === hotel)?.capacity ?? result?.capacity ?? null;
+  const rateUsed = monthSummary?.avg_adr ?? null;
+  const walkCost =
+    rateUsed != null ? walkCostMultiple * rateUsed : null;
 
   const currentParams = useMemo<M4Params>(
     () => ({
@@ -223,37 +228,35 @@ export function M4Overbooking() {
                 </Tooltip>
               </TooltipProvider>
             </Label>
-            <ToggleGroup
-              ariaLabel="Cost of walking a guest"
-              options={WALK_COST_PRESETS}
-              value={String(walkCostMultiple)}
-              onChange={(v) => setWalkCostMultiple(Number(v))}
-              className="w-full"
-            />
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Custom</span>
-              <span className="flex items-center gap-1">
+              <ToggleGroup
+                ariaLabel="Cost of walking a guest"
+                options={WALK_COST_PRESETS}
+                value={String(walkCostMultiple)}
+                onChange={(v) => setWalkCostMultiple(Number(v))}
+                className="min-w-0 flex-1"
+              />
+              <span className="flex shrink-0 items-center gap-1">
                 <span className="text-xs text-muted-foreground">×</span>
                 <input
                   type="number"
                   min={0.5}
                   max={5}
-                  step={0.1}
+                  step={0.05}
                   value={walkCostMultiple}
                   onChange={(e) => {
                     if (e.target.value === "") return;
                     const v = Number(e.target.value);
                     if (Number.isFinite(v)) {
                       setWalkCostMultiple(
-                        Math.min(5, Math.max(0.5, Math.round(v * 10) / 10)),
+                        Math.min(5, Math.max(0.5, Math.round(v * 100) / 100)),
                       );
                     }
                   }}
-                  aria-label="Custom walk-cost multiple"
-                  className="h-8 w-16 rounded-lg border border-input bg-background px-2 text-right text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
+                  aria-label="Walk-cost multiple"
+                  className="h-8 w-14 rounded-lg border border-input bg-background px-2 text-right text-[13px] font-medium tabular-nums text-foreground outline-none focus-visible:border-primary"
                 />
               </span>
-              <span className="text-xs text-muted-foreground">0.5–5.0</span>
             </div>
             {monthSummary?.avg_adr != null ? (
               <div className="rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2">
@@ -271,6 +274,46 @@ export function M4Overbooking() {
                 </p>
               </div>
             ) : null}
+          </div>
+
+          <div className="space-y-2 border-t pt-5">
+            <Label className="text-xs text-muted-foreground">
+              Model inputs (read-only)
+            </Label>
+            <dl className="space-y-1.5 text-xs">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">
+                  Rate used ({monthLabel(month)} ADR)
+                </dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {rateUsed != null ? formatEuro(rateUsed, { decimals: 2 }) : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">
+                  Show-up rate ({cutoff} days out)
+                </dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {monthShowup?.showup_rate != null
+                    ? formatPercent(monthShowup.showup_rate * 100, 1)
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">Capacity</dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {hotelCapacity != null
+                    ? `${formatNumber(hotelCapacity)} rooms`
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">Walk cost per guest</dt>
+                <dd className="font-medium tabular-nums text-foreground">
+                  {walkCost != null ? formatEuro(walkCost, { decimals: 2 }) : "—"}
+                </dd>
+              </div>
+            </dl>
           </div>
 
           <Button
