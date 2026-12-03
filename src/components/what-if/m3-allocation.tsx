@@ -260,12 +260,12 @@ export function M3Allocation() {
         <CardContent className="space-y-5">
           <div className="space-y-2">
             <Label className="text-xs text-muted-foreground">
-              Window · derived from the offers
+              Allocation window
             </Label>
             {windowInfo && windowInfo.label ? (
               <div
                 className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground"
-                title="Nights in the window."
+                title="Set automatically from the offers' arrival and check-out dates."
               >
                 <CalendarRange className="size-3.5 shrink-0 text-primary" />
                 <span className="whitespace-nowrap">{windowInfo.label}</span>
