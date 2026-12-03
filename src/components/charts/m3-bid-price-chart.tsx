@@ -65,48 +65,59 @@ export function M3BidPriceChart({ bidPrices }: { bidPrices: M3BidPrice[] }) {
   }
 
   return (
-    <div className="h-[300px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
-          <XAxis
-            dataKey="date"
-            tickFormatter={(v: string) => formatDateShort(v)}
-            tick={{ fill: chart.axis, fontSize: 10 }}
-            tickLine={false}
-            axisLine={{ stroke: chart.grid }}
-            minTickGap={30}
-          />
-          <YAxis
-            tickCount={4}
-            tickFormatter={(v: number) => formatEuro(v, { decimals: 0 })}
-            tick={{ fill: chart.axis, fontSize: 10 }}
-            tickLine={false}
-            axisLine={false}
-            width={48}
-          />
-          <Tooltip content={<BidPriceTooltip />} cursor={{ fill: chart.grid, opacity: 0.5 }} />
-          <Legend
-            iconType="square"
-            iconSize={8}
-            wrapperStyle={{
-              fontSize: 11,
-              paddingTop: 8,
-              fontFamily: "var(--font-inter), sans-serif",
-            }}
-          />
-          {types.map((t, i) => (
-            <Bar
-              key={t}
-              dataKey={t}
-              name={`Type ${t}`}
-              fill={chart.series[i % chart.series.length]}
-              radius={[1, 1, 0, 0]}
-              maxBarSize={20}
+    <div
+      className="w-full overflow-x-auto pb-2"
+      tabIndex={0}
+      role="region"
+      aria-label="Bid price by night — scroll horizontally for more nights"
+    >
+      <div
+        className="h-[300px]"
+        style={{ minWidth: Math.max(560, data.length * 84) }}
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
+            <XAxis
+              dataKey="date"
+              tickFormatter={(v: string) => formatDateShort(v)}
+              tick={{ fill: chart.axis, fontSize: 10 }}
+              tickLine={false}
+              axisLine={{ stroke: chart.grid }}
+              interval={0}
+              minTickGap={0}
             />
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
+            <YAxis
+              tickCount={4}
+              tickFormatter={(v: number) => formatEuro(v, { decimals: 0 })}
+              tick={{ fill: chart.axis, fontSize: 10 }}
+              tickLine={false}
+              axisLine={false}
+              width={48}
+            />
+            <Tooltip content={<BidPriceTooltip />} cursor={{ fill: chart.grid, opacity: 0.5 }} />
+            <Legend
+              iconType="square"
+              iconSize={8}
+              wrapperStyle={{
+                fontSize: 11,
+                paddingTop: 8,
+                fontFamily: "var(--font-inter), sans-serif",
+              }}
+            />
+            {types.map((t, i) => (
+              <Bar
+                key={t}
+                dataKey={t}
+                name={`Type ${t}`}
+                fill={chart.series[i % chart.series.length]}
+                radius={[1, 1, 0, 0]}
+                maxBarSize={20}
+              />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }
