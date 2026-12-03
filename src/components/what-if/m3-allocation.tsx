@@ -698,23 +698,27 @@ export function M3Allocation() {
                       />
                       <TooltipContent
                         side="top"
-                        className="max-w-[260px] text-xs leading-relaxed"
+                        className="max-w-[280px] text-xs leading-relaxed"
                       >
-                        Room-type dual + hotel-night dual (the full bid price).
+                        Bid price = room-type capacity dual + hotel-night dual:
+                        the opportunity cost of selling one more room-night of
+                        this type on this date.
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                 </CardTitle>
                 <CardDescription>
-                  On busy nights each room should earn at least this much —
-                  below it you&apos;re better off leaving the room empty.
+                  The least a room-night must earn to beat its next-best use. In
+                  this window each type&apos;s marginal room displaces a
+                  non-group sale at that type&apos;s rate, so the bars match the
+                  rate card.
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <M3BidPriceChart bidPrices={result.bid_prices} />
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Only room types with a positive minimum rate appear; a
-                  missing type has spare capacity in this window.
+                  Only room types with a positive bid price appear; a missing
+                  type has spare capacity in this window.
                 </p>
               </CardContent>
             </Card>
