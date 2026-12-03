@@ -404,13 +404,10 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                     <div className="grid gap-x-10 gap-y-3 sm:grid-cols-3 md:text-right">
                       <div>
                         <p className="text-xs text-muted-foreground">
-                          Rooms in hotel (est.)
+                          Rooms in hotel
                         </p>
                         <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
                           {formatNumber(result.capacity)} rooms
-                        </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          lower-bound estimate
                         </p>
                       </div>
                       <div>
@@ -418,8 +415,10 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                           Extra bookings
                         </p>
                         <p className="mt-0.5 text-[17px] font-medium tabular-nums text-primary-ink">
-                          +{formatNumber(result.overbooking_level)} over
-                          capacity
+                          +{formatNumber(result.overbooking_level)}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          over capacity
                         </p>
                       </div>
                       <div>
@@ -429,25 +428,17 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                         <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
                           {formatEuro(result.expected_profit)}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">
-                          Typical range{" "}
+                        <p
+                          className="whitespace-nowrap text-[11px] text-muted-foreground"
+                          title="2.5th–97.5th percentile of nightly profit across 20,000 simulated nights."
+                        >
+                          95% range{" "}
                           {formatEuro(result.mc.profit_ci95[0], { compact: true })}–
                           {formatEuro(result.mc.profit_ci95[1], { compact: true })}
                         </p>
                       </div>
                     </div>
                   </div>
-                  <p className="mt-4 border-t pt-3 text-sm text-muted-foreground">
-                    The trade-off: an empty room costs{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      {formatEuro(result.adr, { decimals: 0 })}
-                    </span>{" "}
-                    in lost revenue; a walked guest costs about{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      {formatEuro(result.walk_cost, { decimals: 0 })}
-                    </span>
-                    .
-                  </p>
                 </>
               )}
               </CardContent>
@@ -476,27 +467,6 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
               />
             </StatGrid>
 
-            <p className="text-xs text-muted-foreground">
-              {result.capacity < 200 ? (
-                <>
-                  Capacity {formatNumber(result.capacity)} is a lower-bound
-                  estimate; at 200 rooms the {result.month_name} limit would be
-                  ≈
-                  {formatNumber(
-                    Math.round(
-                      result.B_star + (200 - result.capacity),
-                    ),
-                  )}
-                  .
-                </>
-              ) : (
-                <>
-                  Capacity {formatNumber(result.capacity)} is an estimate; the
-                  source paper says both hotels have more than 200 rooms.
-                </>
-              )}
-            </p>
-
             <Card>
               <CardHeader>
                 <CardTitle>
@@ -518,12 +488,6 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                   walkCost={result.walk_cost}
                   flagged={result.hit_scan_bound}
                 />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Expected profit for every booking limit; the dashed line
-                  marks the hotel&apos;s capacity. The vertical axis is zoomed
-                  to the turning point. Checked by simulating{" "}
-                  {formatNumber(result.mc.reps)} arrival nights.
-                </p>
               </CardContent>
             </Card>
           </>
