@@ -11,7 +11,7 @@ const CHANGE_EVENT = "hotel-rm:selected-hotel";
  * delay their first fetch until the real hotel code is known.
  *
  * In addition to localStorage, a same-tab event keeps every mounted instance
- * in sync. That matters on the What-if page, where the four task panels stay
+ * in sync. That matters on the Decision page, where the four task panels stay
  * mounted so their results survive tab switches: changing the hotel in one
  * task must update the others (and mark their results stale), not leave each
  * panel on a different property.

@@ -26,7 +26,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/forecast", label: "Forecast", icon: LineChart },
   { href: "/olap", label: "Explore", icon: Boxes },
-  { href: "/what-if", label: "What-if", icon: SlidersHorizontal },
+  { href: "/what-if", label: "Decision", icon: SlidersHorizontal },
   { href: "/history", label: "History", icon: History },
   { href: "/models", label: "Models", icon: BookOpen },
 ] as const;

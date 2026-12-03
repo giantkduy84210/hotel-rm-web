@@ -31,7 +31,7 @@ export default function WhatIfPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="What-if analysis"
+        title="Decision analysis"
         subtitle="Try a decision before making it — groups, capacity and pricing"
       />
 

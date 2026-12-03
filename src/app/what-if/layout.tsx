@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "What-if",
+  title: "Decision",
   description:
-    "Group decision, allocation, overbooking and pricing what-if analyses.",
+    "Group decision, allocation, overbooking and pricing analyses.",
 };
 
 export default function WhatIfLayout({ children }: LayoutProps<"/what-if">) {

@@ -407,7 +407,7 @@ export default function HistoryPage() {
             <TableSkeleton rows={8} />
           ) : !error && runs.length === 0 ? (
             <p className="py-12 text-center text-sm text-muted-foreground">
-              No runs yet. Run a model from Forecast or What-if.
+              No runs yet. Run a model from Forecast or Decision.
             </p>
           ) : error && runs.length === 0 ? null : (
             <Table scrollLabel="Run history table">
