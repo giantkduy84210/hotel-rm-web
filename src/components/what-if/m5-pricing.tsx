@@ -441,31 +441,31 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
               </div>
             )}
             {baselineRevpar != null && monthRow ? (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {monthLabel(month)} baseline:{" "}
-                <span className="font-medium tabular-nums text-foreground">
-                  €{baselineRevpar.toFixed(2)}
-                </span>{" "}
-                RevPAR
-                {!result && monthRow.avg_occ_pct != null && monthRow.avg_adr != null ? (
-                  <>
-                    {" "}
-                    ({formatPercent(monthRow.avg_occ_pct)} ×{" "}
-                    {formatEuro(monthRow.avg_adr, { decimals: 2 })})
-                  </>
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-xs text-muted-foreground">
+                    {monthLabel(month)} baseline
+                  </span>
+                  <span className="text-[15px] font-semibold tabular-nums text-foreground">
+                    {formatEuro(baselineRevpar, { decimals: 2 })}
+                  </span>
+                </div>
+                <div className="mt-1 flex items-baseline justify-between gap-3">
+                  <span className="text-xs text-muted-foreground">Target</span>
+                  <span className="text-[15px] font-semibold tabular-nums text-primary-ink">
+                    {formatEuro(baselineRevpar * (1 + uplift), {
+                      decimals: 2,
+                    })}
+                  </span>
+                </div>
+                {monthRow.avg_occ_pct != null && monthRow.avg_adr != null ? (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    {formatPercent(monthRow.avg_occ_pct)} ×{" "}
+                    {formatEuro(monthRow.avg_adr, { decimals: 2 })} ={" "}
+                    {formatEuro(baselineRevpar, { decimals: 2 })} baseline RevPAR
+                  </p>
                 ) : null}
-                .
-                {!result ? (
-                  <>
-                    {" "}
-                    Target:{" "}
-                    <span className="font-medium tabular-nums text-foreground">
-                      €{(baselineRevpar * (1 + uplift)).toFixed(2)}
-                    </span>
-                    .
-                  </>
-                ) : null}
-              </p>
+              </div>
             ) : null}
             {targetMode === "pct" && upliftInvalid ? (
               <p className="text-xs font-medium text-warn-ink">
@@ -493,14 +493,17 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
             ) : null}
           </div>
 
-          <div className="space-y-2 border-t pt-5">
-            <Label className="text-xs text-muted-foreground">
-              Model inputs (read-only)
-            </Label>
-            <dl className="space-y-1.5 text-xs">
+          <div className="rounded-lg border bg-muted/30 p-3">
+            <p className="text-xs font-semibold text-foreground">
+              Model inputs
+            </p>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Computed from the warehouse for {monthLabel(month)}
+            </p>
+            <dl className="mt-2.5 space-y-2 text-xs">
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-muted-foreground">Baseline occupancy</dt>
-                <dd className="font-medium tabular-nums text-foreground">
+                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
                   {monthRow?.avg_occ_pct != null
                     ? formatPercent(monthRow.avg_occ_pct, 1)
                     : "—"}
@@ -508,7 +511,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
               </div>
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-muted-foreground">Baseline ADR</dt>
-                <dd className="font-medium tabular-nums text-foreground">
+                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
                   {monthRow?.avg_adr != null
                     ? formatEuro(monthRow.avg_adr, { decimals: 2 })
                     : "—"}
@@ -516,7 +519,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
               </div>
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-muted-foreground">Baseline RevPAR</dt>
-                <dd className="font-medium tabular-nums text-foreground">
+                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
                   {baselineRevpar != null
                     ? formatEuro(baselineRevpar, { decimals: 2 })
                     : "—"}
@@ -524,7 +527,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
               </div>
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-muted-foreground">Capacity</dt>
-                <dd className="font-medium tabular-nums text-foreground">
+                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
                   {hotelCapacity != null
                     ? `${formatNumber(hotelCapacity)} rooms`
                     : "—"}
@@ -534,7 +537,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                 <dt className="text-muted-foreground">
                   Target uplift / target RevPAR
                 </dt>
-                <dd className="text-right font-medium tabular-nums text-foreground">
+                <dd className="text-right text-[13px] font-semibold tabular-nums text-foreground">
                   +{(uplift * 100).toFixed(1)}%
                   {baselineRevpar != null ? (
                     <span className="block text-[11px] font-normal text-muted-foreground">
@@ -546,15 +549,13 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-muted-foreground">
-                  Target revenue ({previewNights} nights)
-                </dt>
-                <dd className="text-right font-medium tabular-nums text-foreground">
+                <dt className="text-muted-foreground">Target revenue</dt>
+                <dd className="text-right text-[13px] font-semibold tabular-nums text-foreground">
                   {targetRevenuePreview != null
                     ? formatEuro(targetRevenuePreview)
                     : "—"}
                   <span className="block text-[11px] font-normal text-muted-foreground">
-                    baseline{" "}
+                    {previewNights} nights · baseline{" "}
                     {baselineRevenuePreview != null
                       ? formatEuro(baselineRevenuePreview, { compact: true })
                       : "—"}
