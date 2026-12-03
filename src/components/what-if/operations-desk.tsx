@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { fetchM3Latest, runM2, runM4 } from "@/lib/api";
-import type { M2Result, M3LatestPlan, M4Result } from "@/lib/types";
+import { fetchM3Context, fetchM3Latest, runM2, runM4 } from "@/lib/api";
+import type {
+  M2Result,
+  M3Context,
+  M3LatestPlan,
+  M4Result,
+} from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
 import { MONTHS } from "@/lib/months";
 import { useSelectedHotel } from "@/hooks/use-hotel";
@@ -39,10 +44,8 @@ function dayLabel(iso: string): string {
 
 /**
  * The operations desk applies the plan; it never re-optimises.
- * - a group offer is negotiated against the model's breakeven rate,
- * - a request for a night is answered against that night's floor,
- * - the arrival night works to the booking limit and its walk exposure.
- * Every number is read from the same registry the planning view uses.
+ * Each card is written as the sentence the person at the desk needs:
+ * take it / quote this number / stop at this limit.
  */
 export function OperationsDesk() {
   const { hotel } = useSelectedHotel();
@@ -178,23 +181,28 @@ function GroupOfferCard({ hotel }: { hotel: string }) {
             <div
               className={
                 result.accept
-                  ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2"
-                  : "rounded-lg border border-red-200 bg-red-50 px-3 py-2"
+                  ? "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5"
+                  : "rounded-lg border border-red-200 bg-red-50 px-3 py-2.5"
               }
             >
               <p
                 className={
                   result.accept
-                    ? "text-sm font-semibold text-emerald-800"
-                    : "text-sm font-semibold text-red-800"
+                    ? "text-base font-semibold text-emerald-800"
+                    : "text-base font-semibold text-red-800"
                 }
               >
                 {result.accept ? "Take the block" : "Counter or decline"}
               </p>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-foreground/75">
+              <p className="mt-1 text-[13px] leading-relaxed text-foreground/80">
                 {result.accept
-                  ? `Worth holding down to ${formatEuro(result.breakeven_rate, { decimals: 2 })} per room-night — the offer is above that line.`
-                  : `The offer is ${formatEuro(gap, { decimals: 2 })} short per room-night. Counter at ${formatEuro(result.breakeven_rate, { decimals: 2 })}, or decline.`}
+                  ? `The block stays profitable down to ${formatEuro(result.breakeven_rate, { decimals: 2 })} per room-night; at ${formatEuro(result.p_L, { decimals: 2 })} it is above that line.`
+                  : `${formatEuro(result.p_L, { decimals: 2 })} is ${formatEuro(gap, { decimals: 2 })} below the line.`}
+              </p>
+              <p className="mt-2 text-[13px] font-medium text-foreground">
+                {result.accept
+                  ? "At the desk: accept it."
+                  : `At the desk: “We can do ${formatEuro(result.breakeven_rate, { decimals: 2 })} per room-night, not ${formatEuro(result.p_L, { decimals: 2 })}.”`}
               </p>
             </div>
 
@@ -228,6 +236,7 @@ function GroupOfferCard({ hotel }: { hotel: string }) {
 
 function NightlyFloorCard({ hotel }: { hotel: string }) {
   const [plan, setPlan] = useState<M3LatestPlan | null | undefined>(undefined);
+  const [context, setContext] = useState<M3Context | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [date, setDate] = useState("");
   const [type, setType] = useState("");
@@ -254,6 +263,23 @@ function NightlyFloorCard({ hotel }: { hotel: string }) {
       cancelled = true;
     };
   }, [hotel]);
+
+  // The forecast for the plan's nights explains why the floor sits where it
+  // does; it is context, not a second model call for the request itself.
+  useEffect(() => {
+    if (!plan?.window) return;
+    let cancelled = false;
+    fetchM3Context(hotel, plan.window[0], plan.window[1])
+      .then((c) => {
+        if (!cancelled) setContext(c);
+      })
+      .catch(() => {
+        /* context is explanatory only; the card works without it */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hotel, plan]);
 
   const dates = useMemo(
     () => (plan ? [...new Set(plan.bid_prices.map((b) => b.date))] : []),
@@ -287,8 +313,7 @@ function NightlyFloorCard({ hotel }: { hotel: string }) {
   // Derive the type instead of writing it back in an effect: after a plan
   // change the previous type may not be priced on the chosen night.
   const effectiveType = types.includes(type) ? type : (types[0] ?? "");
-  const floor =
-    floorByKey.get(`${date}|${effectiveType}`) ?? null;
+  const floor = floorByKey.get(`${date}|${effectiveType}`) ?? null;
 
   const offered = Number(rate);
   const valid = rate !== "" && Number.isFinite(offered);
@@ -296,13 +321,16 @@ function NightlyFloorCard({ hotel }: { hotel: string }) {
   const total = perRoom != null ? perRoom * rooms : null;
   const accept = perRoom != null ? perRoom >= 0 : null;
 
+  const ctxNight = context?.nights.find((n) => n.date === date) ?? null;
+  const capacity = context?.capacity ?? null;
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Check a request</CardTitle>
         <CardDescription>
-          Every room-night has a floor — the lowest rate worth taking. Below
-          it, the room earns more held for a later guest.
+          Answer the question at the desk: take this booking, or quote the
+          floor.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -393,57 +421,82 @@ function NightlyFloorCard({ hotel }: { hotel: string }) {
               </div>
             </div>
 
-            <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
-              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <p className="text-[12px] text-muted-foreground">
-                  Floor for {dayLabel(date)}, type {effectiveType}
-                </p>
-                <p className="text-xl font-semibold tabular-nums text-foreground">
-                  {floor != null ? formatEuro(floor, { decimals: 2 }) : "—"}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  per room-night, from the plan
-                </p>
-              </div>
-
+            {/* The answer comes first; the floor is the only number it needs. */}
+            <div
+              className={
+                accept == null
+                  ? "rounded-lg border bg-muted/40 px-4 py-3"
+                  : accept
+                    ? "rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3"
+                    : "rounded-lg border border-red-200 bg-red-50 px-4 py-3"
+              }
+            >
               {accept == null ? (
-                <p className="mt-1.5 text-[12px] text-muted-foreground">
-                  Enter the rate the guest is offering to see the answer.
-                </p>
+                <>
+                  <p className="text-sm font-medium text-foreground">
+                    What is the guest offering?
+                  </p>
+                  <p className="mt-1 text-[13px] leading-relaxed text-foreground/75">
+                    The floor for {dayLabel(date)}, type {effectiveType} is{" "}
+                    <span className="font-semibold text-foreground">
+                      {floor != null
+                        ? `${formatEuro(floor, { decimals: 2 })} per room-night`
+                        : "not priced that night"}
+                    </span>
+                    . Enter the rate above to see whether to take it.
+                  </p>
+                </>
               ) : (
-                <div className="mt-1.5 space-y-0.5">
+                <>
                   <p
                     className={
                       accept
-                        ? "text-sm font-semibold text-emerald-700"
-                        : "text-sm font-semibold text-red-700"
+                        ? "text-lg font-semibold text-emerald-800"
+                        : "text-lg font-semibold text-red-800"
                     }
                   >
+                    {accept ? "Take the booking" : "Too low — quote the floor"}
+                  </p>
+                  <p className="mt-1 text-[13px] leading-relaxed text-foreground/80">
                     {accept
-                      ? `Take it — ${formatEuro(perRoom, { decimals: 2 })} above the floor per room`
-                      : `Too low — ask for ${formatEuro(floor, { decimals: 2 })} or more`}
+                      ? `${formatEuro(offered, { decimals: 2 })} is ${formatEuro(perRoom, { decimals: 2 })} above the floor${
+                          rooms > 1
+                            ? ` per room — ${formatEuro(total, { decimals: 2 })} in total`
+                            : ""
+                        }.`
+                      : `${formatEuro(offered, { decimals: 2 })} is ${formatEuro(perRoom != null ? -perRoom : null, { decimals: 2 })} below the floor.`}
                   </p>
-                  <p className="text-[12px] text-foreground/70">
-                    {formatNumber(rooms)} {rooms === 1 ? "room" : "rooms"} at{" "}
-                    {formatEuro(offered, { decimals: 2 })} →{" "}
-                    {formatEuro(total, { signed: true })}{" "}
-                    {accept ? "above" : "below"} the floor in total.
+                  <p className="mt-2 text-[13px] font-medium text-foreground">
+                    {accept
+                      ? "At the desk: accept it."
+                      : `At the desk: “The lowest we can do is ${formatEuro(floor, { decimals: 2 })} per room-night.”`}
                   </p>
-                </div>
+                </>
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <p className="text-[12px] text-muted-foreground">
-                All floors in this plan
+            {ctxNight ? (
+              <p className="text-[12px] leading-relaxed text-muted-foreground">
+                Why this floor: the plan prices the night against forecast
+                demand — {formatNumber(ctxNight.demand_bound)} rooms sold
+                {capacity != null
+                  ? ` of ${formatNumber(capacity)} available`
+                  : ""}
+                . The fuller the house, the higher the floor.
+              </p>
+            ) : null}
+
+            <details className="rounded-lg border">
+              <summary className="cursor-pointer px-3 py-2 text-[12px] font-medium text-foreground select-none">
+                All floors in this plan (
+                {formatNumber(plan.bid_prices.length)} room-nights)
                 {plan.window
                   ? ` · ${dayLabel(plan.window[0])} – ${dayLabel(plan.window[1])}`
-                  : ""}{" "}
-                · click a cell to check it
-              </p>
-              <div className="overflow-x-auto rounded-lg border">
+                  : ""}
+              </summary>
+              <div className="max-h-72 overflow-auto border-t">
                 <table className="w-full text-left text-[11px]">
-                  <thead className="bg-muted/70 text-muted-foreground">
+                  <thead className="sticky top-0 bg-muted/80 text-muted-foreground">
                     <tr>
                       <th className="px-2 py-1.5 font-medium">Night</th>
                       {allTypes.map((t) => (
@@ -481,7 +534,7 @@ function NightlyFloorCard({ hotel }: { hotel: string }) {
                                   aria-label={`Floor for ${dayLabel(d)}, type ${t}: ${formatEuro(price, { decimals: 2 })}`}
                                   className={
                                     selected
-                                      ? "block w-full px-2 py-1 text-right tabular-nums bg-primary/10 font-semibold text-primary-ink"
+                                      ? "block w-full bg-primary/10 px-2 py-1 text-right font-semibold tabular-nums text-primary-ink"
                                       : "block w-full px-2 py-1 text-right tabular-nums hover:bg-muted"
                                   }
                                 >
@@ -496,12 +549,12 @@ function NightlyFloorCard({ hotel }: { hotel: string }) {
                   </tbody>
                 </table>
               </div>
-              <p className="text-[11px] text-muted-foreground">
-                Rounded to the euro in the grid. The floor is what the room is
+              <p className="border-t px-3 py-2 text-[11px] text-muted-foreground">
+                Rounded to the euro in the grid. A floor is what the room is
                 expected to earn from a later guest; taking less means the room
                 was worth more unsold.
               </p>
-            </div>
+            </details>
           </>
         ) : null}
       </CardContent>
@@ -589,12 +642,30 @@ function ArrivalNightCard({ hotel }: { hotel: string }) {
 
         {result ? (
           <div className="space-y-3">
+            <div className="rounded-lg border bg-muted/40 px-4 py-3">
+              <p className="text-lg font-semibold text-foreground">
+                Take bookings up to {formatNumber(result.B_star)}
+              </p>
+              <p className="mt-1 text-[13px] leading-relaxed text-foreground/80">
+                That is {formatNumber(result.overbooking_level)} over the{" "}
+                {formatNumber(result.capacity)} rooms. If the house fills to
+                that limit, expect {formatNumber(result.expected_walks)} walked{" "}
+                {Number(result.expected_walks) === 1 ? "guest" : "guests"} —{" "}
+                {formatPercent(result.p_walk_at_least_one * 100, 1)} chance of
+                at least one — at{" "}
+                {formatEuro(result.walk_cost, { decimals: 2 })} each.
+              </p>
+              <p className="mt-2 text-[13px] font-medium text-foreground">
+                At the desk: stop at the limit; a walk is cheaper than an empty
+                room.
+              </p>
+            </div>
+
             <StatGrid cols={2}>
               <StatCard
                 label="Booking limit"
                 value={`${formatNumber(result.B_star)} rooms`}
                 sub={`capacity ${formatNumber(result.capacity)} + ${formatNumber(result.overbooking_level)} overbooking`}
-                dominant
               />
               <StatCard
                 label="Walk risk at the limit"
@@ -612,14 +683,6 @@ function ArrivalNightCard({ hotel }: { hotel: string }) {
                 sub="rehousing the guest"
               />
             </StatGrid>
-            <p className="text-[12px] leading-relaxed text-muted-foreground">
-              Stop taking bookings at {formatNumber(result.B_star)}. If the
-              house fills to that limit, the model expects{" "}
-              {formatNumber(result.expected_walks)} walked guests, with a{" "}
-              {formatPercent(result.p_walk_at_least_one * 100, 1)} chance of at
-              least one; each walk costs{" "}
-              {formatEuro(result.walk_cost, { decimals: 2 })}.
-            </p>
           </div>
         ) : null}
       </CardContent>
