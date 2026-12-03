@@ -226,6 +226,23 @@ export interface M3ContextType {
   rates: { month: number; rate: number | null }[];
 }
 
+export interface M3LatestBid {
+  date: string;
+  room_type: string;
+  bid_price: number;
+}
+
+/** The last allocation plan logged for a hotel: the desk applies it. */
+export interface M3LatestPlan {
+  hotel: string;
+  run_at: string;
+  window: [string, string] | null;
+  optimal_revenue: number | null;
+  accepted_count: number;
+  offer_count: number;
+  bid_prices: M3LatestBid[];
+}
+
 export interface M3ContextNight {
   date: string;
   demand_bound: number;

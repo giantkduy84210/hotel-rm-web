@@ -20,6 +20,7 @@ import type {
   M3Params,
   M3Result,
   M3Context,
+  M3LatestPlan,
   M4Params,
   M4Result,
   M5Params,
@@ -266,6 +267,16 @@ export function fetchM3Context(
 
 export function runM3(params: M3Params): Promise<M3Result> {
   return runModel<M3Params, M3Result>("M3", params);
+}
+
+/** The last logged M3 plan, or null when no plan exists for the hotel. */
+export function fetchM3Latest(hotel: string): Promise<M3LatestPlan | null> {
+  return request<M3LatestPlan>(
+    `/api/m3/latest/${encodeURIComponent(hotel)}`,
+  ).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  });
 }
 
 export function runM4(params: M4Params): Promise<M4Result> {
