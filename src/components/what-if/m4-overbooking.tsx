@@ -276,16 +276,16 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
             ) : null}
           </div>
 
-          <div className="space-y-2 border-t pt-5">
-            <Label className="text-xs text-muted-foreground">
-              Model inputs (read-only)
-            </Label>
-            <dl className="space-y-1.5 text-xs">
+          <div className="rounded-lg border bg-muted/30 p-3">
+            <p className="text-xs font-semibold text-foreground">
+              Model inputs
+            </p>
+            <dl className="mt-2.5 space-y-2 text-xs">
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-muted-foreground">
                   Rate used ({monthLabel(month)} ADR)
                 </dt>
-                <dd className="font-medium tabular-nums text-foreground">
+                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
                   {rateUsed != null ? formatEuro(rateUsed, { decimals: 2 }) : "—"}
                 </dd>
               </div>
@@ -293,7 +293,7 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                 <dt className="text-muted-foreground">
                   Show-up rate ({cutoff} days out)
                 </dt>
-                <dd className="font-medium tabular-nums text-foreground">
+                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
                   {monthShowup?.showup_rate != null
                     ? formatPercent(monthShowup.showup_rate * 100, 1)
                     : "—"}
@@ -301,7 +301,7 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
               </div>
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-muted-foreground">Capacity</dt>
-                <dd className="font-medium tabular-nums text-foreground">
+                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
                   {hotelCapacity != null
                     ? `${formatNumber(hotelCapacity)} rooms`
                     : "—"}
@@ -309,7 +309,7 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
               </div>
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-muted-foreground">Walk cost per guest</dt>
-                <dd className="font-medium tabular-nums text-foreground">
+                <dd className="text-[13px] font-semibold tabular-nums text-foreground">
                   {walkCost != null ? formatEuro(walkCost, { decimals: 2 }) : "—"}
                 </dd>
               </div>
