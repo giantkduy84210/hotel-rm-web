@@ -383,7 +383,7 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                   </div>
                 ) : (
                   <>
-                  <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                  <div className="space-y-5">
                     <div>
                       <p className="text-[13px] font-medium text-muted-foreground">
                         Accept up to
@@ -401,31 +401,34 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                         no-shows at the estimated show-up rate.
                       </p>
                     </div>
-                    <div className="grid gap-x-10 gap-y-3 sm:grid-cols-3 md:text-right">
-                      <div>
-                        <p className="text-xs text-muted-foreground">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="rounded-lg border bg-muted/30 p-3">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                           Rooms in hotel
                         </p>
-                        <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
-                          {formatNumber(result.capacity)} rooms
+                        <p className="mt-1 text-[22px] font-semibold tabular-nums text-foreground">
+                          {formatNumber(result.capacity)}
+                          <span className="ml-1 text-[13px] font-normal text-muted-foreground">
+                            rooms
+                          </span>
                         </p>
                       </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground">
+                      <div className="rounded-lg border bg-muted/30 p-3">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                           Extra bookings
                         </p>
-                        <p className="mt-0.5 text-[17px] font-medium tabular-nums text-primary-ink">
+                        <p className="mt-1 text-[22px] font-semibold tabular-nums text-primary-ink">
                           +{formatNumber(result.overbooking_level)}
                         </p>
                         <p className="text-[11px] text-muted-foreground">
                           over capacity
                         </p>
                       </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground">
+                      <div className="rounded-lg border border-primary/20 bg-primary/[0.06] p-3">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                           Expected profit
                         </p>
-                        <p className="mt-0.5 text-[17px] font-medium tabular-nums text-foreground">
+                        <p className="mt-1 text-[22px] font-semibold tabular-nums text-primary-ink">
                           {formatEuro(result.expected_profit)}
                         </p>
                         <p
