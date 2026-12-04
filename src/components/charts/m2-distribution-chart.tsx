@@ -40,7 +40,7 @@ function erf(x: number): number {
 
 /** Upper-tail probability P(D > x) for D ~ N(mu, sigma^2). */
 function normalSf(x: number, mu: number, sigma: number): number {
-  const z = (x - mu) / sigma;
+  const z = (x - mu) / (sigma * Math.SQRT2);
   return 0.5 * (1 - erf(z));
 }
 
