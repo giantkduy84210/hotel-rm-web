@@ -3,11 +3,14 @@
 import { TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Stepper } from "@/components/what-if/fields";
+import { ArrivalNightField, DATA_TODAY, addIsoDays, arrivalTiming } from "@/components/what-if/arrival-night-field";
+import { WalkCostField, WALK_COST_DEFAULT } from "@/components/what-if/walk-cost-field";
 import { RateScale } from "@/components/what-if/m2-group-decision";
 import { AdornedInput } from "@/components/adorned-input";
 import { cn } from "cn";
 import {
   fetchM2Defaults,
+  fetchMonthlySummary,
   runM2,
   runM4,
 } from "@/lib/api";
@@ -17,7 +20,6 @@ import type {
   M4Result,
 } from "@/lib/types";
 import {
-  formatDateShort,
   formatEuro,
   formatNumber,
   formatPercent,
@@ -394,28 +396,16 @@ function GroupOfferCard({ hotel, hotels }: { hotel: string; hotels: Hotel[] }) {
 
 /* ── 2. the arrival night: limit and walks ──────────────────── */
 
-function addIsoDays(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 function ArrivalNightCard({ hotel }: { hotel: string }) {
-  /* "Today" is the last day of the data, as in the group card. The month and
-     the days ahead both follow from the arrival date, so the clerk enters one
-     thing instead of two numbers. */
-  const today = "2017-08-31";
-  const [arrival, setArrival] = useState(addIsoDays(today, 7));
-  const cutoff = Math.round(
-    (Date.parse(`${arrival}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) /
-      86_400_000,
-  );
-  const month = Number(arrival.slice(5, 7));
-  const validArrival = arrival.length === 10 && cutoff >= 1 && cutoff <= 30;
+  const [arrival, setArrival] = useState(addIsoDays(DATA_TODAY, 7));
+  const { month, cutoff, valid: validArrival } = arrivalTiming(arrival);
+  const [walkMultiple, setWalkMultiple] = useState(WALK_COST_DEFAULT);
+  const monthly = useAnalytic(hotel, hotel !== "", fetchMonthlySummary);
+  const monthRate = monthly.data?.rows.find((r) => r.month === month)?.avg_adr ?? null;
   const [result, setResult] = useState<M4Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const callKey = `${hotel}|${month}|${cutoff}`;
+  const callKey = `${hotel}|${month}|${cutoff}|${walkMultiple}`;
   const [answeredKey, setAnsweredKey] = useState("");
   const stale = loading || answeredKey !== callKey;
   const requestId = useRef(0);
@@ -425,7 +415,7 @@ function ArrivalNightCard({ hotel }: { hotel: string }) {
     setError(null);
     const mine = ++requestId.current;
     try {
-      const data = await runM4({ hotel, month, cutoff });
+      const data = await runM4({ hotel, month, cutoff, walk_cost_multiple: walkMultiple });
       if (mine !== requestId.current) return;
       setResult(data);
       setAnsweredKey(callKey);
@@ -452,34 +442,13 @@ function ArrivalNightCard({ hotel }: { hotel: string }) {
     <div className="space-y-4">
       <Card>
         <CardContent className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-[minmax(240px,320px)_1fr]">
-            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
-              <Label htmlFor="ops-night" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                Arrival night
-              </Label>
-              <Input
-                id="ops-night"
-                type="date"
-                min={addIsoDays(today, 1)}
-                max={addIsoDays(today, 30)}
-                value={arrival}
-                onChange={(e) => setArrival(e.target.value)}
-                className="h-10 bg-background font-medium"
-              />
-            </div>
-            <div className="flex items-center">
-              <p className="rounded-md border bg-background px-3 py-2 text-[13px] text-foreground">
-                {validArrival ? (
-                  <>
-                    Today is <b className="font-semibold">{formatDateShort(today)}</b>, so{" "}
-                    <b className="font-semibold tabular-nums">{cutoff}</b>{" "}
-                    {cutoff === 1 ? "day" : "days"} ahead.
-                  </>
-                ) : (
-                  "Pick a night within 30 days of today."
-                )}
-              </p>
-            </div>
+          <ArrivalNightField id="ops-night" arrival={arrival} onChange={setArrival} />
+          <div className="rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
+            <WalkCostField
+              multiple={walkMultiple}
+              onChange={setWalkMultiple}
+              rate={monthRate}
+            />
           </div>
           {error ? <ErrorNote message={error} /> : null}
         </CardContent>

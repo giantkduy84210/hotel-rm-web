@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import { MiniStepper } from "@/components/what-if/fields";
 import { cn } from "cn";
 import { fetchM3Context, runM3 } from "@/lib/api";
@@ -31,14 +31,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 
 /* Default offers: a mid-September week, when each hotel is busy enough that
    the offers compete (bid prices are positive on four nights) but not full.
@@ -115,6 +107,8 @@ export function M3Allocation() {
   // Keep the old result visible when an input changes, but mark it stale.
   const result = lastRun;
   const [running, setRunning] = useState(false);
+  /* bumps on every finished run so the verdict badges replay their pop-in */
+  const [runSeq, setRunSeq] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   /* The LP window is not an independent input: every offer must fit inside
@@ -233,6 +227,7 @@ export function M3Allocation() {
         if (mine !== requestId.current) return;
         setLastRun(data);
         setLastRunParams(params);
+        setRunSeq((n) => n + 1);
         setRunning(false);
       })
       .catch((err: unknown) => {
@@ -420,24 +415,42 @@ export function M3Allocation() {
                     }
                     className="[&_input]:h-9 [&_input]:bg-background [&_input]:font-semibold"
                   />
-                  <p
-                    className={cn(
-                      "text-right text-[15px] font-semibold tabular-nums transition-opacity",
-                      stale && "opacity-40",
-                    )}
-                  >
-                    {row
-                      ? row.min_rate == null
-                        ? "Not possible"
-                        : formatEuro(row.min_rate, { decimals: 2 })
-                      : "—"}
-                  </p>
-                  <div className={cn("text-right transition-opacity", stale && "opacity-40")}>
-                    {row ? (
+                  {running ? (
+                    <span className="ml-auto h-5 w-16 animate-pulse rounded bg-muted" />
+                  ) : (
+                    <p
+                      key={`rate-${runSeq}-${i}`}
+                      style={{ animationDelay: `${i * 90}ms`, animationFillMode: "backwards" }}
+                      className={cn(
+                        "animate-in fade-in text-right text-[15px] font-semibold tabular-nums transition-opacity duration-300",
+                        stale && "opacity-40",
+                      )}
+                    >
+                      {row
+                        ? row.min_rate == null
+                          ? "Not possible"
+                          : formatEuro(row.min_rate, { decimals: 2 })
+                        : "—"}
+                    </p>
+                  )}
+                  <div className={cn("text-right transition-opacity", stale && !running && "opacity-40")}>
+                    {running ? (
+                      <Badge variant="outline" className="gap-1.5 px-3 text-muted-foreground">
+                        <Loader2 className="size-3 animate-spin" />
+                        Deciding…
+                      </Badge>
+                    ) : row ? (
                       <Badge
+                        key={`badge-${runSeq}-${i}`}
+                        style={{ animationDelay: `${i * 120}ms`, animationFillMode: "backwards" }}
                         variant={row.accepted ? "success" : "destructive"}
-                        className="px-3"
+                        className="animate-in zoom-in-50 fade-in gap-1 px-3 duration-300"
                       >
+                        {row.accepted ? (
+                          <Check className="size-3" />
+                        ) : (
+                          <X className="size-3" />
+                        )}
                         {row.accepted ? "Accepted" : "Rejected"}
                       </Badge>
                     ) : (
@@ -527,17 +540,21 @@ export function M3Allocation() {
         <Card>
           <CardContent>
           {/* Read-only warehouse inputs for the derived window. */}
-          <details className="group space-y-2 pt-0">
-            <summary className="flex cursor-pointer select-none items-center justify-between gap-2 text-[13px] font-medium text-foreground">
-              <span>
-                Model inputs
-                <span className="ml-1.5 font-normal text-muted-foreground">
-                  rates and forecast demand
+          <details className="group space-y-3 pt-0">
+            <summary className="flex cursor-pointer select-none list-none items-center justify-between gap-2 rounded-lg border bg-muted/50 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted [&::-webkit-details-marker]:hidden">
+              <span className="flex flex-col">
+                <span>Model inputs</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  Capacity, non-group rates and forecast demand — click to
+                  show
                 </span>
               </span>
-              {contextLoading ? (
-                <RefreshCw className="size-3.5 animate-spin text-muted-foreground" />
-              ) : null}
+              <span className="flex items-center gap-2">
+                {contextLoading ? (
+                  <RefreshCw className="size-3.5 animate-spin text-muted-foreground" />
+                ) : null}
+                <ChevronDown className="size-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+              </span>
             </summary>
             {contextError ? (
               <p className="text-xs font-medium text-warn-ink">
@@ -546,23 +563,24 @@ export function M3Allocation() {
               </p>
             ) : context ? (
               <>
-                <div className="flex items-baseline justify-between text-xs">
-                  <span className="text-muted-foreground">Capacity</span>
-                  <span className="font-semibold tabular-nums text-foreground">
-                    {formatNumber(context.capacity)} rooms
-                  </span>
-                </div>
-                <div className="max-h-64 overflow-y-auto rounded-lg border">
-                  <Table scrollLabel="Non-group rates by room type">
-                    <TableHeader className="sticky top-0 z-10 bg-card">
-                      <TableRow>
-                        <TableHead>Type</TableHead>
-                        <TableHead className="text-right">
-                          Non-group rate
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
+                <div className="grid gap-4 lg:grid-cols-[auto_1fr_1fr] lg:items-start">
+                  <div className="rounded-lg border bg-muted/40 px-4 py-2.5">
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Capacity
+                    </p>
+                    <p className="text-lg font-semibold tabular-nums text-foreground">
+                      {formatNumber(context.capacity)}
+                      <span className="ml-1 text-xs font-normal text-muted-foreground">
+                        rooms
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Non-group rate per night
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                       {context.room_types.map((t) => {
                         const vals = t.rates
                           .map((r) => r.rate)
@@ -578,37 +596,62 @@ export function M3Allocation() {
                                   decimals: 2,
                                 })}`;
                         return (
-                          <TableRow key={t.type}>
-                            <TableCell className="font-medium">
-                              Type {t.type}
-                            </TableCell>
-                            <TableCell className="text-right tabular-nums">
+                          <div
+                            key={t.type}
+                            className="flex items-baseline justify-between gap-2 rounded-md border bg-card px-2.5 py-1.5"
+                          >
+                            <span className="text-xs font-semibold text-muted-foreground">
+                              {t.type}
+                            </span>
+                            <span className="text-[13px] font-semibold tabular-nums text-foreground">
                               {rateLabel}
-                            </TableCell>
-                          </TableRow>
+                            </span>
+                          </div>
                         );
                       })}
-                    </TableBody>
-                  </Table>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[11px] font-medium text-muted-foreground">
-                    Forecast demand (rooms)
-                  </p>
-                  <div className="grid grid-cols-3 gap-x-3 gap-y-1">
-                    {context.nights.map((n) => (
-                      <div
-                        key={n.date}
-                        className="flex items-baseline justify-between gap-1 text-[11px]"
-                      >
-                        <span className="text-muted-foreground">
-                          {formatDateShort(n.date)}
-                        </span>
-                        <span className="font-medium tabular-nums text-foreground">
-                          {formatNumber(n.demand_bound)}
-                        </span>
-                      </div>
-                    ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Forecast demand (rooms per night)
+                    </p>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {context.nights.map((n) => {
+                        const over = n.demand_bound > context.capacity;
+                        return (
+                          <div
+                            key={n.date}
+                            title={over ? "Above hotel capacity" : undefined}
+                            className={cn(
+                              "rounded-md border px-2.5 py-1.5",
+                              over
+                                ? "border-amber-400/60 bg-amber-500/10"
+                                : "bg-card",
+                            )}
+                          >
+                            <p className="text-[11px] text-muted-foreground">
+                              {formatDateShort(n.date)}
+                            </p>
+                            <p
+                              className={cn(
+                                "text-[15px] font-semibold tabular-nums",
+                                over ? "text-warn-ink" : "text-foreground",
+                              )}
+                            >
+                              {formatNumber(n.demand_bound)}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {context.nights.some(
+                      (n) => n.demand_bound > context.capacity,
+                    ) ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        Amber = demand above capacity.
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               </>

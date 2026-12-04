@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchM2Curve, fetchM2Defaults, runM2 } from "@/lib/api";
 import type { Hotel, M2Curve, M2Params, M2Result } from "@/lib/types";
 import { groupVerdict } from "@/lib/group-verdict";
-import { stayRange } from "@/lib/stay";
+import { lastNight, stayRange } from "@/lib/stay";
+import { TriangleAlert } from "lucide-react";
 import { formatEuro, formatDate, formatNumber } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
@@ -97,6 +98,13 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
     useCallback((h: string) => fetchM2Defaults(h, arrival), [arrival]),
   );
   const stay = stayRange(arrival, nights);
+  const end = lastNight(arrival, nights);
+  const stayWarning =
+    end != null && end > "2017-08-31"
+      ? "This stay runs past the data, which ends on 31 Aug 2017."
+      : end != null && end.slice(0, 7) !== arrival.slice(0, 7)
+        ? "This stay crosses into another month."
+        : null;
 
   const overrideTyped = Number(pHighOverride);
   const overrideValid =
@@ -388,6 +396,15 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
               </div>
             </div>
           </details>
+          {stayWarning ? (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <p>
+                <span className="font-semibold">{stayWarning}</span> Every night
+                is priced like the arrival night.
+              </p>
+            </div>
+          ) : null}
           {error ? <ErrorNote message={error} /> : null}
         </CardContent>
       </Card>
