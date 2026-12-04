@@ -587,7 +587,10 @@ export function M2GroupDecision({ hotels }: { hotels: Hotel[] }) {
                 Show the demand behind this answer
               </summary>
               <div className="mt-3">
-                <M2DistributionChart result={result} />
+                <M2DistributionChart
+                  result={result}
+                  displacedRevenue={displacedRevenue}
+                />
               </div>
             </details>
           </div>

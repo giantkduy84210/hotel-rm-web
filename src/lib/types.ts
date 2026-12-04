@@ -144,6 +144,9 @@ export interface M2Result {
   unprotected_capacity: number;
   accept: boolean;
   delta_revenue: number;
+  /** Rooms per night among the group's block that other guests would have
+   *  taken: the "if we refuse" rooms. */
+  displaced_rooms: number;
   breakeven_rate: number;
   transient_share: number;
   month: number;
