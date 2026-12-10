@@ -290,8 +290,9 @@ export function fetchM2Curve(
   hotel: string,
   date: string,
   pH?: number,
+  nights = 1,
 ): Promise<M2Curve> {
-  const qs = new URLSearchParams({ date });
+  const qs = new URLSearchParams({ date, nights: String(nights) });
   if (pH != null) qs.set("p_H", String(pH));
   return request<M2Curve>(
     `/api/m2/curve/${encodeURIComponent(hotel)}?${qs.toString()}`,

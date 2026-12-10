@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { fetchHotels } from "@/lib/api";
 import type { Hotel } from "@/lib/types";
-import { M2GroupDecision } from "@/components/what-if/m2-group-decision";
+import { GroupQuote } from "@/components/what-if/group-quote";
 import { M3Allocation } from "@/components/what-if/m3-allocation";
 import { M4Overbooking } from "@/components/what-if/m4-overbooking";
 import { M5Pricing } from "@/components/what-if/m5-pricing";
@@ -15,7 +15,7 @@ import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useRole } from "@/hooks/use-role";
 
 const TABS = [
-  { value: "m2", label: "Group decision", short: "Groups" },
+  { value: "m2", label: "Group quote", short: "Groups" },
   { value: "m3", label: "Allocation", short: "Allocation" },
   { value: "m4", label: "Overbooking", short: "Overbooking" },
   { value: "m5", label: "Pricing", short: "Pricing" },
@@ -60,7 +60,7 @@ function WhatIfContent() {
           </TabsList>
           {TABS.map((tab) => (
             <TabsContent key={tab.value} value={tab.value} className="mt-4">
-              {tab.value === "m2" ? <M2GroupDecision hotels={hotels} /> : null}
+              {tab.value === "m2" ? <GroupQuote hotels={hotels} /> : null}
               {tab.value === "m3" ? <M3Allocation key={hotel} /> : null}
               {tab.value === "m4" ? <M4Overbooking hotels={hotels} /> : null}
               {tab.value === "m5" ? <M5Pricing hotels={hotels} /> : null}

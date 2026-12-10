@@ -48,8 +48,9 @@ CANONICAL = {
                     "revenue": 11_524_246.0, "revpar": 77.71},
     "m1_h1_28d": {"first_date": "2017-09-01", "total_rooms": 4827.0,
                   "method": "holt_winters"},
-    "m2_h1": {"accept": False, "delta": -1017.0, "breakeven": 113.56,
-              "y_star": 180.1},
+    # the group quote's worked example (H1, 15 rooms, 4 nights from 9 Oct 2017,
+    # asking EUR 60, quoted on 31 Aug 2017)
+    "m2_h1": {"floor": 1.63, "max_rooms": 15, "reference": 67.12},
 }
 
 RESULTS: list[tuple[str, bool, str]] = []
@@ -120,18 +121,17 @@ def verify_api() -> dict:
           f"method={m1.get('method')}")
 
     status, m2 = api("POST", "/api/run/M2", {"params": {
-        "hotel": "H1", "arrival_date": "2016-08-15", "nights": 3,
-        "rooms": 25, "rate": 100.0}})
+        "hotel": "H1", "arrival_date": "2017-10-09", "nights": 4,
+        "rooms": 15, "rate": 60.0}})
     c2 = CANONICAL["m2_h1"]
-    ok = (status == 200 and m2.get("accept") is c2["accept"]
-          and approx(m2.get("delta_revenue"), c2["delta"], 1.0)
-          and approx(m2.get("breakeven_rate"), c2["breakeven"], 0.01)
-          and approx(m2.get("y_star"), c2["y_star"], 0.1)
-          and m2.get("month") == 8 and m2.get("month_name") == "August")
-    check("M2 H1 canonical request", ok,
-          f"accept={m2.get('accept')} delta={m2.get('delta_revenue')} "
-          f"breakeven={m2.get('breakeven_rate')} y*={m2.get('y_star')} "
-          f"month={m2.get('month')}/{m2.get('month_name')}")
+    ok = (status == 200
+          and approx(m2.get("floor_rate"), c2["floor"], 0.01)
+          and m2.get("max_rooms_at_rate") == c2["max_rooms"]
+          and approx(m2.get("reference_rate"), c2["reference"], 0.01)
+          and "accept" not in m2)
+    check("M2 H1 worked example", ok,
+          f"floor={m2.get('floor_rate')} max_rooms={m2.get('max_rooms_at_rate')} "
+          f"reference={m2.get('reference_rate')}")
 
     # fail-loudly through HTTP: a typo'd offer key is a 422 parameter error,
     # never a 500 server error
@@ -227,23 +227,19 @@ def verify_web(api_refs: dict) -> None:
 
         # -- what-if M2: interface run agrees with the API ------------------
         m2 = api_refs["m2"]
-        verdict = ("Accept this group" if m2["accept"] else "Reject at this rate")
         page.goto(WEB + "/what-if", wait_until="domcontentloaded")
-        # the screen opens on the last day of the data; the canonical request
-        # (the golden number) arrives on 15 August 2016
-        page.wait_for_selector("#m2-arrival")
-        page.wait_for_timeout(2000)      # let the page hydrate before typing
-        page.fill("#m2-arrival", "2016-08-15")
-        page.wait_for_timeout(500)
-        # the group is evaluated by itself after a short pause
-        page.wait_for_selector(f"text={verdict}", timeout=120_000)
+        # the screen opens on the worked example; it runs only on the button
+        page.wait_for_selector("#gq-arrival")
+        page.wait_for_timeout(2000)      # let the page hydrate before clicking
+        page.get_by_role("button", name="Work out the quote").click()
+        page.wait_for_selector("text=Lowest rate to quote", timeout=120_000)
+        page.wait_for_timeout(1500)
         text = page.inner_text("body")
-        expected_delta = f"€{abs(m2['delta_revenue']):,.0f}"     # -€1,017 -> €1,017 in prose
-        expected_breakeven = f"€{m2['breakeven_rate']:.2f}"       # €113.55
-        ok = (verdict in text and expected_delta in text
-              and expected_breakeven in text)
-        check("what-if group decision matches the API", ok,
-              f"expect {verdict}, {expected_delta}, {expected_breakeven}")
+        expected_floor = f"€{m2['floor_rate']:.2f}"
+        expected_rooms = f"all {m2['rooms']} rooms are worth giving"
+        ok = expected_floor in text and expected_rooms in text
+        check("what-if group quote matches the API", ok,
+              f"expect {expected_floor}, '{expected_rooms}'")
         ok, detail = chart_sizes_ok(page)
         check("what-if charts have non-zero size", ok, detail)
 

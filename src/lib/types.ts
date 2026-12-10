@@ -129,32 +129,65 @@ export interface M1Params {
   method: string;
 }
 
+/** One night of the stay, as the quote counted it. */
+export interface M2Night {
+  date: string;
+  /** Individual-guest rooms expected that night. */
+  forecast_rooms: number;
+  /** What individual guests usually pay in that night's month. */
+  individual_rate: number;
+  /** Individual rooms the group would push out that night. */
+  rooms_lost: number;
+  money_lost: number;
+  /** That night's own lowest rate. */
+  floor: number;
+  /** Fewer than one individual room pushed out. */
+  quiet: boolean;
+}
+
 export interface M2Result {
   model_id: "M2";
   hotel: string;
   arrival_date: string;
   nights: number;
   rooms: number;
-  p_L: number;
+  /** The rate the group asks for (null when none was entered). */
+  p_L: number | null;
   p_H: number;
   mu: number;
   sigma: number;
   capacity: number;
-  y_star: number;
-  unprotected_capacity: number;
-  accept: boolean;
-  delta_revenue: number;
-  /** Rooms per night among the group's block that other guests would have
-   *  taken: the "if we refuse" rooms. */
-  displaced_rooms: number;
+  y_star: number | null;
+  /** The lowest rate worth quoting, per room per night. */
+  floor_rate: number;
+  /** Same as floor_rate (kept for the run log). */
   breakeven_rate: number;
+  /** Average individual-guest rate over the stay's nights. */
+  reference_rate: number;
+  max_discount_pct: number | null;
+  /** The night with the highest own floor (null on a quiet stay). */
+  decisive_night: string | null;
+  quiet_stay: boolean;
+  /** At the asking rate: the most rooms worth giving (null without one). */
+  max_rooms_at_rate: number | null;
+  all_rooms_fit: boolean | null;
+  /** At the asking rate, for all rooms: revenue against keeping them. */
+  delta_revenue: number | null;
+  displaced_rooms: number;
+  expected_rooms_used: number;
+  /** Share of the block the group is expected to use. */
+  pickup_share: number;
+  pickup_basis: { days_ahead: number; on_books: number; arrived: number } | null;
+  extra_spend: number;
+  service_cost: number;
+  nights_detail: M2Night[];
+  forecast_method: string;
   transient_share: number;
   month: number;
   month_name: string;
-  /** The KPI fact_scenario_run logs (total revenue difference). */
+  /** The KPI fact_scenario_run logs (the floor rate). */
   headline_kpi: number;
-  /** Non-fatal notices, e.g. sigma falling back to the hard-coded default
-   *  when no backtest is stored. */
+  /** Non-fatal notices. */
   warnings: string[];
 }
 
@@ -163,7 +196,9 @@ export interface M2Params {
   arrival_date: string;
   nights: number;
   rooms: number;
-  rate: number;
+  rate?: number;
+  extra_spend?: number;
+  service_cost?: number;
   p_H?: number;
 }
 
@@ -174,9 +209,12 @@ export interface M2Defaults {
   mu: number;
   sigma: number;
   sigma_source: "backtest" | "fallback";
+  forecast_method: string;
   transient_share: number;
   month: number;
   month_name: string;
+  /** First selectable arrival: the day after "today". */
+  min_arrival_date: string;
   /** Last selectable arrival: data end + M1's 120-night horizon. */
   max_arrival_date: string | null;
 }
@@ -194,6 +232,8 @@ export interface M2Curve {
   p_H: number;
   mu: number;
   sigma: number;
+  nights: number;
+  pickup_share: number;
   points: M2CurvePoint[];
 }
 

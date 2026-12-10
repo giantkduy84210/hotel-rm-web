@@ -27,7 +27,7 @@ function CurveTooltip({ active, payload, label }: RechartsTooltipProps) {
       title={`${label} rooms`}
       items={[
         {
-          label: "Minimum rate to accept",
+          label: "Lowest rate to quote",
           value: formatEuro(v, { decimals: 2 }),
           color: payload[0].color,
         },
@@ -37,18 +37,19 @@ function CurveTooltip({ active, payload, label }: RechartsTooltipProps) {
 }
 
 /**
- * Minimum acceptable group rate by group size. The horizontal line is the
- * rate on the table: where the curve sits below it, a block of that size is
- * worth taking; where it sits above, it is not.
+ * Lowest rate to quote by group size. The horizontal line is the rate on the
+ * table: where the curve sits below it, a group of that size pays its way.
  */
 export function M2BreakevenCurve({
   points,
   offeredRate,
+  offeredLabel = "Asking",
   rooms,
   breakeven,
 }: {
   points: M2CurvePoint[];
   offeredRate: number;
+  offeredLabel?: string;
   rooms: number;
   breakeven: number;
 }) {
@@ -86,7 +87,7 @@ export function M2BreakevenCurve({
             stroke={chart.accent}
             strokeDasharray="5 4"
             label={{
-              value: `Offered ${formatEuro(offeredRate, { decimals: 0 })}`,
+              value: `${offeredLabel} ${formatEuro(offeredRate, { decimals: 0 })}`,
               position: "insideTopRight",
               fill: chart.accent,
               fontSize: 11,
