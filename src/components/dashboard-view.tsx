@@ -149,6 +149,14 @@ export function DashboardView() {
   const firstFull = strip.find((n) => n.level === "full")?.date ?? null;
   const limitMonth = Number((firstFull ?? data?.months_ahead[0]?.month ?? "2000-09").slice(5, 7));
 
+  const firstMonth = data?.coming.strip[0]?.date.slice(0, 7);
+  const lastYearThen = data?.months_ahead.find((m) => m.month === firstMonth);
+  const averageNote =
+    "Expected rooms are an average view: more nights can fill than shown" +
+    (lastYearThen && lastYearThen.full_nights_last_year > 0
+      ? ` (last ${MONTH_NAMES[Number(firstMonth!.slice(5, 7)) - 1]}, ${lastYearThen.full_nights_last_year} of ${lastYearThen.days} did).`
+      : ".");
+
   const yearRows = data?.by_month ?? [];
   const both = yearRows.filter((r) => r.this_year != null && r.last_year != null);
   const ahead = both.filter((r) => (r.this_year as number) > (r.last_year as number)).length;
@@ -175,6 +183,7 @@ export function DashboardView() {
           <>
             <StatGrid className="grid-cols-2 gap-3 lg:gap-4">
               <StatCard
+                plain
                 label={<span>Revenue per room <span className="text-[11px] font-normal text-muted-foreground/80">RevPAR</span></span>}
                 accent="blue"
                 icon={<Gauge className="size-4" aria-hidden="true" />}
@@ -184,6 +193,7 @@ export function DashboardView() {
                 highlight
               />
               <StatCard
+                plain
                 label={<span>Average rate <span className="text-[11px] font-normal text-muted-foreground/80">ADR</span></span>}
                 accent="violet"
                 icon={<Tag className="size-4" aria-hidden="true" />}
@@ -191,14 +201,15 @@ export function DashboardView() {
                 sub={<Change change={pct(now.adr, before.adr)} unit="%" was={formatEuro(before.adr, { decimals: 2 })} />}
               />
               <StatCard
+                plain
                 label={<span>Rooms sold <span className="text-[11px] font-normal text-muted-foreground/80">occupancy</span></span>}
                 accent="green"
                 icon={<BedDouble className="size-4" aria-hidden="true" />}
                 value={`${now.occupancy_pct.toFixed(1)}%`}
-                progress={now.occupancy_pct}
                 sub={<Change change={now.occupancy_pct - before.occupancy_pct} unit="points" was={`${before.occupancy_pct.toFixed(1)}%`} />}
               />
               <StatCard
+                plain
                 label="Room revenue"
                 accent="amber"
                 icon={<Wallet className="size-4" aria-hidden="true" />}
@@ -235,6 +246,7 @@ export function DashboardView() {
                     </div>
                   ))}
                 </div>
+                <p className="text-[13px] text-muted-foreground">{averageNote}</p>
                 <p className="text-[14px] text-foreground/80">
                   {firstFull
                     ? `First full night: ${nightLabel(firstFull)}.`
@@ -325,6 +337,9 @@ export function DashboardView() {
                   <div className="grid grid-cols-2 gap-2 border-t px-4 py-3 xl:grid-cols-1 2xl:grid-cols-2">
                     <QuickLink href={`/pricing?month=${mm}`} className="justify-center" arrow={false}>Set rate</QuickLink>
                     <QuickLink href={`/booking-limits?month=${mm}`} className="justify-center" arrow={false}>Booking limit</QuickLink>
+                    {advice.level === "quiet" ? (
+                      <QuickLink href="/group-quote" className="col-span-2 justify-center xl:col-span-1 2xl:col-span-2" arrow={false}>Quote a group</QuickLink>
+                    ) : null}
                   </div>
                 </div>
               );
@@ -369,6 +384,13 @@ function QuickLink({ href, icon, children, className, arrow = true }: { href: st
   );
 }
 
+/** 0 at the quiet line, 1 at the full line: how near a busy night is to full. */
+function closeness(rooms: number, capacity: number, l: NightLevels) {
+  if (!capacity) return 0;
+  const share = (100 * rooms) / capacity;
+  return Math.min(1, Math.max(0, (share - l.quiet) / (l.full - l.quiet)));
+}
+
 /** The coming nights as a calendar, weeks in rows, coloured by how full. */
 function NightsCalendar({
   strip,
@@ -402,7 +424,8 @@ function NightsCalendar({
               href="/nights"
               aria-label={`${nightLabel(n.date)}: ${n.rooms} of ${capacity} rooms, ${n.level}`}
               title={`${nightLabel(n.date)}: ${n.rooms} of ${capacity} rooms`}
-              className={cn("flex h-10 flex-col items-center justify-center rounded-md text-[13px] font-semibold leading-none tabular-nums transition-colors", LEVEL_CELL[n.level])}
+              style={n.level === "busy" ? { backgroundColor: `rgba(251, 191, 36, ${0.18 + 0.5 * closeness(n.rooms, capacity, levels)})` } : undefined}
+              className={cn("flex h-10 flex-col items-center justify-center rounded-md text-[13px] font-semibold leading-none tabular-nums transition-colors", LEVEL_CELL[n.level], n.level === "busy" && "bg-transparent hover:bg-transparent hover:brightness-95 dark:bg-transparent")}
             >
               {i === 0 || day === 1 ? <span className="mb-0.5 text-[9px] font-medium uppercase tracking-wide opacity-80">{mon(n.date)}</span> : null}
               {day}
@@ -414,7 +437,7 @@ function NightsCalendar({
         {(["full", "busy", "quiet"] as Level[]).map((l) => (
           <li key={l} className="flex items-center gap-1.5">
             <span className={cn("size-2.5 rounded-sm", LEVEL_DOT[l])} aria-hidden="true" />
-            {l === "full" ? `Full, ${levels.full}%+` : l === "busy" ? "Busy" : `Quiet, under ${levels.quiet}%`}
+            {l === "full" ? `Full, ${levels.full}%+` : l === "busy" ? `Busy, ${levels.quiet}–${levels.full}%: darker is nearer full` : `Quiet, under ${levels.quiet}%`}
           </li>
         ))}
       </ul>

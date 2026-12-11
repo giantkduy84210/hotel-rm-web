@@ -130,6 +130,8 @@ export interface StatCardProps {
   icon?: ReactNode;
   /** Roll the figure up from zero; `value` is the fallback text. */
   count?: { value: number; format: (n: number) => string };
+  /** No glow, lift or replay: a figure to read, nothing to play with. */
+  plain?: boolean;
   /** Entrance delay in ms (staggers a row of cards). */
   delay?: number;
   className?: string;
@@ -147,6 +149,7 @@ export function StatCard({
   count,
   progress,
   accent = "blue",
+  plain = false,
   delay = 0,
   className,
 }: StatCardProps) {
@@ -157,15 +160,19 @@ export function StatCard({
   return (
     <div
       style={{ animationDelay: `${delay}ms`, animationFillMode: "backwards" }}
-      onClick={() => setReplay((n) => n + 1)}
-      onPointerMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        setGlow({ x: e.clientX - r.left, y: e.clientY - r.top });
-      }}
-      onPointerLeave={() => setGlow(null)}
+      onClick={plain ? undefined : () => setReplay((n) => n + 1)}
+      onPointerMove={
+        plain
+          ? undefined
+          : (e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setGlow({ x: e.clientX - r.left, y: e.clientY - r.top });
+            }
+      }
+      onPointerLeave={plain ? undefined : () => setGlow(null)}
       className={cn(
         "group relative overflow-hidden rounded-xl border bg-card p-5 shadow-card animate-in fade-in slide-in-from-bottom-2 duration-500",
-        "cursor-default select-none transition-all hover:-translate-y-0.5 hover:shadow-pop active:scale-[0.985]",
+        !plain && "cursor-default select-none transition-all hover:-translate-y-0.5 hover:shadow-pop active:scale-[0.985]",
         ac.border,
         className,
       )}
