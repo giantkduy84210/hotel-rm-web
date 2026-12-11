@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SaveDecision } from "@/components/decision/save-decision";
 import { runM5 } from "@/lib/api";
 import type { Hotel, M5Params, M5Result, M5Scenario } from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
@@ -31,6 +32,12 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   void hotels;
   const { hotel, hydrated } = useSelectedHotel();
   const [month, setMonth] = useState(10);
+  /* a link from the Overview may name the month (?month=9..12) */
+  useEffect(() => {
+    const m = Number(new URLSearchParams(window.location.search).get("month"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the link; the URL is not available during SSR
+    if (m >= 9 && m <= 12) setMonth(m);
+  }, []);
   const [upliftInput, setUpliftInput] = useState("15");
   const [reaction, setReaction] = useState<Reaction>("normal");
   const [result, setResult] = useState<M5Result | null>(null);
@@ -122,6 +129,13 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
           <>
             Earns <b className="text-foreground">{formatEuro(result.target_revpar, { decimals: 2 })} per room</b>, {signed(uplift)} on{" "}
             {monthOnly} {baseYear}, with about {formatPercent((s!.occupancy ?? 0) * 100, 0)} of rooms sold.
+            <SaveDecision
+              className="mt-4"
+              hotel={hotel}
+              screen="Rate for a month"
+              summary={`${monthLabel}: average rate ${formatEuro(s!.required_adr!, { decimals: 2 })} to earn ${formatEuro(result.target_revpar, { decimals: 2 })} per room (${signed(uplift)} on ${monthOnly} ${baseYear})`}
+              details={{ month, goal_pct: uplift, reaction, rate: s!.required_adr }}
+            />
           </>
         ) : (
           (s?.message ?? "When guests watch prices this closely, a higher rate brings in less per room, not more.")

@@ -141,6 +141,13 @@ def verify_api() -> dict:
           f"first={m1.get('forecast', [{}])[0:1]} total={m1.get('total_rooms')} "
           f"method={m1.get('method')}")
 
+    status, ov = api("GET", "/api/overview/H1")
+    ok = (status == 200 and ov["last_month"]["month"] == "2017-08"
+          and len(ov["months_ahead"]) == 4 and ov["coming"]["nights"] == 28
+          and approx(ov["last_month"]["now"]["revpar"], 190.57, 0.01))
+    check("overview H1: August 2017 against August 2016, 28 nights, 4 months", ok,
+          f"month={ov.get('last_month', {}).get('month')} coming={ov.get('coming')}")
+
     status, m2 = api("POST", "/api/run/M2", {"params": {
         "hotel": "H1", "arrival_date": "2017-10-09", "nights": 4,
         "rooms": 15, "rate": 60.0}})
@@ -183,7 +190,7 @@ def verify_api() -> dict:
           f"month={m5.get('month')}/{m5.get('month_name')} "
           f"required_adr={m5.get('required_adr')}")
 
-    return {"m2": m2, "m1": m1}
+    return {"m2": m2, "m1": m1, "overview": ov}
 
 
 # ----------------------------------------------------------------------
@@ -236,17 +243,23 @@ def verify_web(api_refs: dict) -> None:
             except Exception as e:  # noqa: BLE001
                 check(f"route {route} renders", False, str(e)[:120])
 
-        # -- dashboard: canonical KPI figures + non-degenerate charts ------
+        # -- overview: last month against the same month a year before ----
+        ov = api_refs["overview"]
         page.goto(WEB + "/", wait_until="domcontentloaded")
-        page.wait_for_selector("text=RevPAR", timeout=60_000)
-        page.wait_for_selector("text=€77.71", timeout=15_000)   # figures count up first
-        text = page.inner_text("body")
-        c = CANONICAL["dashboard_h1"]
-        check("dashboard shows canonical KPI figures",
-              "€77.71" in text and "€96.60" in text and "80.5%" in text,
-              "expected €77.71 (RevPAR), €96.60 (ADR), 80.5% (occupancy)")
+        page.wait_for_selector("text=Revenue per available room", timeout=60_000)
+        now = ov["last_month"]["now"]
+        page.wait_for_selector(f"text=€{now['revpar']:.2f}", timeout=15_000)
+        page.mouse.wheel(0, 3000)          # the year chart draws when it comes into view
+        page.wait_for_timeout(2500)
+        text = " ".join(page.inner_text("body").split())
+        first = ov["months_ahead"][0]
+        ok = (f"€{now['adr']:.2f}" in text and f"{now['occupancy_pct']:.1f}%" in text
+              and f"{ov['coming']['full']} full nights" in text
+              and f"{first['arrive_per_100']} in 100" in text)
+        check("overview matches the API (last month, coming weeks, months ahead)", ok,
+              f"expect €{now['revpar']:.2f}, €{now['adr']:.2f}, {ov['coming']['full']} full nights")
         ok, detail = chart_sizes_ok(page)
-        check("dashboard charts have non-zero size", ok, detail)
+        check("overview chart has non-zero size", ok, detail)
 
         # -- dark-mode toggle ----------------------------------------------
         toggle = page.locator("button[aria-label^='Switch to']")
@@ -259,9 +272,13 @@ def verify_web(api_refs: dict) -> None:
         # -- what-if M2: interface run agrees with the API ------------------
         m2 = api_refs["m2"]
         page.goto(WEB + "/group-quote", wait_until="domcontentloaded")
-        # the screen opens on the worked example; it runs only on the button
+        # the form opens empty; type the request, then press the button
         page.wait_for_selector("#gq-arrival")
-        page.wait_for_timeout(2000)      # let the page hydrate before clicking
+        page.wait_for_timeout(2000)      # let the page hydrate before typing
+        page.fill("#gq-arrival", "2017-10-09")
+        page.fill("#gq-rooms", "15")
+        page.fill("#gq-asking", "60")
+        page.wait_for_timeout(500)
         page.get_by_role("button", name="Work out the quote").click()
         page.wait_for_selector("text=worth giving", timeout=120_000)
         page.wait_for_timeout(1500)
@@ -284,13 +301,15 @@ def verify_web(api_refs: dict) -> None:
         m1 = api_refs["m1"]
         page.goto(WEB + "/forecast", wait_until="domcontentloaded")
         # the forecast runs by itself when the page opens
-        page.wait_for_selector("text=Rooms sold in total", timeout=120_000)
-        page.wait_for_selector(f"text={m1['total_rooms']:,.0f}", timeout=15_000)
+        page.wait_for_selector("text=Nights nearly full", timeout=120_000)
+        page.wait_for_timeout(2000)
         text = page.inner_text("body")
-        expected_total = f"{m1['total_rooms']:,.0f}"              # 4,827
+        cap = 187
+        full = sum(1 for p in m1["forecast"] if p["rooms"] >= 0.95 * cap)
+        expected = f"{full} of {len(m1['forecast'])}"            # nights nearly full
         ok, detail = chart_sizes_ok(page)
-        check("forecast run matches the API total",
-              expected_total in text, f"expected {expected_total}")
+        check("forecast run matches the API (nights nearly full)",
+              expected in text, f"expected {expected}")
         check("forecast charts have non-zero size", ok, detail)
 
         # -- OLAP + history pages carry charts/rows -------------------------
@@ -338,9 +357,9 @@ FORBIDDEN = ["probability", "likelihood", "distribution", "standard deviation", 
              "models", "not included", "last day of data", "data connected", "warehouse",
              "holt", "snaive", "method"]
 FORBIDDEN_CASE = ["M1", "M2", "M3", "M4", "M5", "LP", "mu"]
-MAIN_SCREENS = [("/", None), ("/forecast", "text=Rooms sold in total"), ("/olap", None),
+MAIN_SCREENS = [("/", None), ("/forecast", "text=Nights nearly full"), ("/olap", None),
                 ("/pricing", "text=Average rate to set in"), ("/booking-limits", "text=bookings"),
-                ("/group-quote", "Work out the quote"), ("/groups-week", "Compare the groups")]
+                ("/group-quote", "Work out the quote"), ("/groups-week", "+ Add group")]
 
 
 def forbidden_hits(page, screens=None) -> list[str]:

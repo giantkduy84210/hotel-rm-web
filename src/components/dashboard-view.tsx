@@ -1,528 +1,295 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BedDouble, CalendarRange, Gauge, RefreshCw, Tag, UsersRound, Wallet, WifiOff } from "lucide-react";
-import {
-  API_BASE,
-  fetchDashboard,
-  fetchDayOfWeek,
-} from "@/lib/api";
-import type { DashboardData, SegmentRow } from "@/lib/types";
-import {
-  formatEuro,
-  formatNumber,
-  formatPercent,
-  isoToDate,
-} from "@/lib/format";
+import { useRouter } from "next/navigation";
+import { ArrowRight, BedDouble, CalendarDays, Gauge, Tag, Wallet } from "lucide-react";
+import { fetchDecisions, fetchOverview } from "@/lib/api";
+import type { MonthAhead, MonthKpi, OverviewData, SavedDecision } from "@/lib/types";
+import { formatEuro } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
-import { useAnalytic } from "@/hooks/use-analytic";
-import { ToggleGroup } from "@/components/olap/toggle-group";
-import { CountValue, ProgressFill, StatCard, StatGrid } from "@/components/stat-card";
+import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ChartSkeleton, StatGridSkeleton } from "@/components/loading";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { MonthlyRevenueChart } from "@/components/charts/monthly-revenue-chart";
-import { SegmentPieChart } from "@/components/charts/segment-pie-chart";
-import { OccupancyScatterChart } from "@/components/charts/occupancy-scatter-chart";
-import { DayOfWeekChart } from "@/components/charts/day-of-week-chart";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Chip, type Tone } from "@/components/decision/kit";
+import { RevparYearChart } from "@/components/charts/revpar-year-chart";
 import { cn } from "cn";
 
-const DECIDE_NEXT = [
-  { href: "/group-quote", icon: UsersRound, title: "Quote a group", desc: "Lowest rate and rooms you can give" },
-  { href: "/booking-limits", icon: BedDouble, title: "Set booking limits", desc: "How many bookings to take each night" },
-  { href: "/pricing", icon: Tag, title: "Rate for a month", desc: "Average rate to reach a revenue goal" },
-] as const;
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+function monthName(ym: string) {
+  return `${MONTH_NAMES[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
+}
+
+function pct(now: number, before: number) {
+  return ((now - before) / before) * 100;
+}
+
+function signed(n: number, digits = 1) {
+  return `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(digits)}`;
+}
+
+function nightLabel(iso: string) {
+  const d = new Date(`${iso}T00:00:00`);
+  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** One sentence on what drove last month: the rate, the rooms sold, or both. */
+function lastMonthReading(now: MonthKpi, before: MonthKpi) {
+  const rp = pct(now.revpar, before.revpar);
+  const rate = pct(now.adr, before.adr);
+  const occ = now.occupancy_pct - before.occupancy_pct;
+  const dir = rp >= 0 ? "rose" : "fell";
+  const why =
+    Math.abs(occ) < 1
+      ? `${rate >= 0 ? "a higher" : "a lower"} average rate, with the hotel as full as a year before`
+      : Math.abs(rate) < 1
+        ? `${occ >= 0 ? "more" : "fewer"} rooms sold at about the same rate`
+        : `${rate >= 0 ? "a higher" : "a lower"} rate and ${occ >= 0 ? "more" : "fewer"} rooms sold`;
+  return `Revenue per available room ${dir} ${Math.abs(rp).toFixed(1)}%, from ${why}.`;
+}
+
+/** What last year's month suggests for this year's decisions. */
+function monthAdvice(m: MonthAhead): { tone: Tone; text: string } {
+  const occ = m.last_year?.occupancy_pct ?? 0;
+  if (m.full_nights_last_year >= 10) return { tone: "warn", text: "Often full: hold the rate" };
+  if (occ < 75) return { tone: "good", text: "Rooms to fill: welcome groups" };
+  return { tone: "neutral", text: "Some full nights: check each" };
+}
 
 export function DashboardView() {
   const { hotel, hydrated } = useSelectedHotel();
-
-  /* KPI period cut: the data's 'present' is Aug 2017 — all data (the
-     canonical 26-month window the report uses), 2017 year-to-date, or the
-     last complete month alone. This cuts the KPI strip only; the charts
-     below always keep the full window so the year switch and the monthly
-     series stay meaningful. */
-  const [kpiWindow, setKpiWindow] = useState<"all" | "ytd" | "month">("all");
-  const [occupancyYear, setOccupancyYear] = useState<number | null>(null);
-  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
-  const [dashLoading, setDashLoading] = useState(true);
-  const [dashError, setDashError] = useState<string | null>(null);
-
-  /* The windowed copy behind the KPI strip (null while 'all', where the full
-     dashboard's KPIs are used directly). */
-  const [kpiCut, setKpiCut] = useState<DashboardData | null>(null);
-  const [kpiCutLoading, setKpiCutLoading] = useState(false);
-  const [kpiCutError, setKpiCutError] = useState<string | null>(null);
-
-  /* Bumped by the Refresh button — re-queries the warehouse in place. */
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  /* Year switcher for "When are we full?" — one year at a time, Jan–Dec.
-     It drives both the daily scatter and the weekday pattern. */
-  const occupancyYears = useMemo(() => {
-    const years = new Set<number>();
-    for (const row of dashboard?.occupancy ?? []) {
-      if (row.date) years.add(Number(row.date.slice(0, 4)));
-    }
-    return [...years].sort((a, b) => a - b);
-  }, [dashboard]);
-
-  const occupancyYearDefault = useMemo(() => {
-    for (const y of [...occupancyYears].reverse()) {
-      const months = new Set(
-        (dashboard?.occupancy ?? [])
-          .filter((r) => r.date.slice(0, 4) === String(y))
-          .map((r) => r.date.slice(5, 7)),
-      );
-      if (months.size === 12) return y;
-    }
-    return occupancyYears[occupancyYears.length - 1] ?? null;
-  }, [occupancyYears, dashboard]);
-
-  const selectedOccupancyYear = occupancyYear ?? occupancyYearDefault;
-
-  const dayOfWeek = useAnalytic(
-    hotel,
-    hydrated,
-    useCallback(
-      (h: string) => fetchDayOfWeek(h, selectedOccupancyYear ?? undefined),
-      [selectedOccupancyYear],
-    ),
-    refreshKey,
-  );
+  const router = useRouter();
+  const [data, setData] = useState<OverviewData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [decisions, setDecisions] = useState<SavedDecision[] | null>(null);
 
   useEffect(() => {
     if (!hydrated) return;
-    let cancelled = false;
-    void (async () => {
-      setDashLoading(true);
-      setDashError(null);
-      try {
-        const data = await fetchDashboard(hotel);
-        if (cancelled) return;
-        setDashboard(data);
-        setDashLoading(false);
-      } catch (err: unknown) {
-        if (cancelled) return;
-        setDashError(
-          err instanceof Error ? err.message : "Failed to load dashboard.",
-        );
-        setDashLoading(false);
-      }
-    })();
+    let live = true;
+    /* eslint-disable react-hooks/set-state-in-effect -- clear the previous hotel's figures while the new ones load */
+    setData(null);
+    setError(null);
+    setDecisions(null);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    fetchDecisions(hotel, 8)
+      .then((d) => live && setDecisions(d.decisions))
+      .catch(() => live && setDecisions([]));
+    fetchOverview(hotel)
+      .then((d) => live && setData(d))
+      .catch((e) => live && setError(e instanceof Error ? e.message : "Could not load the overview."));
     return () => {
-      cancelled = true;
+      live = false;
     };
-  }, [hotel, hydrated, refreshKey]);
+  }, [hotel, hydrated]);
 
-  /* The KPI cut is a second, small request so the charts never follow it. */
-  useEffect(() => {
-    if (!hydrated || kpiWindow === "all") return;
-    let cancelled = false;
-    void (async () => {
-      setKpiCutLoading(true);
-      setKpiCutError(null);
-      setKpiCut(null);
-      try {
-        const data = await fetchDashboard(hotel, kpiWindow);
-        if (cancelled) return;
-        setKpiCut(data);
-        setKpiCutLoading(false);
-      } catch (err: unknown) {
-        if (cancelled) return;
-        setKpiCutError(
-          err instanceof Error ? err.message : "Failed to load the KPI period.",
-        );
-        setKpiCutLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [hotel, hydrated, kpiWindow, refreshKey]);
-
-  /* The period label beside the KPI switch: the exact span the strip covers,
-     counted in months for a multi-month window and in days for one month.
-     The charts below keep the full window, so this never doubles as a
-     page-wide date filter. */
-  const kpiPeriod = useMemo(() => {
-    const dates = dashboard?.occupancy ?? [];
-    if (dates.length === 0) return null;
-    const first = dates[0].date;
-    const last = dates[dates.length - 1].date;
-    const endYear = last.slice(0, 4);
-    const endMonth = last.slice(5, 7);
-    const start =
-      kpiWindow === "all"
-        ? first
-        : kpiWindow === "ytd"
-          ? `${endYear}-01-01`
-          : `${endYear}-${endMonth}-01`;
-    const inWindow = dates.filter(
-      (d) => d.date.slice(0, 10) >= start.slice(0, 10),
-    );
-    const days = inWindow.length;
-    const months = new Set(inWindow.map((d) => d.date.slice(0, 7))).size;
-    const monthYear = (iso: string) => {
-      const d = isoToDate(iso);
-      return d
-        ? new Intl.DateTimeFormat("en", {
-            month: "short",
-            year: "numeric",
-          }).format(d)
-        : iso;
-    };
-    const fullDate = (iso: string) => {
-      const d = isoToDate(iso);
-      return d
-        ? new Intl.DateTimeFormat("en", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }).format(d)
-        : iso;
-    };
-    return {
-      range:
-        kpiWindow === "month"
-          ? monthYear(last)
-          : `${monthYear(start)} – ${monthYear(last)}`,
-      count:
-        kpiWindow === "month"
-          ? `${days} ${days === 1 ? "day" : "days"}`
-          : `${months} ${months === 1 ? "month" : "months"}`,
-      fullRange: `${fullDate(start)} – ${fullDate(last)}`,
-    };
-  }, [dashboard, kpiWindow]);
-
-  /* True while any dataset on the page is loading — drives the Refresh spin. */
-  const refreshing =
-    dashLoading ||
-    kpiCutLoading ||
-    dayOfWeek.loading;
-
-  const kpis =
-    kpiWindow === "all" ? dashboard?.kpis : kpiCut?.kpis;
-  const kpiLoading = kpiWindow === "all" ? dashLoading : kpiCutLoading;
-  const kpiError = kpiWindow === "all" ? null : kpiCutError;
-  const kpiSource = kpiWindow === "all" ? dashboard : kpiCut;
-
-  /* Context facts — derived, never invented. Uses the same cut as the KPI
-     strip, so RevPAR and revenue always describe the same period. */
-  const context = useMemo(() => {
-    if (!kpis) return null;
-    const revpar =
-      kpis.capacity > 0 && kpis.nights > 0
-        ? kpis.revenue / (kpis.capacity * kpis.nights)
-        : null;
-    return { revpar };
-  }, [kpis]);
-
-  /* Donut: keep named segments ≥1% of revenue, fold the rest into "Other".
-     Uses the KPI period cut, so the mix matches the selected tab. */
-  const segments = useMemo<SegmentRow[]>(() => {
-    if (!kpiSource) return [];
-    const total = kpiSource.segments.reduce((acc, s) => acc + (s.revenue ?? 0), 0);
-    if (total <= 0) return kpiSource.segments;
-    const major = kpiSource.segments.filter((s) => (s.revenue ?? 0) / total >= 0.01);
-    const rest = kpiSource.segments
-      .filter((s) => (s.revenue ?? 0) / total < 0.01)
-      .reduce((acc, s) => acc + (s.revenue ?? 0), 0);
-    return rest > 0 ? [...major, { segment: "Other", revenue: rest }] : major;
-  }, [kpiSource]);
-
-  /* When the backend is down, all datasets fail with the same "cannot
-     reach the API" error — one page-level banner instead of stacked
-     alerts. Individual inline notes stay for run-time failures of a
-     single dataset. */
-  const allOffline = Boolean(
-    dashError &&
-      (kpiWindow === "all" || kpiCutError) &&
-      dayOfWeek.error,
-  );
+  const now = data?.last_month.now;
+  const before = data?.last_month.year_before;
+  const thisYear = data ? Number(data.today.slice(0, 4)) : 2017;
+  const lastMonthName = data ? MONTH_NAMES[Number(data.last_month.month.slice(5, 7)) - 1] : "";
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Overview" subtitle="Revenue, rate, rooms sold and who books." />
+    <div className="space-y-8">
+      <PageHeader title="Overview" subtitle="How last month went, what is coming, and where to act." />
+      {error ? <ErrorNote message={error} /> : null}
 
-      {allOffline ? (
-        <Alert className="border-warn/40 bg-warn/[0.04]">
-          <WifiOff className="text-warn-ink" />
-          <AlertTitle className="text-foreground">
-            The backend is offline
-          </AlertTitle>
-          <AlertDescription className="text-muted-foreground">
-            Cannot reach the API at {API_BASE} — every figure on this page
-            comes from it. Start the FastAPI backend, then press Refresh.
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <>
-          {dashError ? <ErrorNote message={dashError} /> : null}
-          {kpiError ? <ErrorNote message={kpiError} /> : null}
-        </>
-      )}
+      {/* 1 ── Last month against the same month a year earlier ───────── */}
+      <section className="space-y-3">
+        <h2 className="text-[16px] font-semibold text-foreground">
+          {data ? `${lastMonthName} ${thisYear} against ${lastMonthName} ${thisYear - 1}` : "Last month"}
+        </h2>
+        {!now || !before ? (
+          <StatGridSkeleton cells={4} />
+        ) : (
+          <>
+            <StatGrid>
+              <StatCard
+                label="Revenue per available room"
+                accent="blue"
+                icon={<Gauge className="size-4" aria-hidden="true" />}
+                value={formatEuro(now.revpar, { decimals: 2 })}
+                sub={`${signed(pct(now.revpar, before.revpar))}% on ${formatEuro(before.revpar, { decimals: 2 })}`}
+                tone={now.revpar >= before.revpar ? "positive" : "negative"}
+                dominant
+                highlight
+              />
+              <StatCard
+                label="Average rate"
+                accent="violet"
+                icon={<Tag className="size-4" aria-hidden="true" />}
+                value={formatEuro(now.adr, { decimals: 2 })}
+                sub={`${signed(pct(now.adr, before.adr))}% on ${formatEuro(before.adr, { decimals: 2 })}`}
+              />
+              <StatCard
+                label="Rooms sold"
+                accent="green"
+                icon={<BedDouble className="size-4" aria-hidden="true" />}
+                value={`${now.occupancy_pct.toFixed(1)}%`}
+                progress={now.occupancy_pct}
+                sub={`${signed(now.occupancy_pct - before.occupancy_pct)} points on ${before.occupancy_pct.toFixed(1)}%`}
+              />
+              <StatCard
+                label="Room revenue"
+                accent="amber"
+                icon={<Wallet className="size-4" aria-hidden="true" />}
+                value={formatEuro(now.revenue, { compact: true })}
+                sub={`${signed(pct(now.revenue, before.revenue))}% on ${formatEuro(before.revenue, { compact: true })}`}
+              />
+            </StatGrid>
+            <p className="text-[14px] text-foreground/80">{lastMonthReading(now, before)}</p>
+          </>
+        )}
+      </section>
 
-      {/* ── KPI period — controls the strip directly below ──────── */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <ToggleGroup
-          ariaLabel="Period"
-          options={[
-            { value: "all", label: "All time" },
-            { value: "ytd", label: "This year" },
-            { value: "month", label: "This month" },
-          ]}
-          value={kpiWindow}
-          onChange={(v) => setKpiWindow(v as "all" | "ytd" | "month")}
-          className="w-fit"
-        />
-        {kpiPeriod ? (
-          <div
-            key={kpiWindow}
-            role="note"
-            aria-label={`Period: ${kpiPeriod.fullRange}, ${kpiPeriod.count}.`}
-            title={`${kpiPeriod.fullRange} (${kpiPeriod.count})`}
-            className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground animate-in fade-in slide-in-from-left-2 duration-300"
-          >
-            <CalendarRange className="size-3.5 shrink-0 text-primary" />
-            <span className="whitespace-nowrap tabular-nums text-foreground">
-              {kpiPeriod.range}
-            </span>
-            <span aria-hidden="true" className="text-muted-foreground/50">
-              —
-            </span>
-            <span className="whitespace-nowrap tabular-nums">
-              {kpiPeriod.count}
-            </span>
+      {/* 2 ── The coming four weeks ─────────────────────────────────── */}
+      <section className="space-y-3">
+        <h2 className="text-[16px] font-semibold text-foreground">The coming four weeks</h2>
+        {!data ? (
+          <ChartSkeleton height={120} />
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col gap-5 py-5 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-wrap gap-8">
+                {[
+                  { n: data.coming.full, label: "full nights", hint: "95% of rooms or more", cls: "text-red-700 dark:text-red-300" },
+                  { n: data.coming.busy, label: "busy nights", hint: "70–95%", cls: "text-amber-700 dark:text-amber-300" },
+                  { n: data.coming.quiet, label: "quiet nights", hint: "under 70%", cls: "text-emerald-700 dark:text-emerald-300" },
+                ].map((c) => (
+                  <div key={c.label}>
+                    <p className={cn("text-[32px] font-semibold leading-none tabular-nums", c.cls)}>{c.n}</p>
+                    <p className="mt-1 text-[14px] text-foreground">{c.label}</p>
+                    <p className="text-[12px] text-muted-foreground">{c.hint}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-3 md:max-w-[46ch]">
+                <p className="text-[14px] text-foreground/80">
+                  {data.coming.first_full
+                    ? `First full night: ${nightLabel(data.coming.first_full)}. On full nights, check when to stop taking bookings and do not sell groups below the night's rate.`
+                    : "No full night expected: rooms are there to fill; groups are welcome."}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <QuickLink href="/nights" icon={<CalendarDays className="size-4" />}>Coming nights</QuickLink>
+                  <QuickLink href="/booking-limits?month=9" icon={<BedDouble className="size-4" />}>Booking limits</QuickLink>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </section>
+
+      {/* 3 ── The months ahead, as they went last year ──────────────── */}
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-[16px] font-semibold text-foreground">The months ahead, as they went last year</h2>
+          <p className="text-[13px] text-muted-foreground">
+            The starting point for each month&apos;s rate, group quotes and booking limit.
+          </p>
+        </div>
+        {!data ? (
+          <ChartSkeleton height={260} />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {data.months_ahead.map((m) => {
+              const advice = monthAdvice(m);
+              const mm = Number(m.month.slice(5, 7));
+              const ly = m.last_year;
+              return (
+                <div key={m.month} className="flex flex-col rounded-2xl border bg-card shadow-card">
+                  <div className="space-y-2 border-b px-5 py-4">
+                    <p className="text-[15px] font-semibold text-foreground">{monthName(m.month)}</p>
+                    <Chip tone={advice.tone}>{advice.text}</Chip>
+                  </div>
+                  <dl className="flex-1 divide-y text-[14px]">
+                    {[
+                      { k: `Revenue per room, ${thisYear - 1}`, v: ly ? formatEuro(ly.revpar, { decimals: 2 }) : "—" },
+                      { k: "Average rate", v: ly ? formatEuro(ly.adr, { decimals: 2 }) : "—" },
+                      { k: "Rooms sold", v: ly ? `${ly.occupancy_pct.toFixed(0)}%` : "—" },
+                      { k: "Full nights", v: `${m.full_nights_last_year} of ${m.days}` },
+                      { k: "Revenue from groups", v: m.group_pct != null ? `${m.group_pct.toFixed(0)}%` : "—" },
+                      { k: "Bookings held a week ahead that arrive", v: `${m.arrive_per_100} in 100` },
+                    ].map((r) => (
+                      <div key={r.k} className="flex items-center justify-between gap-3 px-5 py-2.5">
+                        <dt className="text-foreground/80">{r.k}</dt>
+                        <dd className="shrink-0 font-semibold tabular-nums text-foreground">{r.v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="flex flex-wrap gap-2 border-t px-5 py-3">
+                    <QuickLink href={`/pricing?month=${mm}`}>Set the rate</QuickLink>
+                    <QuickLink href={`/booking-limits?month=${mm}`}>Booking limit</QuickLink>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        ) : null}
-        <button
-          type="button"
-          onClick={() => setRefreshKey((k) => k + 1)}
-          disabled={refreshing}
-          aria-label="Refresh data"
-          title="Refresh"
-          className="group ml-auto flex size-9 shrink-0 items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-all hover:border-primary/50 hover:text-primary active:scale-90 disabled:opacity-50"
-        >
-          <RefreshCw
-            className={cn(
-              "size-4 transition-transform duration-500 group-hover:rotate-180",
-              refreshing && "animate-spin",
-            )}
-          />
-        </button>
-      </div>
+        )}
+      </section>
 
-      {/* ── How are we doing? — KPI strip ───────────────────────── */}
-      {kpiLoading ? (
-        <StatGridSkeleton cells={4} />
-      ) : kpis ? (
-        <StatGrid>
-          <StatCard
-            label="ADR"
-                        accent="violet"
-            icon={<Tag className="size-4" aria-hidden="true" />}
-            count={{ value: kpis.adr, format: (n) => formatEuro(n, { decimals: 2 }) }}
-            value={formatEuro(kpis.adr, { decimals: 2 })}
-            sub="Average rate per night sold"
-          />
-          <StatCard
-            label="Occupancy"
-                        accent="green"
-            progress={kpis.occupancy_pct}
-            delay={70}
-            icon={<BedDouble className="size-4" aria-hidden="true" />}
-            count={{ value: kpis.occupancy_pct, format: (n) => formatPercent(n) }}
-            value={formatPercent(kpis.occupancy_pct)}
-            sub={`Of ${formatNumber(kpis.capacity)} rooms`}
-          />
-          <StatCard
-            label="RevPAR"
-                        accent="blue"
-            delay={140}
-            icon={<Gauge className="size-4" aria-hidden="true" />}
-            count={
-              context?.revpar != null
-                ? { value: context.revpar, format: (n) => formatEuro(n, { decimals: 2 }) }
-                : undefined
-            }
-            value={
-              context?.revpar != null
-                ? formatEuro(context.revpar, { decimals: 2 })
-                : "—"
-            }
-            dominant
-            highlight
-          />
-          <StatCard
-            label="Revenue"
-                        accent="amber"
-            delay={210}
-            icon={<Wallet className="size-4" aria-hidden="true" />}
-            count={{ value: kpis.revenue, format: (n) => formatEuro(n, { compact: true }) }}
-            value={formatEuro(kpis.revenue, { compact: true })}
-            sub={`over ${kpiPeriod?.count ?? "the selected period"}`}
-          />
-        </StatGrid>
-      ) : null}
-
-      {/* ── Revenue, rate and mix ────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Monthly revenue and ADR</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {kpiLoading ? (
-              <ChartSkeleton height={320} />
-            ) : kpiSource ? (
-              <MonthlyRevenueChart data={kpiSource.monthly} />
-            ) : (
-              <p className="py-16 text-center text-sm text-muted-foreground">
-                No monthly data for this period.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Revenue by segment</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {kpiLoading ? (
-              <ChartSkeleton height={240} />
-            ) : segments.length > 0 ? (
-              <SegmentPieChart data={segments} />
-            ) : (
-              <p className="py-16 text-center text-sm text-muted-foreground">
-                No segment data for this period.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ── Cancellations — the occupancy story, below the revenue story ── */}
-      {kpis ? (
-        <Card className="py-0">
-          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-6">
-            <div className="flex shrink-0 items-baseline gap-3">
-              <p className="text-[14px] font-medium text-foreground">Cancelled</p>
-              <p className="text-[24px] font-semibold tracking-tight tabular-nums text-down">
-                <CountValue value={kpis.cancellation_pct} format={(n) => formatPercent(n)} />
-              </p>
-              <p className="text-[13px] text-muted-foreground">of booked room-nights</p>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Cancellation rate"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Number(kpis.cancellation_pct.toFixed(1))}
-              className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted"
-            >
-              <ProgressFill pct={kpis.cancellation_pct} className="bg-gradient-to-r from-down/60 to-down" />
-            </div>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {/* ── When are we full? ────────────────────────────────────── */}
+      {/* 4 ── This year against last year, month by month ───────────── */}
       <Card>
         <CardHeader>
-          <CardTitle>When are we full?</CardTitle>
+          <CardTitle>Revenue per available room by month</CardTitle>
+          <p className="text-[13px] text-muted-foreground">
+            {thisYear} beside {thisYear - 1}. Click a coming month to set its rate.
+          </p>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            {occupancyYears.length > 0 && selectedOccupancyYear != null ? (
-              <ToggleGroup
-                ariaLabel="Year"
-                options={occupancyYears.map((y) => ({
-                  value: String(y),
-                  label: String(y),
-                }))}
-                value={String(selectedOccupancyYear)}
-                onChange={(v) => setOccupancyYear(Number(v))}
-                className="w-fit"
-              />
-            ) : null}
-          </div>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <div>
-              <p className="mb-2 text-[13px] font-medium text-foreground">
-                Daily occupancy
-              </p>
-              {dashLoading ? (
-                <ChartSkeleton height={320} />
-              ) : dashboard &&
-                selectedOccupancyYear != null &&
-                dashboard.occupancy.length > 0 ? (
-                <OccupancyScatterChart
-                  data={dashboard.occupancy}
-                  year={selectedOccupancyYear}
-                />
-              ) : (
-                <p className="py-16 text-center text-sm text-muted-foreground">
-                  No occupancy data yet.
-                </p>
-              )}
-            </div>
-            <div>
-              <p className="mb-2 text-[13px] font-medium text-foreground">
-                Rooms sold by weekday
-              </p>
-              {!allOffline && dayOfWeek.error ? <ErrorNote message={dayOfWeek.error} /> : null}
-              {dayOfWeek.loading ? (
-                <ChartSkeleton height={300} />
-              ) : dayOfWeek.data && dayOfWeek.data.rows.length > 0 ? (
-                <DayOfWeekChart data={dayOfWeek.data.rows} />
-              ) : (
-                <p className="py-16 text-center text-sm text-muted-foreground">
-                  No day-of-week data yet.
-                </p>
-              )}
-            </div>
-          </div>
+        <CardContent>
+          {!data ? (
+            <ChartSkeleton height={280} />
+          ) : (
+            <RevparYearChart
+              data={data.by_month}
+              thisYear={thisYear}
+              onPickMonth={(m) => {
+                if (m >= 9) router.push(`/pricing?month=${m}`);
+              }}
+            />
+          )}
         </CardContent>
       </Card>
+      {/* 5 ── What the team has decided ────────────────────────────── */}
+      <section className="space-y-3">
+        <h2 className="text-[16px] font-semibold text-foreground">Recent decisions</h2>
+        {decisions == null ? null : decisions.length === 0 ? (
+          <p className="rounded-xl border border-dashed px-4 py-3 text-[14px] text-muted-foreground">
+            Nothing saved yet. Press <b className="text-foreground">Save decision</b> on a planning screen to keep it here for the team.
+          </p>
+        ) : (
+          <div className="divide-y rounded-2xl border bg-card shadow-card">
+            {decisions.map((d) => (
+              <div key={d.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3">
+                <p className="min-w-0 text-[14px] text-foreground">
+                  <span className="mr-2 rounded-md bg-muted px-1.5 py-0.5 text-[12px] font-medium text-muted-foreground">{d.screen}</span>
+                  {d.summary}
+                </p>
+                <p className="shrink-0 text-[12px] text-muted-foreground">
+                  {d.saved_by ?? "—"} · {new Date(d.saved_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
-      {/* ── Decide next ──────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {DECIDE_NEXT.map((item, i) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            style={{ animationDelay: `${i * 80}ms`, animationFillMode: "backwards" }}
-            className="group relative overflow-hidden rounded-xl border bg-card p-5 shadow-card transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 hover:-translate-y-1 hover:border-primary/50 hover:shadow-pop active:scale-[0.98]"
-          >
-            {/* soft wash that rises from the bottom on hover */}
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 translate-y-full bg-gradient-to-t from-primary/10 to-transparent transition-transform duration-500 group-hover:translate-y-0"
-            />
-            <div className="relative flex items-start justify-between gap-3">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition-all duration-300 group-hover:scale-110 group-hover:-rotate-6 group-hover:bg-primary group-hover:text-primary-foreground">
-                <item.icon className="size-5" />
-              </span>
-              <span className="flex size-7 items-center justify-center rounded-full border text-muted-foreground transition-all duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
-                <ArrowRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
-              </span>
-            </div>
-            <p className="relative mt-3 text-[15px] font-semibold text-foreground">
-              {item.title}
-            </p>
-            <p className="relative mt-0.5 text-[13px] text-muted-foreground">{item.desc}</p>
-          </Link>
-        ))}
-      </div>
     </div>
+  );
+}
+
+function QuickLink({ href, icon, children }: { href: string; icon?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="group inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-primary hover:text-primary-ink"
+    >
+      {icon}
+      {children}
+      <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+    </Link>
   );
 }

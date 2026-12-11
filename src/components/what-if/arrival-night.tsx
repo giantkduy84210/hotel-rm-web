@@ -91,7 +91,7 @@ export function ArrivalNightCard({ hotel, night }: { hotel: string; night?: stri
             title="If the night is booked up to this limit"
             rows={[
               { label: "Chance a guest has to be moved", value: `about ${tenths} in 10`, tone: tenths >= 4 ? "warn" : undefined },
-              { label: "Guests moved", hint: "over 10 such nights", value: `about ${Math.max(0, Math.round(walks * 10))}` },
+              { label: "If someone has to be moved", hint: "guests to place in another hotel", value: `usually about ${Math.max(1, Math.round(result.p_walk_at_least_one > 0 ? walks / result.p_walk_at_least_one : 0))}` },
               { label: "Cost per moved guest", hint: "room elsewhere, transport, goodwill", value: formatEuro(result.walk_cost, { decimals: 0 }) },
             ]}
           />

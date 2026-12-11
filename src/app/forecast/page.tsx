@@ -250,13 +250,12 @@ export default function ForecastPage() {
           ) : result && stats ? (
             <StatGrid cols={3}>
               <StatCard
-                label="Rooms sold in total"
+                label="Nights nearly full"
                 accent="blue"
-                count={{ value: result.total_rooms, format: (n) => formatNumber(n) }}
-                value={formatNumber(result.total_rooms)}
+                value={capacity ? `${result.forecast.filter((p) => p.rooms >= 0.95 * capacity).length} of ${result.horizon}` : "—"}
                 dominant
                 highlight
-                sub={`Across ${result.horizon} nights`}
+                sub="95% of rooms or more: hold the rate, check booking limits"
               />
               <StatCard
                 label="Rooms sold per night"

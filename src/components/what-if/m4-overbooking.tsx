@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarRange } from "lucide-react";
-import { runM4 } from "@/lib/api";
-import type { Hotel, M4Params, M4Result } from "@/lib/types";
+import { AlertTriangle, CalendarRange } from "lucide-react";
+import { fetchArrivalsCheck, runM4 } from "@/lib/api";
+import type { ArrivalsCheck, Hotel, M4Params, M4Result } from "@/lib/types";
 import { formatEuro, formatNumber } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { AdornedInput } from "@/components/adorned-input";
@@ -11,6 +11,7 @@ import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
 import { Answer, Facts, Field, MonthPicker, PLAN_MONTHS, TaskLayout, Tip, Waiting } from "@/components/decision/kit";
 import { WalkCost } from "@/components/decision/walk-cost";
+import { SaveDecision } from "@/components/decision/save-decision";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export { PLAN_MONTHS } from "@/components/decision/kit";
@@ -18,6 +19,12 @@ export { PLAN_MONTHS } from "@/components/decision/kit";
 export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
   const { hotel, hydrated } = useSelectedHotel();
   const [month, setMonth] = useState(9);
+  /* a link from the Overview may name the month (?month=9..12) */
+  useEffect(() => {
+    const m = Number(new URLSearchParams(window.location.search).get("month"));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the link; the URL is not available during SSR
+    if (m >= 9 && m <= 12) setMonth(m);
+  }, []);
   const [walkCostMultiple, setWalkCostMultiple] = useState(1.5);
   const [costInput, setCostInput] = useState("");
   const [result, setResult] = useState<M4Result | null>(null);
@@ -30,6 +37,21 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
   const params: M4Params = { hotel, month, year: 2017, walk_cost_multiple: walkCostMultiple, ...(cost ? { service_cost: cost } : {}) };
   const key = JSON.stringify(params);
   const requestId = useRef(0);
+  const [check, setCheck] = useState<ArrivalsCheck | null>(null);
+
+  /* Are guests arriving more often lately than in the years the limit is
+     drawn from? If so, the limit is too high and the hotel risks moving
+     guests. */
+  useEffect(() => {
+    if (!hydrated) return;
+    let live = true;
+    fetchArrivalsCheck(hotel, month, walkCostMultiple)
+      .then((c) => live && setCheck(c))
+      .catch(() => live && setCheck(null));
+    return () => {
+      live = false;
+    };
+  }, [hydrated, hotel, month, walkCostMultiple]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -83,7 +105,26 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
             status={{ tone: "neutral", text: `${formatNumber(result.overbooking_level)} more than your ${formatNumber(rooms)} rooms` }}
           >
             Some guests cancel late or do not come. Taking a few more bookings than rooms fills the rooms they leave empty.
+            <SaveDecision
+              className="mt-4"
+              hotel={hotel}
+              screen="Booking limits"
+              summary={`${monthLabel}: take at most ${result.B_star} bookings a night (${rooms} rooms)`}
+              details={{ month, limit: result.B_star, rooms, walk_cost_multiple: walkCostMultiple }}
+            />
           </Answer>
+          {check?.shifted && check.recent_per_100 != null && check.year_before_per_100 != null ? (
+            <div className="flex gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-[14px] leading-relaxed text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <div>
+                <b>Guests are arriving more often than before.</b> Since {new Date(`${check.from}T00:00:00`).toLocaleDateString("en-GB", { month: "long" })},{" "}
+                {check.recent_per_100} in 100 bookings held a week ahead arrived, against {check.year_before_per_100} in 100 a year earlier.
+                If that continues, take about{" "}
+                <b>{formatNumber(Math.max(rooms, result.B_star - (check.limit - check.limit_if_shift_holds)))}</b> bookings a night instead of{" "}
+                {formatNumber(result.B_star)}, or more guests will have to be moved.
+              </div>
+            </div>
+          ) : null}
           {me ? (
             <Facts
               dim={running}

@@ -3,6 +3,10 @@
  * Override with NEXT_PUBLIC_API_BASE_URL if the backend lives elsewhere.
  */
 import type {
+  ArrivalsCheck,
+  GroupRequest,
+  SavedDecision,
+  OverviewData,
   ComingNights,
   BacktestResponse,
   CubeResponse,
@@ -93,6 +97,34 @@ export function fetchHealth(): Promise<{ status: string; models: number }> {
 
 export function fetchHotels(): Promise<Hotel[]> {
   return request<Hotel[]>("/api/hotels");
+}
+
+export function fetchOverview(hotel: string): Promise<OverviewData> {
+  return request<OverviewData>(`/api/overview/${hotel}`);
+}
+
+export function fetchArrivalsCheck(hotel: string, month: number, walkCostMultiple = 1.5): Promise<ArrivalsCheck> {
+  return request<ArrivalsCheck>(`/api/arrivals-check/${hotel}?month=${month}&walk_cost_multiple=${walkCostMultiple}`);
+}
+
+export function fetchRequests(hotel: string): Promise<{ requests: GroupRequest[] }> {
+  return request(`/api/requests/${hotel}`);
+}
+
+export function saveRequest(r: Omit<GroupRequest, "id" | "saved_at" | "note"> & { note?: string }): Promise<GroupRequest> {
+  return request<GroupRequest>("/api/requests", { method: "POST", body: JSON.stringify(r) });
+}
+
+export function deleteRequest(id: number): Promise<{ deleted: number }> {
+  return request(`/api/requests/${id}`, { method: "DELETE" });
+}
+
+export function fetchDecisions(hotel: string, limit = 20): Promise<{ decisions: SavedDecision[] }> {
+  return request(`/api/decisions/${hotel}?limit=${limit}`);
+}
+
+export function saveDecision(d: Omit<SavedDecision, "id" | "saved_at">): Promise<SavedDecision> {
+  return request<SavedDecision>("/api/decisions", { method: "POST", body: JSON.stringify(d) });
 }
 
 export function fetchComingNights(hotel: string, days = 14): Promise<ComingNights> {

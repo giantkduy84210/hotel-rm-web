@@ -626,3 +626,61 @@ export interface ComingNights {
   today: string;
   nights: ComingNight[];
 }
+
+/* ── Overview: last month, coming weeks, months ahead ─────────── */
+export interface MonthKpi {
+  revenue: number;
+  adr: number;
+  occupancy_pct: number;
+  revpar: number;
+}
+export interface MonthAhead {
+  month: string;
+  last_year: MonthKpi | null;
+  group_pct: number | null;
+  arrive_per_100: number;
+  full_nights_last_year: number;
+  days: number;
+}
+export interface OverviewData {
+  hotel: string;
+  today: string;
+  last_month: { month: string; now: MonthKpi | null; year_before: MonthKpi | null };
+  by_month: { month: number; this_year: number | null; last_year: number | null }[];
+  coming: { nights: number; full: number; busy: number; quiet: number; first_full: string | null };
+  months_ahead: MonthAhead[];
+}
+export interface ArrivalsCheck {
+  from: string;
+  to: string;
+  recent_per_100: number | null;
+  year_before_per_100: number | null;
+  used_per_100: number;
+  limit: number;
+  shifted: boolean;
+  limit_if_shift_holds: number;
+}
+
+/* ── Saved work ───────────────────────────────────────────────── */
+export interface GroupRequest {
+  id: number;
+  hotel: string;
+  name: string;
+  arrival: string;
+  nights: number;
+  rooms: number;
+  rate: number;
+  room_type: string;
+  saved_by: string | null;
+  note: string | null;
+  saved_at: string;
+}
+export interface SavedDecision {
+  id: number;
+  hotel: string;
+  screen: string;
+  summary: string;
+  details: Record<string, unknown>;
+  saved_by: string | null;
+  saved_at: string;
+}

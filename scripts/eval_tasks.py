@@ -134,19 +134,27 @@ def t1(page, task):
 
 
 def t2(page, task):
+    """The groups' requests were kept from Group quote when each one asked
+    (task T1's screen), so here they are picked from the kept list."""
     offers = task["offers"]
     ref = api_run("M3", {"hotel": "H1", "start_date": "2017-10-09", "end_date": "2017-10-15",
                          "offers": offers})
-    s = start(page, task["role"], "Groups this week")
-    page.wait_for_timeout(1500)
-    while page.locator("[data-testid^='offer-']").count() > len(offers):
-        n = page.locator("[data-testid^='offer-']").count()
-        s.click(page.get_by_label(f"Remove group {n}"))
+    kept = []
     for i, o in enumerate(offers, start=1):
-        s.type(page.get_by_label(f"Arrival group {i}"), o["arrival"])
-        s.type(page.get_by_label(f"Nights group {i}", exact=True), str(o["nights"]))
-        s.type(page.get_by_label(f"Rooms group {i}", exact=True), str(o["rooms"]))
-        s.type(page.get_by_label(f"Rate group {i}"), str(o["rate"]))
+        req = urllib.request.Request(
+            API + "/api/requests", method="POST", headers={"Content-Type": "application/json"},
+            data=json.dumps({"hotel": "H1", "name": f"Group {i}", "arrival": o["arrival"],
+                             "nights": o["nights"], "rooms": o["rooms"], "rate": o["rate"],
+                             "room_type": o.get("room_type", "A")}).encode())
+        kept.append(json.loads(urllib.request.urlopen(req).read())["id"])
+    try:
+        s = start(page, task["role"], "Groups this week")
+        page.wait_for_timeout(1500)
+        for i in range(1, len(offers) + 1):
+            s.click(page.get_by_role("button", name=f"+ Group {i}"))
+    finally:
+        for k in kept:
+            urllib.request.urlopen(urllib.request.Request(f"{API}/api/requests/{k}", method="DELETE"))
     s.click(page.get_by_role("button", name="Compare the groups"))
     page.wait_for_selector("text=Put first", timeout=120_000)
     page.wait_for_timeout(1500)

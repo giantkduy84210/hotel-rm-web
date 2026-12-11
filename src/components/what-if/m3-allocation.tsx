@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Scale, Trash2 } from "lucide-react";
 import { MiniStepper } from "@/components/what-if/fields";
 import { cn } from "cn";
 import { FIRST_PLAN_DAY } from "@/lib/today";
-import { fetchM3Context, runM3 } from "@/lib/api";
-import type { M3Context, M3Offer, M3Params, M3Result } from "@/lib/types";
+import { fetchM3Context, fetchRequests, runM3 } from "@/lib/api";
+import { SaveDecision } from "@/components/decision/save-decision";
+import type { GroupRequest, M3Context, M3Offer, M3Params, M3Result } from "@/lib/types";
 import { formatEuro, formatDateShort, formatNumber, isoToDate } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
@@ -21,26 +22,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-/* Default week: H1 / H2, 9-15 October 2017 (after today, 31 Aug 2017).
-   Sizes and rates follow the groups each hotel had in October of past years;
-   types A, D, E exist at both hotels. */
 const FIRST_ARRIVAL = FIRST_PLAN_DAY;
 const LAST_ARRIVAL = "2017-12-29";
 
-const DEFAULT_OFFERS: Record<string, M3Offer[]> = {
-  H1: [
-    { arrival: "2017-10-09", nights: 4, rooms: 40, room_type: "A", rate: 60 },
-    { arrival: "2017-10-10", nights: 3, rooms: 30, room_type: "A", rate: 45 },
-    { arrival: "2017-10-11", nights: 3, rooms: 50, room_type: "D", rate: 55 },
-    { arrival: "2017-10-09", nights: 2, rooms: 25, room_type: "E", rate: 20 },
-  ],
-  H2: [
-    { arrival: "2017-10-09", nights: 4, rooms: 40, room_type: "A", rate: 85 },
-    { arrival: "2017-10-10", nights: 3, rooms: 30, room_type: "A", rate: 60 },
-    { arrival: "2017-10-11", nights: 3, rooms: 50, room_type: "D", rate: 75 },
-    { arrival: "2017-10-09", nights: 2, rooms: 12, room_type: "E", rate: 30 },
-  ],
-};
+/** A row on screen: the offer sent to the comparison, plus the name and the
+    kept request it came from (both stay on this screen). */
+type Row = M3Offer & { name?: string; request_id?: number };
 
 function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -74,17 +61,37 @@ function weekdayShort(iso: string): { wd: string; day: string } {
   };
 }
 
-function listGroups(ids: number[]): string {
-  const names = ids.map((i) => String(i + 1));
+function listGroups(ids: number[], label: (i: number) => string): string {
+  const names = ids.map(label);
   if (names.length <= 1) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 export function M3Allocation() {
   const { hotel, hydrated } = useSelectedHotel();
-  const [edited, setEdited] = useState<M3Offer[] | null>(null);
-  const offers = edited ?? DEFAULT_OFFERS[hotel] ?? DEFAULT_OFFERS.H1;
-  const setOffers = (update: (prev: M3Offer[]) => M3Offer[]) => setEdited(update(offers));
+  const [rows, setRows] = useState<Row[]>([]);
+  const offers: M3Offer[] = useMemo(
+    () => rows.map(({ arrival, nights, rooms, room_type, rate }) => ({ arrival, nights, rooms, room_type, rate })),
+    [rows],
+  );
+  const setOffers = (update: (prev: Row[]) => Row[]) => setRows(update(rows));
+  const label = (i: number) => rows[i]?.name || `Group ${i + 1}`;
+
+  /* requests kept from Group quote, for this hotel, still to arrive */
+  const [kept, setKept] = useState<GroupRequest[]>([]);
+  useEffect(() => {
+    if (!hydrated) return;
+    let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new hotel starts an empty comparison
+    setRows([]);
+    fetchRequests(hotel)
+      .then((d) => live && setKept(d.requests))
+      .catch(() => live && setKept([]));
+    return () => {
+      live = false;
+    };
+  }, [hotel, hydrated]);
+  const notAdded = kept.filter((k) => !rows.some((r) => r.request_id === k.id));
 
   const [result, setResult] = useState<M3Result | null>(null);
   const [answeredKey, setAnsweredKey] = useState("");
@@ -110,7 +117,7 @@ export function M3Allocation() {
   const typeCap = (t?: string) => types.find((x) => x.type === t)?.capacity ?? null;
   const maxRooms = (t?: string) => Math.max(1, Math.min((context?.capacity ?? 187) - 1, typeCap(t) ?? 226));
 
-  const update = (i: number, patch: Partial<M3Offer>) =>
+  const update = (i: number, patch: Partial<Row>) =>
     setOffers((prev) => prev.map((o, j) => (j === i ? { ...o, ...patch } : o)));
 
   const validWeek =
@@ -169,7 +176,7 @@ export function M3Allocation() {
                 onClick={() =>
                   setOffers((prev) => [
                     ...prev,
-                    { arrival: windowStart ?? "2017-10-09", nights: 2, rooms: 10, room_type: typeList[0], rate: 45 },
+                    { arrival: windowStart ?? FIRST_ARRIVAL, nights: 2, rooms: 10, room_type: typeList[0], rate: 60 },
                   ])
                 }
               >
@@ -179,6 +186,35 @@ export function M3Allocation() {
           </div>
         </CardHeader>
         <CardContent className="space-y-1">
+          {notAdded.length ? (
+            <div className="mb-3 rounded-xl border bg-muted/30 p-3">
+              <p className="px-1 pb-2 text-[13px] font-medium text-foreground">Requests kept from Group quote</p>
+              <div className="flex flex-wrap gap-2">
+                {notAdded.map((k) => (
+                  <button
+                    key={k.id}
+                    type="button"
+                    onClick={() =>
+                      setOffers((prev) => [
+                        ...prev,
+                        { arrival: k.arrival, nights: k.nights, rooms: k.rooms, room_type: k.room_type || typeList[0], rate: k.rate, name: k.name, request_id: k.id },
+                      ])
+                    }
+                    className="rounded-lg border bg-background px-3 py-2 text-left text-[13px] transition-colors hover:border-primary"
+                  >
+                    <span className="block font-medium text-foreground">+ {k.name}</span>
+                    <span className="block text-muted-foreground tabular-nums">
+                      {formatDateShort(k.arrival)} · {k.rooms} rooms × {k.nights} nights · {formatEuro(k.rate, { decimals: 0 })}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : rows.length === 0 ? (
+            <p className="mb-3 rounded-xl border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
+              No requests kept yet. Keep them from <b className="text-foreground">Group quote</b>, or press <b className="text-foreground">+ Add group</b> to enter one here.
+            </p>
+          ) : null}
           <div className={cn("hidden gap-x-3 px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground lg:grid", COLS)}>
             <span>Arrival</span>
             <span>Nights</span>
@@ -188,7 +224,7 @@ export function M3Allocation() {
             <span className="text-right">Answer</span>
             <span />
           </div>
-          {offers.map((o, i) => {
+          {rows.map((o, i) => {
             const row = !stale ? result?.offers[i] : undefined;
             return (
               <div
@@ -263,7 +299,7 @@ export function M3Allocation() {
                   </Button>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Group {i + 1}: {formatNumber(o.rooms)} rooms × {formatNumber(o.nights)} nights at{" "}
+                  {label(i)}: {formatNumber(o.rooms)} rooms × {formatNumber(o.nights)} nights at{" "}
                   {formatEuro(o.rate, { decimals: 0 })}
                   {row ? ` · expected to use ${formatNumber(row.expected_rooms_used, 0)} rooms` : ""}
                 </p>
@@ -297,18 +333,27 @@ export function M3Allocation() {
               <p className="text-[17px] font-semibold leading-snug text-foreground">
                 {chosen.length === 0
                   ? "None of these groups pays for the rooms it takes this week."
-                  : `Put ${chosen.length === 1 ? "group" : "groups"} ${listGroups(chosen)} first: together they bring the most money for the week.`}
+                  : `Put ${listGroups(chosen, label)} first: together they bring the most money for the week.`}
               </p>
               {others.map((i) => {
                 const r = result.offers[i];
                 return (
                   <p key={i} className="text-[14px] text-foreground/85">
                     {r.min_rate == null
-                      ? `Group ${i + 1} does not fit alongside them (not enough rooms of its type or in the hotel).`
-                      : `Group ${i + 1}: to take it as well, it needs to pay at least ${formatEuro(r.min_rate, { decimals: 2 })} per room per night (it offers ${formatEuro(r.offer.rate, { decimals: 0 })}).`}
+                      ? `${label(i)} does not fit alongside them (not enough rooms of its type or in the hotel).`
+                      : `${label(i)}: to take it as well, it needs to pay at least ${formatEuro(r.min_rate, { decimals: 2 })} per room per night (it offers ${formatEuro(r.offer.rate, { decimals: 0 })}).`}
                   </p>
                 );
               })}
+              <SaveDecision
+                className="pt-2"
+                hotel={hotel}
+                screen="Groups this week"
+                summary={`Week ${windowStart && windowEnd ? windowLabel(windowStart, windowEnd) : ""}: ${
+                  chosen.length ? `put ${listGroups(chosen, label)} first` : "no group pays for its rooms"
+                }${others.map((i) => (result.offers[i].min_rate == null ? `; ${label(i)} does not fit` : `; ${label(i)} needs ${formatEuro(result.offers[i].min_rate!, { decimals: 2 })}`)).join("")}`}
+                details={{ offers: rows }}
+              />
             </CardContent>
           </Card>
 
@@ -347,7 +392,7 @@ export function M3Allocation() {
         </div>
       ) : !running && !error ? (
         <div className="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground">
-          Enter the groups and press <b className="text-foreground">Compare the groups</b>.
+          Add the groups that want the same week and press <b className="text-foreground">Compare the groups</b>.
         </div>
       ) : null}
     </div>

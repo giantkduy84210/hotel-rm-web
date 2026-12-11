@@ -3,6 +3,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Calculator, FileText } from "lucide-react";
 import { fetchM2Curve, fetchM2Defaults, runM2 } from "@/lib/api";
+import { KeepRequest } from "@/components/decision/keep-request";
 import type { Hotel, M2Curve, M2Params, M2Result } from "@/lib/types";
 import { formatDate, formatEuro, formatNumber } from "@/lib/format";
 import { stayRange } from "@/lib/stay";
@@ -23,7 +24,7 @@ import { FIRST_PLAN_DAY } from "@/lib/today";
 
 /** Today in the app: the last night in the hotel's records. */
 const FIRST_ARRIVAL = FIRST_PLAN_DAY;
-const DEFAULT_ARRIVAL = "2017-10-09";
+/* a new request opens on the first night that can still be sold */
 
 
 function weekday(iso: string): string {
@@ -47,10 +48,10 @@ function optionalNumber(text: string): number | undefined {
  */
 export function GroupQuote({ hotels }: { hotels: Hotel[] }) {
   const { hotel, hydrated } = useSelectedHotel();
-  const [arrival, setArrival] = useState(DEFAULT_ARRIVAL);
+  const [arrival, setArrival] = useState(FIRST_ARRIVAL);
   const [nights, setNights] = useState(4);
-  const [rooms, setRooms] = useState(15);
-  const [askingInput, setAskingInput] = useState("60");
+  const [rooms, setRooms] = useState(10);
+  const [askingInput, setAskingInput] = useState("");
   const [extraInput, setExtraInput] = useState("");
   const [costInput, setCostInput] = useState("");
 
@@ -177,7 +178,7 @@ export function GroupQuote({ hotels }: { hotels: Hotel[] }) {
             <Card className={cn((stale || running) && "opacity-60")}>
               <CardHeader>
                 <CardTitle>Lowest rate by group size</CardTitle>
-                <CardDescription>Same dates. Bigger groups push out more individual guests, so they need a higher rate.</CardDescription>
+                <CardDescription>Same dates. Bigger groups push out more individual guests, so they need a higher rate. If the group will not pay the rate, offer fewer rooms at the rate it offers.</CardDescription>
               </CardHeader>
               <CardContent>
                 <M2BreakevenCurve
@@ -190,6 +191,7 @@ export function GroupQuote({ hotels }: { hotels: Hotel[] }) {
               </CardContent>
             </Card>
           ) : null}
+          {!stale ? <KeepRequest hotel={hotel} result={result} /> : null}
           <QuoteNotes result={result} />
         </>
       )}
