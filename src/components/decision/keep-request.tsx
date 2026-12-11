@@ -58,7 +58,7 @@ export function KeepRequest({ hotel, result }: { hotel: string; result: M2Result
   }
 
   return (
-    <div className="rounded-2xl border bg-card px-5 py-4 shadow-card">
+    <div id="keep-request" className="scroll-mt-24 rounded-2xl border bg-card px-5 py-4 shadow-card">
       <p className="text-[14px] font-semibold text-foreground">Keep this request</p>
       <p className="mt-0.5 text-[13px] text-muted-foreground">
         Kept requests appear in Groups this week, to compare groups that want the same dates. Planned at{" "}
@@ -75,7 +75,7 @@ export function KeepRequest({ hotel, result }: { hotel: string; result: M2Result
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Input
             aria-label="Group name"
-            placeholder="Group name, e.g. the company or tour"
+            placeholder="Group name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="h-10 max-w-[320px]"

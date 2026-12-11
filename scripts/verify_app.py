@@ -276,23 +276,25 @@ def verify_web(api_refs: dict) -> None:
         page.wait_for_selector("#gq-arrival")
         page.wait_for_timeout(2000)      # let the page hydrate before typing
         page.fill("#gq-arrival", "2017-10-09")
+        page.fill("#gq-nights", str(m2.get("nights", 4)))
         page.fill("#gq-rooms", "15")
         page.fill("#gq-asking", "60")
         page.wait_for_timeout(500)
         page.get_by_role("button", name="Work out the quote").click()
-        page.wait_for_selector("text=worth giving", timeout=120_000)
+        page.wait_for_selector("text=/Start the talk at|Do not go below/", timeout=120_000)
         page.wait_for_timeout(1500)
         text = page.inner_text("body")
         # a quiet stay leads with what individual guests pay, a busy one with the floor
         expected_floor = f"€{(m2['reference_rate'] if m2.get('quiet_stay') else m2['floor_rate']):.2f}"
-        expected_rooms = f"all {m2['rooms']} rooms are worth giving"
+        # the suggestion box says what the offer means for the rooms
+        expected_rooms = "stay empty" if m2.get("quiet_stay") else f"all {m2['rooms']} rooms are worth giving"
         ok = expected_floor in text and expected_rooms in text
         check("group quote matches the API", ok,
               f"expect {expected_floor}, '{expected_rooms}'")
-        if m2.get("quiet_stay"):
-            # a quiet stay shows no size chart: any group size fits
+        if m2.get("quiet_stay") or m2.get("all_rooms_fit"):
+            # when any size fits there is no size chart to read
             n = page.locator("svg.recharts-surface").count()
-            check("quiet stay shows no group-size chart", n == 0, f"{n} charts")
+            check("no group-size chart when every room fits", n == 0, f"{n} charts")
         else:
             ok, detail = chart_sizes_ok(page)
             check("group quote charts have non-zero size", ok, detail)
@@ -372,6 +374,10 @@ def forbidden_hits(page, screens=None) -> list[str]:
         page.wait_for_selector("main", timeout=60_000)
         page.wait_for_timeout(2500)
         if ready and not ready.startswith("text="):
+            if route == "/group-quote":          # the form opens empty
+                page.fill("#gq-nights", "3")
+                page.fill("#gq-rooms", "20")
+                page.fill("#gq-asking", "60")
             page.get_by_role("button", name=ready).click()
             page.wait_for_timeout(4000)
         elif ready:

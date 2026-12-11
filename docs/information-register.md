@@ -69,12 +69,11 @@ What Low, Usual and High mean as times the night's average rate (default 1.25, 1
 ### Group quote
 | Shown | Decision / purpose | Basis | Strength |
 |---|---|---|---|
-| Arrival, nights, rooms, rate offered | The group's request | Group inquiry | Entered |
-| Lowest rate to quote / start the talk at | Quote and negotiate | Displacement of individual guests | Model result |
-| Group offers: rooms worth giving | Accept, counter or refuse | Same | Model result |
-| Individual guests usually pay | Anchor for negotiation | Transient rate | Last years' actual |
-| Discount before the hotel starts to lose money | The floor of the negotiation | Break-even | Floor, not a target; notes costs |
-| Lowest rate by group size | Counter-offer with fewer rooms | Rate depends on group size | Model result |
+| Arrival, nights, rooms, rate offered (form opens empty) | The group's request | Group inquiry | Entered |
+| "Do not go below" (busy nights) or "Start the talk at" (quiet nights), with the individual rate to start from | Quote and negotiate | Displacement of individual guests | Model result |
+| Suggestion box: the offer against the individual rate and the floor, rooms worth giving, or on quiet nights the empty rooms and the money the group adds; next step (keep the request, offer fewer rooms, ask more) | Accept, counter or refuse | Same | Read from the figures |
+| Busiest night | Move the dates for a lower floor | The busiest night sets the floor | Actual |
+| Lowest rate per room by group size (only when not every room fits) | Counter-offer with fewer rooms | Rate depends on group size | Model result |
 | Keep request | Compare groups that want the same week | Group displacement across a week | Saved work |
 | Before you send the quote | Contract terms | Release date and attrition clauses are standard for groups | Pickup of groups booked this far ahead |
 
