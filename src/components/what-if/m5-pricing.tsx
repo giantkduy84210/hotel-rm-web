@@ -1,24 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { SaveDecision } from "@/components/decision/save-decision";
 import { runM5 } from "@/lib/api";
 import type { Hotel, M5Params, M5Result, M5Scenario } from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
+import { REACTIONS as LEVELS, usePriceSensitivity } from "@/hooks/use-price-sensitivity";
+import { NextStep, type Next } from "@/components/next-step";
 import { AdornedInput } from "@/components/adorned-input";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
-import { Answer, Facts, Field, MonthPicker, PLAN_MONTHS, Segmented, TaskLayout, Waiting } from "@/components/decision/kit";
+import { Answer, Facts, Field, MonthPicker, PLAN_MONTHS, TaskLayout, Waiting } from "@/components/decision/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Reaction = M5Scenario["key"];
 
-const REACTIONS: { value: Reaction; label: string; long: string }[] = [
-  { value: "little", label: "A little", long: "Guests pay little attention to price" },
-  { value: "normal", label: "As usual", long: "Guests react to price as usual" },
-  { value: "strong", label: "A lot", long: "Guests watch prices closely" },
-];
+const LONG: Record<Reaction, string> = {
+  little: "Guests pay little attention to price",
+  normal: "Guests react to price as usual",
+  strong: "Guests watch prices closely",
+};
 
 const signed = (x: number) => `${x >= 0 ? "+" : ""}${formatNumber(x, 0)}%`;
 
@@ -39,7 +42,10 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     if (m >= 9 && m <= 12) setMonth(m);
   }, []);
   const [upliftInput, setUpliftInput] = useState("");
-  const [reaction, setReaction] = useState<Reaction>("normal");
+  const sens = usePriceSensitivity();
+  const [picked, setPicked] = useState<Reaction | null>(null);
+  const reaction: Reaction = picked ?? sens.usual;
+  const lossOf = (r: Reaction) => sens.loss[LEVELS.findIndex((l) => l.value === r)];
   const [result, setResult] = useState<M5Result | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +54,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   const monthLabel = PLAN_MONTHS.find((m) => m.month === month)?.label ?? "";
   const monthOnly = monthLabel.split(" ")[0];
 
-  const key = JSON.stringify({ hotel, month, year: 2017, target_uplift: uplift / 100 } satisfies M5Params);
+  const key = JSON.stringify({ hotel, month, year: 2017, target_uplift: uplift / 100, ...(sens.sensitivities ? { sensitivities: sens.sensitivities } : {}), elasticity: sens.sensitivities ? sens.sensitivities[LEVELS.findIndex((l) => l.value === reaction)] : undefined } satisfies M5Params);
   const requestId = useRef(0);
   useEffect(() => {
     if (!hydrated || !upliftOk) return;
@@ -76,7 +82,15 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
       <Field
         label="Revenue per room goal"
         htmlFor="m5-uplift"
-        hint={upliftOk ? `Rise on ${monthOnly} ${baseYear ?? "last year"}.` : upliftInput === "" ? `The rise you want on ${monthOnly} last year.` : "Enter a rise between 1% and 200%."}
+        hint={
+          upliftOk
+            ? result && result.month === month && !running
+              ? `${uplift}% on ${formatEuro(result.baseline.RevPAR_0, { decimals: 2 })} (${monthOnly} ${baseYear}) is ${formatEuro(result.target_revpar, { decimals: 2 })} per room.`
+              : `Rise on ${monthOnly} ${baseYear ?? "last year"}.`
+            : upliftInput === ""
+              ? `The rise you want on ${monthOnly} last year.`
+              : "Enter a rise between 1% and 200%."
+        }
       >
         <AdornedInput
           id="m5-uplift"
@@ -90,12 +104,8 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
           value={upliftInput}
           onChange={(e) => setUpliftInput(e.target.value)}
           aria-invalid={upliftInput !== "" && !upliftOk}
-          placeholder="e.g. 10"
           className="[&_input]:h-11 [&_input]:text-base [&_input]:font-semibold"
         />
-      </Field>
-      <Field label="How much do your guests watch prices?" hint="Pick what fits your market this season.">
-        <Segmented ariaLabel="How much guests watch prices" options={REACTIONS} value={reaction} onChange={setReaction} />
       </Field>
       {error ? <ErrorNote message={error} /> : null}
     </>
@@ -110,6 +120,27 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   }
 
   const reached = s?.reachable && s.required_adr != null;
+  const occNow = s?.occupancy != null ? formatPercent(s.occupancy * 100, 0) : null;
+  const occThen = formatPercent(result.baseline.occ_0 * 100, 0);
+  const big = rc?.largest_yearly_rise_pct;
+  const beyond = Boolean(s?.beyond_history);
+
+  /* What the answer means for this month, from the hotel's own figures. */
+  const next: Next | null = !s
+    ? null
+    : reached
+      ? {
+          why: `${formatEuro(s.required_adr!, { decimals: 2 })} is ${formatNumber(s.adr_increase_pct ?? 0, 0)}% above ${monthOnly} ${baseYear}'s ${formatEuro(result.baseline.ADR_0, { decimals: 2 })}${big != null ? `; the biggest rise in one year so far was about ${formatNumber(big, 0)}%` : ""}. At that rate about ${occNow} of rooms would sell, against ${occThen} then.`,
+          means: beyond ? "The goal asks for more than the hotel has done before, and fewer rooms would sell." : "That is in line with the rises the hotel has made before.",
+          text: beyond ? "Try a lower goal until the rate stays within what the hotel has done." : `Set this rate, then check how many bookings to take in ${monthOnly}.`,
+          ...(beyond ? {} : { href: `/booking-limits?month=${month}`, cta: "Booking limits" }),
+        }
+      : {
+          why: `With guests watching prices this closely, no rate gives ${formatNumber(uplift, 0)}% more per room.`,
+          means: "A higher rate loses rooms faster than it adds to the rate.",
+          text: "Lower the goal.",
+        };
+
   return (
     <TaskLayout inputs={inputs}>
       <ResultWarnings warnings={result.warnings} />
@@ -118,18 +149,15 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
         label={`Average rate to set in ${monthLabel}`}
         value={reached ? formatEuro(s!.required_adr!, { decimals: 2 }) : "Not reachable"}
         unit={reached ? "per room sold" : undefined}
-        status={
-          reached
-            ? s!.beyond_history
-              ? { tone: "warn", text: "Above anything reached before" }
-              : { tone: "good", text: "Within what the hotel has done" }
-            : { tone: "bad", text: "Raise demand, not the rate" }
-        }
+        status={reached ? (beyond ? { tone: "warn", text: "More than before" } : { tone: "good", text: "In line with the past" }) : { tone: "bad", text: "Not reachable" }}
       >
         {reached ? (
           <>
-            Earns <b className="text-foreground">{formatEuro(result.target_revpar, { decimals: 2 })} per room</b>, {signed(uplift)} on{" "}
-            {monthOnly} {baseYear}, with about {formatPercent((s!.occupancy ?? 0) * 100, 0)} of rooms sold.
+            Earns <b className="text-foreground">{formatEuro(result.target_revpar, { decimals: 2 })} per room</b>, {signed(uplift)} on {monthOnly} {baseYear}.
+            <span className="mt-1 block text-[13px] text-muted-foreground">
+              Worked out as if a 10% higher rate sells about {lossOf(reaction)}% fewer rooms.{" "}
+              <Link href="/settings#price" className="font-medium text-primary-ink hover:underline">Change in Settings</Link>
+            </span>
             <SaveDecision
               className="mt-4"
               hotel={hotel}
@@ -143,39 +171,43 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
         )}
       </Answer>
 
+      {next ? <NextStep next={next} /> : null}
+
       <Facts
         dim={running}
         title={`${monthOnly}: last year and now`}
         rows={[
           {
             label: `Average rate, ${monthOnly} ${baseYear}`,
-            hint: `${formatPercent(result.baseline.occ_0 * 100, 0)} of rooms sold, ${formatEuro(result.baseline.RevPAR_0, { decimals: 2 })} per room`,
+            hint: `${occThen} of rooms sold, ${formatEuro(result.baseline.RevPAR_0, { decimals: 2 })} per room${rc && rc.highest_year === baseYear ? ", the highest rate on record" : ""}`,
             value: formatEuro(result.baseline.ADR_0, { decimals: 2 }),
           },
-          ...(reached
-            ? [{ label: "Rate needed now", value: `${formatEuro(s!.required_adr!, { decimals: 2 })} (${signed(s!.adr_increase_pct ?? 0)})`, tone: (s!.beyond_history ? "warn" : "good") as "warn" | "good" }]
+          ...(rc && rc.highest_year !== baseYear
+            ? [{ label: `Highest average rate ever in ${monthOnly}`, value: `${formatEuro(rc.highest_adr, { decimals: 2 })} (${rc.highest_year})` }]
             : []),
-          ...(rc
-            ? [
-                { label: `Highest average rate ever in ${monthOnly}`, value: `${formatEuro(rc.highest_adr, { decimals: 2 })} (${rc.highest_year})` },
-                ...(rc.largest_yearly_rise_pct != null
-                  ? [{ label: "Biggest rise from one year to the next", value: `about ${formatNumber(rc.largest_yearly_rise_pct, 0)}%` }]
-                  : []),
-              ]
+          ...(big != null
+            ? [{ label: "Biggest rise in the rate from one year to the next", value: `about ${formatNumber(big, 0)}%` }]
             : []),
         ]}
       />
 
       {others.length ? (
-        <Facts
-          dim={running}
-          title="If guests react differently"
-          rows={others.map((o) => ({
-            label: REACTIONS.find((r) => r.value === o.key)?.long ?? o.label,
-            value: o.reachable && o.required_adr != null ? formatEuro(o.required_adr, { decimals: 2 }) : "not reachable",
-            onClick: () => setReaction(o.key),
-          }))}
-        />
+        <div className="space-y-2">
+          <Facts
+            dim={running}
+            title="If guests react differently"
+            rows={others.map((o) => ({
+              label: LONG[o.key],
+              hint: `${lossOf(o.key)}% fewer rooms for a 10% rise${o.reachable && o.beyond_history ? " · more than before" : ""}`,
+              value: o.reachable && o.required_adr != null ? formatEuro(o.required_adr, { decimals: 2 }) : "not reachable",
+              tone: (o.reachable ? (o.beyond_history ? "warn" : undefined) : "bad") as "warn" | "bad" | undefined,
+              onClick: () => setPicked(o.key),
+            }))}
+          />
+          <p className="px-1 text-[13px] text-muted-foreground">
+            The more guests watch prices, the more rooms a higher rate loses, so the rate has to go higher to earn the same per room. Choose a row to see it as the answer.
+          </p>
+        </div>
       ) : null}
     </TaskLayout>
   );

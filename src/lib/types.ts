@@ -463,6 +463,8 @@ export interface M5Params {
   month: number;
   year?: number;
   elasticity?: number;
+  /** The hotel's own three levels (little, normal, strong), when it changed them. */
+  sensitivities?: number[];
   target_uplift?: number;
   baseline?: "last_year" | "pooled";
 }

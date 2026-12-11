@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { SlidersHorizontal } from "lucide-react";
 import { DEFAULT_LEVELS, useNightLevels, validLevels } from "@/hooks/use-night-levels";
+import { REACTIONS, usePriceSensitivity, validLoss } from "@/hooks/use-price-sensitivity";
 import { cn } from "cn";
 
 /** A shortcut to the setting, placed where "full" and "quiet" are shown. */
@@ -62,6 +63,62 @@ export function NightLevelsForm() {
           className="text-[13px] font-medium text-primary-ink hover:underline"
         >
           Back to 95% and 70%
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** How guests react when the rate goes up: how many rooms a 10% rise loses. */
+export function PriceSensitivityForm() {
+  const { usual, loss, custom, setUsual, setLoss, reset } = usePriceSensitivity();
+  const [typed, setTyped] = useState<(string | null)[]>([null, null, null]);
+  const texts = loss.map((v, i) => typed[i] ?? String(v));
+  const wanted = texts.map(Number) as [number, number, number];
+  const ok = validLoss(wanted);
+  const commit = () => {
+    if (ok) {
+      setLoss(wanted);
+      setTyped([null, null, null]);
+    }
+  };
+  const field = "h-9 w-16 rounded-md border border-slate-300 bg-background px-2 text-center text-[15px] tabular-nums";
+  return (
+    <div className="space-y-4">
+      <ul className="space-y-3">
+        {REACTIONS.map((r, i) => (
+          <li key={r.value} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[14px]">
+            <label className="flex w-36 items-center gap-2 font-medium text-foreground">
+              <input type="radio" name="usual-reaction" checked={usual === r.value} onChange={() => setUsual(r.value)} className="size-4 accent-primary" />
+              {r.label}
+            </label>
+            <span className="text-muted-foreground">A 10% higher rate sells about</span>
+            <input
+              aria-label={`Rooms lost, ${r.label}`}
+              inputMode="numeric"
+              className={field}
+              value={texts[i]}
+              onChange={(e) => setTyped((t) => t.map((x, j) => (j === i ? e.target.value : x)))}
+              onBlur={commit}
+            />
+            <span className="text-muted-foreground">% fewer rooms</span>
+          </li>
+        ))}
+      </ul>
+      {!ok ? <p className="text-[13px] text-down">Each between 1% and 9%, from a little to a lot in order.</p> : null}
+      <p className="text-[13px] text-muted-foreground">
+        The marked row is the one Rate for a month answers with; the other two are shown beside it. The data cannot measure how guests react, so these are your own estimates. Until you change them the app assumes 3%, 5% and 7%.
+      </p>
+      {custom ? (
+        <button
+          type="button"
+          onClick={() => {
+            reset();
+            setTyped([null, null, null]);
+          }}
+          className="text-[13px] font-medium text-primary-ink hover:underline"
+        >
+          Back to 3%, 5% and 7%
         </button>
       ) : null}
     </div>

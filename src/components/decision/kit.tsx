@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "cn";
 
 /* One layout for every task screen: what you enter on the left, the answer
@@ -180,6 +181,7 @@ export function Facts({
               >
                 {r.value}
               </dd>
+              {r.onClick ? <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
             </>
           );
           return r.onClick ? (
