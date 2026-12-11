@@ -1,5 +1,7 @@
 "use client";
 
+import { segmentLabel } from "@/lib/format";
+
 import { useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import { cn } from "cn";
@@ -67,7 +69,7 @@ export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
                 : ""}
             </span>
             <span className="block max-w-[90px] truncate text-[11px] text-muted-foreground">
-              {cur ? cur.segment : "Revenue"}
+              {cur ? segmentLabel(cur.segment) : "Revenue"}
             </span>
           </span>
         </div>
@@ -99,7 +101,7 @@ export function SegmentPieChart({ data }: { data: SegmentRow[] }) {
                     transform: hover === i ? "scale(1.5)" : "scale(1)",
                   }}
                 />
-                <span className="truncate text-muted-foreground">{row.segment}</span>
+                <span className="truncate text-muted-foreground">{segmentLabel(row.segment)}</span>
               </span>
               <span className="relative shrink-0 tabular-nums">
                 <span className="font-medium text-foreground">

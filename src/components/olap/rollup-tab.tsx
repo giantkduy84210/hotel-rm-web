@@ -1,5 +1,7 @@
 "use client";
 
+import { segmentLabel } from "@/lib/format";
+
 import { useEffect, useState } from "react";
 import { fetchOlapRollup } from "@/lib/api";
 import type { OlapMeasure, RollupLevel, RollupResponse } from "@/lib/types";
@@ -115,7 +117,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
           <div className="grid gap-5">
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">
-                Aggregate by
+                Show by
               </Label>
               <ToggleGroup
                 ariaLabel="Aggregation level"
@@ -125,9 +127,9 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-xs text-muted-foreground">Measure</Label>
+              <Label className="text-xs text-muted-foreground">Show</Label>
               <ToggleGroup
-                ariaLabel="Measure"
+                ariaLabel="Show"
                 options={MEASURE_TABS}
                 value={measure}
                 onChange={setMeasure}
@@ -145,7 +147,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
             </div>
             <MultiToggleGroup
               ariaLabel="Segments"
-              options={segments.map((s) => ({ value: s, label: s }))}
+              options={segments.map((s) => ({ value: s, label: segmentLabel(s) }))}
               values={selectedSegments ?? segments}
               onChange={setSelectedSegments}
             />
@@ -193,8 +195,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
             <>
               <OlapRollupChart data={rows} measure={measure} active={active} onActive={setActive} />
               <p className="mt-2 text-xs text-muted-foreground">
-                Totals per {PERIOD_LABEL[level].toLowerCase()}; the data table
-                below gives the exact values.
+                Totals per {PERIOD_LABEL[level].toLowerCase()}; exact figures in the table below.
               </p>
             </>
           ) : (
@@ -207,7 +208,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Data table</CardTitle>
+          <CardTitle>Figures</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -217,9 +218,9 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
               className="max-h-96 overflow-y-auto rounded-lg border"
               tabIndex={0}
               role="region"
-              aria-label="Data table"
+              aria-label="Figures"
             >
-              <Table scrollLabel="Data table columns">
+              <Table scrollLabel="Figures">
                 <TableHeader className="sticky top-0 z-10 bg-card">
                   <TableRow>
                     <TableHead>{PERIOD_LABEL[level]}</TableHead>

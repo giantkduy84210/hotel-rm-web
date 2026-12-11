@@ -5,7 +5,7 @@
   "task": "A group asks for 25 rooms for 3 nights from 12 October 2017 and offers EUR 70. What is the lowest rate to quote, and how many rooms can it have at EUR 70?",
   "finished": true,
   "steps": 8,
-  "seconds": 4.8,
+  "seconds": 4.9,
   "answer_matches": true,
   "missing": [],
   "reference": {
@@ -20,7 +20,7 @@
   "task": "Four groups want the week of 9 October 2017: 40 rooms x 4 nights from 9 Oct at EUR 60 (type A); 30 x 3 from 10 Oct at EUR 45 (type A); 50 x 3 from 11 Oct at EUR 55 (type D); 25 x 2 from 9 Oct at EUR 20 (type E). Which groups go first, and what must the others pay?",
   "finished": true,
   "steps": 21,
-  "seconds": 7.9,
+  "seconds": 7.8,
   "answer_matches": true,
   "missing": [],
   "reference": {
@@ -40,7 +40,7 @@
   "task": "How many bookings should we take each night in September 2017, and what does that bring in over the month?",
   "finished": true,
   "steps": 5,
-  "seconds": 6.9,
+  "seconds": 6.8,
   "answer_matches": true,
   "missing": [],
   "reference": {
@@ -72,7 +72,7 @@
   "task": "For the night of 7 September 2017: when do we stop taking bookings?",
   "finished": true,
   "steps": 4,
-  "seconds": 5.4,
+  "seconds": 5.3,
   "answer_matches": true,
   "missing": [],
   "reference": {

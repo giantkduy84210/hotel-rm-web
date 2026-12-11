@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { BedDouble, LogIn } from "lucide-react";
-import { ACCOUNTS, ROLE_TITLE, homeOf } from "@/lib/accounts";
+import { homeOf } from "@/lib/accounts";
 import { useSession } from "@/hooks/use-role";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +34,7 @@ export default function LoginPage() {
           </span>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">Hotel RM</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Sign in to your account</p>
+            <p className="mt-1 text-sm text-muted-foreground">Sign in with your staff account</p>
           </div>
         </div>
 
@@ -79,20 +79,6 @@ export default function LoginPage() {
             <LogIn className="size-4" aria-hidden="true" /> Sign in
           </button>
         </form>
-
-        <div className="rounded-xl border border-dashed bg-card/60 px-4 py-3 text-[12px] text-muted-foreground">
-          <p className="mb-1.5 font-medium text-foreground">Demo accounts</p>
-          <ul className="space-y-0.5">
-            {ACCOUNTS.map((a) => (
-              <li key={a.username} className="flex justify-between gap-3">
-                <span>{ROLE_TITLE[a.role]}</span>
-                <span className="font-mono">
-                  {a.username} / {a.password}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
       </div>
     </div>
   );

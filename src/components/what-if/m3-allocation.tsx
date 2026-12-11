@@ -183,7 +183,7 @@ export function M3Allocation() {
             <span>Arrival</span>
             <span>Nights</span>
             <span>Rooms</span>
-            <span>Type</span>
+            <span>Room type</span>
             <span>Rate asked</span>
             <span className="text-right">Answer</span>
             <span />

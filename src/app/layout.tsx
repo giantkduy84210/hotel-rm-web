@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s · Hotel RM",
   },
   description:
-    "Revenue management for two Portuguese hotels — forecasting, allocation, overbooking, and pricing.",
+    "Hotel revenue management: forecast, rates, booking limits and group quotes.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

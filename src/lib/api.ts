@@ -49,6 +49,16 @@ export class ApiError extends Error {
   }
 }
 
+/** Server messages are shown to hotel staff: keep the plain sentences the
+ *  server writes for them, replace anything technical with a plain one. */
+function staffMessage(detail: string, status: number): string {
+  const d = detail.replace(/^\[M\d\]\s*/, "").trim();
+  const plain = /^[A-Z]/.test(d) && !/[_[\]{}<>]|\b(null|None|NaN|traceback|error:)/i.test(d);
+  if (plain) return d;
+  if (status === 422 || status === 400) return "Some of the details are not valid. Check them and try again.";
+  return "No answer for this choice right now. Try another date or month.";
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -58,9 +68,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { "Content-Type": "application/json", ...init?.headers },
     });
   } catch {
-    throw new ApiError(
-      `Cannot reach the API at ${API_BASE}. Make sure the FastAPI backend is running.`,
-    );
+    throw new ApiError("Cannot connect right now. Check the connection and try again.");
   }
 
   if (!response.ok) {
@@ -73,10 +81,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // response body was not JSON; fall through to generic message
     }
-    throw new ApiError(
-      detail || `Request failed (${response.status} ${response.statusText}).`,
-      response.status,
-    );
+    throw new ApiError(staffMessage(detail, response.status), response.status);
   }
 
   return (await response.json()) as T;

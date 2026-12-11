@@ -273,7 +273,7 @@ export function DashboardView() {
       {/* ── KPI period — controls the strip directly below ──────── */}
       <div className="flex flex-wrap items-center gap-2.5">
         <ToggleGroup
-          ariaLabel="KPI period"
+          ariaLabel="Period"
           options={[
             { value: "all", label: "All time" },
             { value: "ytd", label: "This year" },
@@ -287,8 +287,8 @@ export function DashboardView() {
           <div
             key={kpiWindow}
             role="note"
-            aria-label={`KPI period: ${kpiPeriod.fullRange} — ${kpiPeriod.count}.`}
-            title={`KPI strip: ${kpiPeriod.fullRange} (${kpiPeriod.count}).`}
+            aria-label={`Period: ${kpiPeriod.fullRange}, ${kpiPeriod.count}.`}
+            title={`${kpiPeriod.fullRange} (${kpiPeriod.count})`}
             className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground animate-in fade-in slide-in-from-left-2 duration-300"
           >
             <CalendarRange className="size-3.5 shrink-0 text-primary" />

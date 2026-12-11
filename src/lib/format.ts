@@ -167,3 +167,30 @@ export function tidyModelText(text: string): string {
     .replace(/\bEUR\s?([\d.,]+)/g, "€$1")
     .replace(/\s*--\s*/g, " — ");
 }
+
+
+/** Hotel name as staff call it: "Resort Hotel · Algarve". */
+export function hotelLabel(h: { name: string; city?: string }): string {
+  const base = h.name.replace(/\s*\(.*\)\s*$/, "");
+  return h.city ? `${base} · ${h.city}` : base;
+}
+
+/** Short hotel name for narrow screens: "Resort", "City". */
+export function hotelShort(h: { name: string }): string {
+  return h.name.replace(/\s*\(.*\)\s*$/, "").replace(/\s*Hotel$/i, "");
+}
+
+const SEGMENT_NAMES: Record<string, string> = {
+  Complementary: "Complimentary",
+  "Online TA": "Online travel agents",
+  "Offline TA/TO": "Travel agents & tour operators",
+  Direct: "Direct",
+  Groups: "Groups",
+  Corporate: "Corporate",
+  Aviation: "Airline crews",
+  Other: "Other",
+};
+
+export function segmentLabel(s: string): string {
+  return SEGMENT_NAMES[s] ?? s;
+}

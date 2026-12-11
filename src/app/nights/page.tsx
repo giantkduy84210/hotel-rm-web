@@ -54,7 +54,7 @@ export default function ComingNightsPage() {
                 <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                   <tr className="border-b">
                     <th className="px-4 py-2.5 font-medium">Night</th>
-                    <th className="px-2 py-2.5 font-medium">Rooms sold</th>
+                    <th className="px-2 py-2.5 font-medium">Rooms expected</th>
                     <th className="whitespace-nowrap px-2 py-2.5 text-right font-medium">Stop at</th>
                     <th className="px-4 py-2.5 text-right font-medium" />
                   </tr>

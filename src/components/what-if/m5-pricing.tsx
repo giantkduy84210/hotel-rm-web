@@ -86,7 +86,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
           className="[&_input]:h-11 [&_input]:text-base [&_input]:font-semibold"
         />
       </Field>
-      <Field label="How much do your guests watch prices?" hint="Bookings do not show this. Pick what fits your market this season.">
+      <Field label="How much do your guests watch prices?" hint="Pick what fits your market this season.">
         <Segmented ariaLabel="How much guests watch prices" options={REACTIONS} value={reaction} onChange={setReaction} />
       </Field>
       {error ? <ErrorNote message={error} /> : null}

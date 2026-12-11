@@ -7,7 +7,7 @@ import type { OlapMeasure } from "@/lib/types";
 
 /** The three measures every OLAP operation can be read in. */
 export const OLAP_MEASURES: { value: OlapMeasure; label: string }[] = [
-  { value: "revenue", label: "Realised revenue (EUR)" },
+  { value: "revenue", label: "Revenue" },
   { value: "nights", label: "Room-nights sold" },
   { value: "adr", label: "ADR (EUR)" },
 ];

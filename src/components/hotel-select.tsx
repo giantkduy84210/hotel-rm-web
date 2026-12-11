@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Building2, Check, ChevronDown, TreePalm } from "lucide-react";
 import type { Hotel as HotelDTO } from "@/lib/types";
 import { cn } from "cn";
+import { hotelLabel, hotelShort } from "@/lib/format";
 
 interface HotelSelectProps {
   hotels: HotelDTO[];
@@ -72,12 +73,9 @@ export function HotelSelect({
         <span className="min-w-0 flex-1 truncate">
           {current ? (
             compact ? (
-              <span className="font-semibold">{current.code}</span>
+              <span className="font-semibold">{hotelShort(current)}</span>
             ) : (
-              <>
-                <span className="font-semibold">{current.code}</span>
-                <span className="text-muted-foreground"> · {current.name}</span>
-              </>
+              <span className="font-semibold">{hotelLabel(current)}</span>
             )
           ) : (
             "Hotel"
@@ -127,7 +125,7 @@ export function HotelSelect({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-semibold text-foreground">
-                      {hotel.code} · {hotel.name}
+                      {hotelLabel(hotel)}
                     </span>
                     <span className="mt-1.5 flex items-center gap-2">
                       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
