@@ -19,6 +19,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export { PLAN_MONTHS } from "@/components/decision/kit";
 
+/** Chance that no more than `rooms` of `n` bookings arrive, each arriving with chance `p`. */
+function chanceAtMost(rooms: number, n: number, p: number): number {
+  let term = Math.pow(1 - p, n);
+  let sum = term;
+  for (let k = 0; k < rooms; k++) {
+    term *= ((n - k) / (k + 1)) * (p / (1 - p));
+    sum += term;
+  }
+  return Math.min(1, sum);
+}
+
 export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
   const { hotel, hydrated } = useSelectedHotel();
   const [month, setMonth] = useState(9);
@@ -155,12 +166,14 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
         <>
           <Answer
             dim={running}
-            label={`Every night of ${monthLabel}, take at most`}
+            label={`A week before each night of ${monthLabel}, hold at most`}
             value={formatNumber(result.B_star)}
             unit="bookings"
             status={{ tone: "neutral", text: `${formatNumber(result.overbooking_level)} more than your ${formatNumber(rooms)} rooms` }}
           >
-            About {arrive} in 100 bookings held a week ahead arrive, so {formatNumber(result.B_star)} bookings are expected to fill your {formatNumber(rooms)} rooms.
+            About {arrive} in 100 bookings held a week ahead arrive. At {formatNumber(result.B_star)}, about {Math.round(result.p_walk_at_least_one * 10)} nights in 10 a guest has to be moved and about{" "}
+            {Math.round(chanceAtMost(rooms - 1, result.B_star, result.showup_probability) * 10)} in 10 still end with an empty room; one more booking would move guests more often than it fills rooms.
+            <span className="mt-1 block text-[13px] text-muted-foreground">Closer to the night the limit is lower: see each night in Coming nights.</span>
             <SaveDecision
               className="mt-4"
               hotel={hotel}

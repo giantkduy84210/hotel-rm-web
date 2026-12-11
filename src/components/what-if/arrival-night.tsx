@@ -3,31 +3,26 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrivalNightField, DATA_TODAY, addIsoDays, arrivalTiming } from "@/components/what-if/arrival-night-field";
 import { useWalkCost } from "@/hooks/use-booking-costs";
-import { WalkCost } from "@/components/decision/walk-cost";
+import { useNightLevels, levelOf } from "@/hooks/use-night-levels";
 import { Answer, Facts, Waiting } from "@/components/decision/kit";
-import {
-  fetchMonthlySummary,
-  runM4,
-} from "@/lib/api";
+import { runM4 } from "@/lib/api";
 import type { M4Result } from "@/lib/types";
 import {
   formatEuro,
   formatNumber,
 } from "@/lib/format";
-import { useAnalytic } from "@/hooks/use-analytic";
 import { ErrorNote } from "@/components/error-note";
 
 
 /* ── 2. the arrival night: limit and walks ──────────────────── */
 
-export function ArrivalNightCard({ hotel, night }: { hotel: string; night?: string }) {
+export function ArrivalNightCard({ hotel, night, expected, capacity }: { hotel: string; night?: string; expected?: number; capacity?: number }) {
   const [picked, setArrival] = useState(addIsoDays(DATA_TODAY, 7));
   const arrival = night ?? picked;
   const { month, cutoff, valid: validArrival } = arrivalTiming(arrival);
   const walk = useWalkCost();
-  const walkMultiple = walk.multiple;
-  const monthly = useAnalytic(hotel, hotel !== "", fetchMonthlySummary);
-  const monthRate = monthly.data?.rows.find((r) => r.month === month)?.avg_adr ?? null;
+  const walkMultiple = walk.times[1];
+  const { levels } = useNightLevels();
   const [result, setResult] = useState<M4Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -85,24 +80,31 @@ export function ArrivalNightCard({ hotel, night }: { hotel: string; night?: stri
               text: `${formatNumber(result.overbooking_level)} more than the ${formatNumber(result.capacity)} rooms`,
             }}
           >
-            Then close sales for this night.
+            {expected != null && capacity ? (
+              <>
+                {formatNumber(expected)} of {formatNumber(capacity)} rooms are expected for this night ({Math.round((100 * expected) / capacity)}%).{" "}
+                {levelOf(expected, capacity, levels) === "full"
+                  ? "It is likely to reach the limit: check the bookings every morning."
+                  : levelOf(expected, capacity, levels) === "quiet"
+                    ? "It is unlikely to reach the limit."
+                    : "It may reach the limit."}{" "}
+              </>
+            ) : null}
+            Close sales when the bookings in your reservation system reach {formatNumber(result.B_star)}.
           </Answer>
           <Facts
             dim={stale}
             title="If the night is booked up to this limit"
             rows={[
-              { label: "Chance a guest has to be moved", value: `about ${tenths} in 10`, tone: tenths >= 4 ? "warn" : undefined },
+              { label: "Nights like this when a guest has to be moved", value: `about ${tenths} in 10`, tone: tenths >= 4 ? "warn" : undefined },
               { label: "If someone has to be moved", hint: "guests to place in another hotel", value: `usually about ${Math.max(1, Math.round(result.p_walk_at_least_one > 0 ? walks / result.p_walk_at_least_one : 0))}` },
-              { label: "Cost per moved guest", hint: "room elsewhere, transport, goodwill", value: formatEuro(result.walk_cost, { decimals: 0 }) },
+              { label: "Cost per moved guest", hint: "room elsewhere, transport, goodwill; the revenue manager sets it in Settings", value: formatEuro(result.walk_cost, { decimals: 0 }) },
             ]}
           />
         </>
       ) : (
         <Waiting>Working out this night…</Waiting>
       )}
-      <div className="rounded-2xl border bg-card p-5 shadow-card">
-        <WalkCost level={walk.level} times={walk.times} onChange={walk.setLevel} rate={monthRate} />
-      </div>
     </div>
   );
 }

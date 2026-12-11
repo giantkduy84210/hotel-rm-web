@@ -14,6 +14,8 @@ export interface Next {
   text?: string;
   href?: string;
   cta?: string;
+  /** A button that acts on the same screen instead of opening another. */
+  onAct?: () => void;
 }
 
 export function QuickLink({
@@ -59,6 +61,11 @@ export function NextStep({ next, note }: { next: Next; note?: string | null }) {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="min-w-0 flex-1 font-medium">{next.text}</p>
           {next.href && next.cta ? <QuickLink href={next.href} primary>{next.cta}</QuickLink> : null}
+          {!next.href && next.onAct && next.cta ? (
+            <button type="button" onClick={next.onAct} className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-1.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+              {next.cta}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

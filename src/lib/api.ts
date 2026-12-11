@@ -131,8 +131,8 @@ export function saveDecision(d: Omit<SavedDecision, "id" | "saved_at">): Promise
   return request<SavedDecision>("/api/decisions", { method: "POST", body: JSON.stringify(d) });
 }
 
-export function fetchComingNights(hotel: string, days = 14): Promise<ComingNights> {
-  return request<ComingNights>(`/api/nights/${hotel}?days=${days}`);
+export function fetchComingNights(hotel: string, days = 14, walkCostMultiple = 1.5): Promise<ComingNights> {
+  return request<ComingNights>(`/api/nights/${hotel}?days=${days}&walk_cost_multiple=${walkCostMultiple}`);
 }
 
 export function fetchDashboard(

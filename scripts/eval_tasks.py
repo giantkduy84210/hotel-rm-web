@@ -173,7 +173,7 @@ def t3(page, task):
     s = start(page, task["role"], "Booking limits")
     page.wait_for_timeout(800)
     s.click(page.get_by_role("radio", name="Sep"))
-    page.wait_for_selector("text=Every night of September 2017", timeout=60_000)
+    page.wait_for_selector("text=A week before each night of September 2017", timeout=60_000)
     page.wait_for_timeout(1500)
     text = " ".join(page.inner_text("main").split())
     me = ref["month_effect"]

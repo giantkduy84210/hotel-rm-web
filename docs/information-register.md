@@ -95,6 +95,8 @@ Group quote and Groups this week, as above, for the one property the person work
 ## Front office
 | Shown | Decision / purpose | Basis | Strength |
 |---|---|---|---|
-| Next 14 nights: rooms expected, stop-at limit, Full/Busy/Quiet | When to stop taking bookings each night | Daily sell limit | Expected value |
-| Chance a guest has to be moved; usually how many | Prepare rooms elsewhere | Walk risk | Model result |
-| Cost per moved guest (Low/Usual/High) | Cost of a walk | Walk cost practice | Assumption, stated |
+| Suggestion box: how many of the next 14 nights are expected to be full and the busiest, the limit for tomorrow and for the farthest night; button to show the busiest | What to watch each morning | Daily sell limit; walk arrangements with nearby hotels | Read from the figures |
+| Next 14 nights: rooms expected, stop-at limit, Full/Quiet marked, Busy only as grey text | When to stop taking bookings each night | Daily sell limit | Expected value; limit worked out from the whole month and the days ahead, not the weekday |
+| Night detail: expected rooms, "close sales when the bookings in your reservation system reach N" | Compare with the bookings on the books | The app has no live booking count | Stated |
+| Nights when a guest has to be moved (in 10); usually how many | Prepare rooms elsewhere | Walk risk | Model result |
+| Cost per moved guest (the Usual level set by the revenue manager in Settings) | Cost of a walk | Walk cost practice | Assumption, stated |
