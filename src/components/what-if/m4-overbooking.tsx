@@ -39,7 +39,7 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
   const capacity = hotels.find((h) => h.code === hotel)?.capacity ?? result?.capacity ?? null;
   const monthName = PLAN_MONTHS.find((m) => m.month === month)?.label ?? "";
 
-  const params: M4Params = { hotel, month, walk_cost_multiple: walkCostMultiple, ...(cost ? { service_cost: cost } : {}) };
+  const params: M4Params = { hotel, month, year: 2017, walk_cost_multiple: walkCostMultiple, ...(cost ? { service_cost: cost } : {}) };
   const key = JSON.stringify(params);
   const requestId = useRef(0);
 

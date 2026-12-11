@@ -369,6 +369,8 @@ export interface M4Result {
 export interface M4Params {
   hotel: string;
   month: number;
+  /** The calendar year of the month planned (must be after today). */
+  year?: number;
   cutoff?: number;
   showup_override?: number;
   walk_cost_multiple?: number;
@@ -459,6 +461,7 @@ export type M5Result = M5ReachableResult | M5UnreachableResult;
 export interface M5Params {
   hotel: string;
   month: number;
+  year?: number;
   elasticity?: number;
   target_uplift?: number;
   baseline?: "last_year" | "pooled";

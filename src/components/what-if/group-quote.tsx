@@ -19,10 +19,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
+import { FIRST_PLAN_DAY } from "@/lib/today";
 
 /** Today in the app: the last night in the hotel's records. */
-export const QUOTE_TODAY = "2017-08-31";
-const FIRST_ARRIVAL = "2017-09-01";
+const FIRST_ARRIVAL = FIRST_PLAN_DAY;
 const DEFAULT_ARRIVAL = "2017-10-09";
 
 const cap = "text-xs font-medium uppercase tracking-wide text-muted-foreground";

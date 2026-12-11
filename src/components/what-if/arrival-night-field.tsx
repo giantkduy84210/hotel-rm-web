@@ -5,7 +5,9 @@ import { Label } from "@/components/ui/label";
 import { formatDateShort } from "@/lib/format";
 
 /* "Today" is the last day of the data. */
-export const DATA_TODAY = "2017-08-31";
+import { TODAY } from "@/lib/today";
+
+export const DATA_TODAY = TODAY;
 
 export function addIsoDays(iso: string, days: number): string {
   const d = new Date(`${iso}T00:00:00Z`);

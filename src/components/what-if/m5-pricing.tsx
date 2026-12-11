@@ -36,7 +36,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   const upliftOk = Number.isFinite(uplift) && uplift >= 1 && uplift <= 200;
   const monthName = PLAN_MONTHS.find((m) => m.month === month)?.label ?? "";
 
-  const key = JSON.stringify({ hotel, month, target_uplift: uplift / 100 } satisfies M5Params);
+  const key = JSON.stringify({ hotel, month, year: 2017, target_uplift: uplift / 100 } satisfies M5Params);
   const requestId = useRef(0);
   useEffect(() => {
     if (!hydrated || !upliftOk) return;

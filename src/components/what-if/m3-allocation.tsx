@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Scale, Trash2 } from "lucide-react";
 import { MiniStepper } from "@/components/what-if/fields";
 import { cn } from "cn";
+import { FIRST_PLAN_DAY } from "@/lib/today";
 import { fetchM3Context, runM3 } from "@/lib/api";
 import type { M3Context, M3Offer, M3Params, M3Result } from "@/lib/types";
 import { formatEuro, formatDateShort, formatNumber, isoToDate } from "@/lib/format";
@@ -23,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 /* Default week: H1 / H2, 9-15 October 2017 (after today, 31 Aug 2017).
    Sizes and rates follow the groups each hotel had in October of past years;
    types A, D, E exist at both hotels. */
-const FIRST_ARRIVAL = "2017-09-01";
+const FIRST_ARRIVAL = FIRST_PLAN_DAY;
 const LAST_ARRIVAL = "2017-12-29";
 
 const DEFAULT_OFFERS: Record<string, M3Offer[]> = {
