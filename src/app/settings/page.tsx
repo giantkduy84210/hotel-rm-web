@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { homeOf, type Role } from "@/lib/accounts";
 import { useSession } from "@/hooks/use-role";
 import { PageHeader } from "@/components/page-header";
-import { NightLevelsForm, PriceSensitivityForm } from "@/components/night-levels-setting";
+import { BookingCostsForm, NightLevelsForm, PriceSensitivityForm } from "@/components/night-levels-setting";
 import { Card, CardContent } from "@/components/ui/card";
 
 /** Each group of settings is one entry here: a title, a line on what it
@@ -24,6 +24,13 @@ const SECTIONS: { id: string; title: string; about: string; body: ReactNode; rol
     title: "Guests and price",
     about: "When the rate goes up, some guests book elsewhere. Rate for a month needs your estimate of how many.",
     body: <PriceSensitivityForm />,
+    roles: ["rm"],
+  },
+  {
+    id: "costs",
+    title: "Moving a guest",
+    about: "Booking limits weigh the rooms a limit fills against the cost of moving guests when everyone arrives. Say what Low, Usual and High mean for your hotel.",
+    body: <BookingCostsForm />,
     roles: ["rm"],
   },
 ];

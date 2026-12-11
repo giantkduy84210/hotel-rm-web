@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { SlidersHorizontal } from "lucide-react";
 import { DEFAULT_LEVELS, useNightLevels, validLevels } from "@/hooks/use-night-levels";
+import { WALK_LEVELS, useWalkCost, validWalk, type WalkTimes } from "@/hooks/use-booking-costs";
 import { REACTIONS, usePriceSensitivity, validLoss } from "@/hooks/use-price-sensitivity";
 import { cn } from "cn";
 
@@ -119,6 +120,59 @@ export function PriceSensitivityForm() {
           className="text-[13px] font-medium text-primary-ink hover:underline"
         >
           Back to 3%, 5% and 7%
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** What Low, Usual and High mean when a guest has to be moved to another hotel. */
+export function BookingCostsForm() {
+  const { times, custom, set, reset } = useWalkCost();
+  const [typed, setTyped] = useState<(string | null)[]>([null, null, null]);
+  const texts = times.map((v, i) => typed[i] ?? String(v));
+  const wanted = texts.map(Number) as WalkTimes;
+  const ok = texts.every((x) => x.trim() !== "") && validWalk(wanted);
+  const commit = () => {
+    if (ok) {
+      set(wanted);
+      setTyped([null, null, null]);
+    }
+  };
+  const field = "h-9 w-20 rounded-md border border-slate-300 bg-background px-2 text-center text-[15px] tabular-nums";
+  return (
+    <div className="space-y-4">
+      <ul className="space-y-3">
+        {WALK_LEVELS.map((l, i) => (
+          <li key={l.value} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[14px]">
+            <span className="w-20 font-medium text-foreground">{l.label}</span>
+            <span className="text-muted-foreground">Moving a guest costs</span>
+            <input
+              aria-label={`Moving a guest, ${l.label}`}
+              inputMode="decimal"
+              className={field}
+              value={texts[i]}
+              onChange={(e) => setTyped((c) => c.map((x, j) => (j === i ? e.target.value : x)))}
+              onBlur={commit}
+            />
+            <span className="text-muted-foreground">times the night&apos;s average rate</span>
+          </li>
+        ))}
+      </ul>
+      {!ok ? <p className="text-[13px] text-down">Each between 0.5 and 5, from low to high in order.</p> : null}
+      <p className="text-[13px] text-muted-foreground">
+        The room at the other hotel, the transport and the goodwill. Booking limits and Coming nights offer these three as the choice; until you change them the app uses 1.25, 1.5 and 2.
+      </p>
+      {custom ? (
+        <button
+          type="button"
+          onClick={() => {
+            reset();
+            setTyped([null, null, null]);
+          }}
+          className="text-[13px] font-medium text-primary-ink hover:underline"
+        >
+          Back to 1.25, 1.5 and 2
         </button>
       ) : null}
     </div>

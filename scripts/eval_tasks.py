@@ -177,8 +177,13 @@ def t3(page, task):
     page.wait_for_timeout(1500)
     text = " ".join(page.inner_text("main").split())
     me = ref["month_effect"]
-    want = [f"{ref['B_star']} bookings", f"+€{me['extra_revenue']:,.0f}"]
-    return s, text, want, {"limit": ref["B_star"], "extra_revenue": me["extra_revenue"]}
+    # the screen scales the month to the nights that filled last year
+    import json as _json, urllib.request as _u
+    ov = _json.load(_u.urlopen("http://localhost:8000/api/overview/H1"))
+    full = next(m["full_nights_last_year"] for m in ov["months_ahead"] if m["month"].endswith("-09"))
+    extra = me["extra_revenue"] / me["days"] * full
+    want = [f"{ref['B_star']} bookings", f"+€{extra:,.0f}"]
+    return s, text, want, {"limit": ref["B_star"], "extra_revenue_on_full_nights": round(extra)}
 
 
 def t4(page, task):

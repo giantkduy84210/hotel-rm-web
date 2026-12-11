@@ -2,34 +2,35 @@
 
 import { formatEuro } from "@/lib/format";
 import { Field, Segmented } from "@/components/decision/kit";
+import { WALK_LEVELS, type WalkLevel, type WalkTimes } from "@/hooks/use-booking-costs";
+import Link from "next/link";
 
-const PRESETS = [
-  { value: 1.25, label: "Low" },
-  { value: 1.5, label: "Usual" },
-  { value: 2, label: "High" },
-];
-
-/** Cost of moving a guest to another hotel, as a share of the month's rate. */
+/** Cost of moving a guest to another hotel: Low, Usual or High, each a number
+    of times the month's rate that the hotel sets in Settings. */
 export function WalkCost({
-  multiple,
+  level,
+  times,
   onChange,
   rate,
 }: {
-  multiple: number;
-  onChange: (m: number) => void;
+  level: WalkLevel;
+  times: WalkTimes;
+  onChange: (l: WalkLevel) => void;
   rate: number | null;
 }) {
-  const euros = rate != null ? multiple * rate : null;
+  const multiple = times[WALK_LEVELS.findIndex((l) => l.value === level)];
   return (
     <Field
       label="Cost of moving a guest to another hotel"
       hint={
-        euros != null
-          ? `About ${formatEuro(euros)} per guest: the room there, transport and goodwill.`
-          : "The room there, transport and goodwill."
+        <>
+          {rate != null ? `About ${formatEuro(multiple * rate)} per guest: ` : ""}
+          {rate != null ? "the room there, transport and goodwill." : "The room there, transport and goodwill."}{" "}
+          <Link href="/settings#costs" className="font-medium text-primary-ink hover:underline">Change the numbers</Link>
+        </>
       }
     >
-      <Segmented ariaLabel="Cost of moving a guest" options={PRESETS} value={multiple} onChange={onChange} />
+      <Segmented ariaLabel="Cost of moving a guest" options={WALK_LEVELS} value={level} onChange={onChange} />
     </Field>
   );
 }

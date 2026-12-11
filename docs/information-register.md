@@ -57,11 +57,14 @@ The three levels (a little, as usual, a lot) as "a 10% higher rate sells about N
 ### Booking limits
 | Shown | Decision / purpose | Basis | Strength |
 |---|---|---|---|
-| Month, cost of moving a guest (Low/Usual/High), servicing cost | Set the booking limit | Overbooking practice: walk cost and no-show | Cost levels are assumptions, stated |
-| Bookings to take at most each night | The limit to apply | Overbooking limit from cancellations | Model result |
-| Nights that filled last year | Whether the limit matters in that month | Overbooking only bites on full nights | Actual |
-| Extra revenue, nights and guests moved, cost, "if the hotel fills" | What the limit earns and costs | Same | Upper bound; note shown for months with few full nights |
-| Warning: guests arriving more often than a year ago | Lower the limit when show-up rises | Show-up drift | Last three months vs same months a year earlier |
+| Month; cost of moving a guest (Low / Usual / High, euros per guest shown, link to change the numbers); servicing cost of a room (optional) | Set the booking limit | Overbooking practice: walk cost and no-show | Cost levels are assumptions the hotel sets in Settings |
+| Bookings to take at most each night, and the share of bookings held a week ahead that arrive | The limit to apply and why it is that many | Overbooking limit from cancellations | Estimate from past arrivals |
+| Suggestion box: full nights last year, how often a guest has to be moved and at what cost, what the limit is worth over those nights; next step (hand the limit over and check nearly full nights, or the rate first when few nights fill, or the rate/groups when none) | Say whether the limit matters this month | Overbooking only bites on nights that fill | Actual full nights, estimate of the rest |
+| If the month fills like last year: extra revenue (with the figure per full night), nights and guests moved, cost | What the limit earns and costs | Per-night result times the nights that filled | Estimate |
+| Warning: guests arriving more often than a year ago | Lower the limit when arrivals rise | Show-up drift | Last three months vs same months a year earlier |
+
+### Settings: moving a guest
+What Low, Usual and High mean as times the night's average rate (default 1.25, 1.5, 2); kept in the browser; Booking limits and Coming nights offer them as the choice.
 
 ### Group quote
 | Shown | Decision / purpose | Basis | Strength |
