@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CalendarRange } from "lucide-react";
-import { fetchArrivalsCheck, runM4 } from "@/lib/api";
-import type { ArrivalsCheck, Hotel, M4Params, M4Result } from "@/lib/types";
+import { fetchArrivalsCheck, fetchOverview, runM4 } from "@/lib/api";
+import type { ArrivalsCheck, Hotel, M4Params, M4Result, MonthAhead } from "@/lib/types";
 import { formatEuro, formatNumber } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { AdornedInput } from "@/components/adorned-input";
@@ -38,6 +38,21 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
   const key = JSON.stringify(params);
   const requestId = useRef(0);
   const [check, setCheck] = useState<ArrivalsCheck | null>(null);
+  const [months, setMonths] = useState<MonthAhead[]>([]);
+
+  /* How many nights of each month filled up last year: the limit only
+     matters on those nights. */
+  useEffect(() => {
+    if (!hydrated) return;
+    let live = true;
+    fetchOverview(hotel)
+      .then((o) => live && setMonths(o.months_ahead))
+      .catch(() => live && setMonths([]));
+    return () => {
+      live = false;
+    };
+  }, [hydrated, hotel]);
+  const filled = months.find((m) => Number(m.month.slice(5, 7)) === month);
 
   /* Are guests arriving more often lately than in the years the limit is
      drawn from? If so, the limit is too high and the hotel risks moving
@@ -128,14 +143,23 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
           {me ? (
             <Facts
               dim={running}
-              title={`What it means over ${monthLabel}`}
+              title={`What it means over ${monthLabel}, if the hotel fills`}
               rows={[
+                ...(filled
+                  ? [{ label: `Nights that filled up in ${Number(filled.month.slice(0, 4)) - 1}`, hint: "the limit only matters on these nights", value: `${filled.full_nights_last_year} of ${filled.days}`, tone: (filled.full_nights_last_year < 10 ? "warn" : "neutral") as "warn" | "neutral" }]
+                  : []),
                 { label: "Extra revenue", hint: "against taking only as many bookings as rooms, after the cost of moving guests", value: `+${formatEuro(me.extra_revenue)}`, tone: "good" },
                 { label: "Nights when a guest has to be moved", value: `about ${formatNumber(me.walk_nights, 0)} of ${me.days}` },
                 { label: "Guests moved to another hotel", value: `about ${formatNumber(me.walked_guests, 0)}` },
                 { label: "Cost of moving them", hint: "already taken off the extra revenue", value: formatEuro(me.walk_fees) },
               ]}
             />
+          ) : null}
+          {filled && filled.full_nights_last_year < 10 ? (
+            <Tip icon={<AlertTriangle className="size-4" aria-hidden="true" />}>
+              Only <b>{filled.full_nights_last_year} of {filled.days}</b> nights filled up in {monthLabel.split(" ")[0]} last year, so this limit will rarely apply.
+              The figures above are what you would gain if every night filled; expect much less.
+            </Tip>
           ) : null}
           <Tip icon={<CalendarRange className="size-4" aria-hidden="true" />}>
             On peak nights (events, holidays) check the night on its own in <b>Coming nights</b>.
