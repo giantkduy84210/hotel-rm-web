@@ -68,7 +68,7 @@ export function WalkCostField({
               }
             />
             <TooltipContent side="top" className="max-w-[260px] text-xs normal-case leading-relaxed">
-              Compensation and goodwill per walked guest. Enter it as a multiple of the month&apos;s average rate (default 1.5×) or straight in euros.
+              Moving a guest to another hotel: the room there, transport and goodwill. The default, 1.5 times the month&apos;s average rate, is our own assumption (no published figure exists); change it to your hotel&apos;s real cost.
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>

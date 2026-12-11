@@ -332,6 +332,17 @@ export interface M4Result {
   kept: number;
   capacity: number;
   adr: number;
+  /** Cost of servicing a sold room per night (0 = not entered). */
+  service_cost: number;
+  /** The month in hotel terms, every night taken up to the limit, compared
+   *  with taking exactly as many bookings as rooms. */
+  month_effect: {
+    days: number;
+    extra_revenue: number;
+    walk_nights: number;
+    walked_guests: number;
+    walk_fees: number;
+  };
   walk_cost: number;
   critical_ratio: number;
   B_star: number;
@@ -361,6 +372,7 @@ export interface M4Params {
   cutoff?: number;
   showup_override?: number;
   walk_cost_multiple?: number;
+  service_cost?: number;
 }
 
 export interface M5TornadoRow {
@@ -383,6 +395,20 @@ export interface M5Sensitivity {
   target: M5SensitivityPoint[];
 }
 
+export interface M5Scenario {
+  key: "little" | "normal" | "strong";
+  label: string;
+  elasticity: number;
+  reachable: boolean;
+  required_adr?: number;
+  adr_increase_pct?: number;
+  occupancy?: number;
+  /** The rise is well above any yearly rise the month has seen. */
+  beyond_history?: boolean;
+  reason?: string;
+  message?: string;
+}
+
 /* M5 answers in two shapes: the goal-seeking solution when the target is
    reachable, and a structured reason (plain-language message) when no root
    is bracketed — the interface keeps the previous result in that case. */
@@ -395,6 +421,17 @@ interface M5Common {
   baseline: { occ_0: number; ADR_0: number; RevPAR_0: number };
   target_revpar: number;
   target_uplift: number;
+  baseline_basis: "last_year" | "pooled";
+  /** The year the baseline month comes from (null when pooled). */
+  baseline_year: number | null;
+  /** The answer for each of the three guest price-sensitivity levels. */
+  scenarios: M5Scenario[];
+  reality_check: {
+    highest_adr: number;
+    highest_year: number;
+    largest_yearly_rise_pct: number | null;
+    yearly_rises_pct: number[];
+  };
   /** The KPI fact_scenario_run logs (the required ADR; null when the
    *  target is unreachable). */
   headline_kpi: number | null;
@@ -424,6 +461,7 @@ export interface M5Params {
   month: number;
   elasticity?: number;
   target_uplift?: number;
+  baseline?: "last_year" | "pooled";
 }
 
 export interface BacktestMetric {

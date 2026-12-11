@@ -16,7 +16,6 @@ import type {
 import {
   formatEuro,
   formatNumber,
-  formatPercent,
 } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
@@ -144,19 +143,19 @@ function ArrivalNightCard({ hotel }: { hotel: string }) {
               </YourAnswer>
               <StatGrid cols={3}>
                 <StatCard
-                  label="Chance of a walk"
-                  value={formatPercent(result.p_walk_at_least_one * 100, 1)}
-                  sub="at least one guest"
+                  label="Nights a guest must be moved"
+                  value={`about ${Math.max(0, Math.round(result.p_walk_at_least_one * 10))} in 10`}
+                  sub="of nights booked up to this limit"
                 />
                 <StatCard
-                  label="Walks expected"
-                  value={formatNumber(walks, 2)}
-                  sub={walks === 1 ? "guest per night" : "guests per night"}
+                  label="Guests to move"
+                  value={`about ${Math.max(0, Math.round(walks * 10))} per 10 nights`}
+                  sub="when every night is booked to the limit"
                 />
                 <StatCard
-                  label="Cost per walk"
+                  label="Cost per moved guest"
                   value={formatEuro(result.walk_cost, { decimals: 2 })}
-                  sub="compensation and goodwill"
+                  sub="room elsewhere, transport, goodwill"
                 />
               </StatGrid>
             </div>
