@@ -7,6 +7,7 @@ import type { Hotel, M1Params, M1Result } from "@/lib/types";
 import { formatDate, formatNumber } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useNightLevels } from "@/hooks/use-night-levels";
+import { NightLevelsLink } from "@/components/night-levels-setting";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
@@ -250,6 +251,7 @@ export default function ForecastPage() {
           {running ? (
             <StatGridSkeleton cells={3} />
           ) : result && stats ? (
+            <>
             <StatGrid cols={3}>
               <StatCard
                 label="Nights nearly full"
@@ -275,6 +277,8 @@ export default function ForecastPage() {
                 sub={formatDate(stats.peakDate)}
               />
             </StatGrid>
+            <NightLevelsLink />
+            </>
           ) : null}
 
           <Card>

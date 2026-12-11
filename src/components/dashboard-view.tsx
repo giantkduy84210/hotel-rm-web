@@ -9,7 +9,7 @@ import type { MonthAhead, MonthKpi, OverviewData, SavedDecision } from "@/lib/ty
 import { formatEuro } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { levelOf, useNightLevels, type Level, type NightLevels } from "@/hooks/use-night-levels";
-import { NightLevelsSetting } from "@/components/night-levels-setting";
+import { NightLevelsLink } from "@/components/night-levels-setting";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
@@ -244,7 +244,7 @@ export function DashboardView() {
                   <QuickLink href="/nights" icon={<CalendarDays className="size-4" />}>Coming nights</QuickLink>
                   <QuickLink href={`/booking-limits?month=${limitMonth}`} icon={<BedDouble className="size-4" />}>Booking limits</QuickLink>
                 </div>
-                <NightLevelsSetting />
+                <NightLevelsLink />
               </div>
               <NightsCalendar strip={strip} capacity={data.coming.capacity} levels={levels} />
             </CardContent>

@@ -63,9 +63,13 @@ export const ROLE_MENU: Record<Role, NavItem[]> = {
   fo: [{ href: "/nights", label: "Coming nights", icon: CalendarRange }],
 };
 
+/** Screens every role that reads full and quiet nights may open besides its menu. */
+const EXTRA: Record<Role, string[]> = { rm: ["/settings"], res: [], fo: ["/settings"] };
+
 export const homeOf = (role: Role) => ROLE_MENU[role][0].href;
 
 export function canOpen(role: Role, pathname: string): boolean {
+  if (EXTRA[role].includes(pathname)) return true;
   return ROLE_MENU[role].some((i) =>
     i.href === "/" ? pathname === "/" : pathname === i.href || pathname.startsWith(`${i.href}/`),
   );

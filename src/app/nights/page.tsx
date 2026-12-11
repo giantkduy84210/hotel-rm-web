@@ -7,7 +7,7 @@ import { formatNumber } from "@/lib/format";
 import { useAnalytic } from "@/hooks/use-analytic";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { levelOf, useNightLevels } from "@/hooks/use-night-levels";
-import { NightLevelsSetting } from "@/components/night-levels-setting";
+import { NightLevelsLink } from "@/components/night-levels-setting";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
 import { ArrivalNightCard } from "@/components/what-if/arrival-night";
@@ -102,7 +102,7 @@ export default function ComingNightsPage() {
             )}
           </CardContent>
           <div className="border-t px-4 py-3">
-              <NightLevelsSetting />
+              <NightLevelsLink />
             </div>
         </Card>
 

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { BedDouble, Building2, CalendarDays, LogOut, Menu, Moon, Sun, TreePalm, X } from "lucide-react";
+import { BedDouble, Building2, CalendarDays, LogOut, Menu, Moon, Settings, Sun, TreePalm, X } from "lucide-react";
 import { fetchHotels } from "@/lib/api";
 import type { Hotel } from "@/lib/types";
 import { TODAY } from "@/lib/today";
@@ -142,6 +142,16 @@ function UserMenu() {
             <p className="text-[13px] font-medium text-foreground">{account.name}</p>
             <p className="text-[11px] text-muted-foreground">{ROLE_TITLE[account.role]}</p>
           </div>
+          {account.role !== "res" ? (
+            <Link
+              href="/settings"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-foreground hover:bg-muted"
+            >
+              <Settings className="size-4" aria-hidden="true" /> Settings
+            </Link>
+          ) : null}
           <button
             type="button"
             role="menuitem"
