@@ -19,7 +19,7 @@ export default function LoginPage() {
     e.preventDefault();
     const account = signIn(username, password);
     if (!account) {
-      setError("Wrong username or password.");
+      setError("Wrong email or password.");
       return;
     }
     router.replace(homeOf(account.role));
@@ -40,10 +40,12 @@ export default function LoginPage() {
 
         <form onSubmit={submit} className="space-y-4 rounded-2xl border bg-card p-6 shadow-sm">
           <div className="space-y-1.5">
-            <Label htmlFor="username">Username</Label>
+            <Label htmlFor="username">Email</Label>
             <Input
               id="username"
-              autoComplete="username"
+              type="email"
+              autoComplete="email"
+              placeholder="name@role.com"
               autoFocus
               value={username}
               onChange={(e) => {

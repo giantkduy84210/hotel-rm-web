@@ -5,7 +5,7 @@
   "task": "A group asks for 25 rooms for 3 nights from 12 October 2017 and offers EUR 70. What is the lowest rate to quote, and how many rooms can it have at EUR 70?",
   "finished": true,
   "steps": 8,
-  "seconds": 5.7,
+  "seconds": 5.6,
   "answer_matches": true,
   "missing": [],
   "reference": {
@@ -54,7 +54,7 @@
   "task": "We want revenue per room in October 2017 to be 15% above October last year. What average rate does that take?",
   "finished": true,
   "steps": 6,
-  "seconds": 8.1,
+  "seconds": 8.3,
   "answer_matches": true,
   "missing": [],
   "reference": {
@@ -72,7 +72,7 @@
   "task": "For the night of 7 September 2017: when do we stop taking bookings?",
   "finished": true,
   "steps": 4,
-  "seconds": 5.4,
+  "seconds": 5.5,
   "answer_matches": true,
   "missing": [],
   "reference": {

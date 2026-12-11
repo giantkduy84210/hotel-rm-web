@@ -89,7 +89,7 @@ TASKS = [
 ]
 
 
-ACCOUNTS = {"rm": ("linh", "linh123"), "res": ("minh", "minh123"), "fo": ("an", "an123")}
+ACCOUNTS = {"rm": ("linh@rm.com", "linh123"), "res": ("minh@reservations.com", "minh123"), "fo": ("an@frontoffice.com", "an123")}
 
 
 def start(page, role: str, menu: str | None = None) -> Session:

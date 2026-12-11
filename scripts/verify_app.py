@@ -41,7 +41,7 @@ API = os.environ.get("API_BASE", "http://localhost:8000")
 WEB = os.environ.get("WEB_BASE", "http://localhost:3000")
 
 ROUTES = ["/", "/forecast", "/olap", "/pricing", "/booking-limits", "/group-quote", "/groups-week"]
-ACCOUNTS = {"rm": ("linh", "linh123"), "res": ("minh", "minh123"), "fo": ("an", "an123")}
+ACCOUNTS = {"rm": ("linh@rm.com", "linh123"), "res": ("minh@reservations.com", "minh123"), "fo": ("an@frontoffice.com", "an123")}
 MENUS = {
     "rm": ["Overview", "Forecast", "Rate for a month", "Booking limits", "Group quote",
            "Groups this week", "Coming nights", "Reports"],
@@ -224,7 +224,7 @@ def verify_web(api_refs: dict) -> None:
         # -- signed out: every page sends you to sign-in ---------------------
         page.goto(WEB + "/pricing", wait_until="domcontentloaded")
         page.wait_for_url("**/login", timeout=30_000)
-        page.fill("#username", "linh")
+        page.fill("#username", "linh@rm.com")
         page.fill("#password", "nope")
         page.get_by_role("button", name="Sign in").click()
         page.wait_for_selector("[role=alert]")

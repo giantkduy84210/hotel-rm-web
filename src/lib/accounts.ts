@@ -24,9 +24,9 @@ export interface Account {
 }
 
 export const ACCOUNTS: Account[] = [
-  { username: "linh", password: "linh123", name: "Linh Tran", role: "rm" },
-  { username: "minh", password: "minh123", name: "Minh Le", role: "res" },
-  { username: "an", password: "an123", name: "An Nguyen", role: "fo" },
+  { username: "linh@rm.com", password: "linh123", name: "Linh Tran", role: "rm" },
+  { username: "minh@reservations.com", password: "minh123", name: "Minh Le", role: "res" },
+  { username: "an@frontoffice.com", password: "an123", name: "An Nguyen", role: "fo" },
 ];
 
 export const ROLE_TITLE: Record<Role, string> = {
