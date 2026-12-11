@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type Role = "rm" | "res" | "fo";
+export type Role = "rm" | "dr";
 
 export interface Account {
   username: string;
@@ -23,20 +23,18 @@ export interface Account {
   name: string;
   role: Role;
   /** The properties this person works at. A revenue manager often covers a
-      cluster of hotels; reservations and the front office belong to one. */
+      cluster of hotels; the director of rooms belongs to one. */
   hotels: string[];
 }
 
 export const ACCOUNTS: Account[] = [
   { username: "linh@rm.com", password: "linh123", name: "Linh Tran", role: "rm", hotels: ["H1", "H2"] },
-  { username: "minh@reservations.com", password: "minh123", name: "Minh Le", role: "res", hotels: ["H1"] },
-  { username: "an@frontoffice.com", password: "an123", name: "An Nguyen", role: "fo", hotels: ["H1"] },
+  { username: "hoa@rooms.com", password: "hoa123", name: "Hoa Pham", role: "dr", hotels: ["H1"] },
 ];
 
 export const ROLE_TITLE: Record<Role, string> = {
   rm: "Revenue manager",
-  res: "Reservations",
-  fo: "Front office",
+  dr: "Director of rooms",
 };
 
 export interface NavItem {
@@ -57,19 +55,19 @@ export const ROLE_MENU: Record<Role, NavItem[]> = {
     { href: "/nights", label: "Coming nights", icon: CalendarRange },
     { href: "/olap", label: "Reports", icon: BarChart3 },
   ],
-  res: [
+  dr: [
     { href: "/group-quote", label: "Group quote", icon: UsersRound },
     { href: "/groups-week", label: "Groups this week", icon: Users },
+    { href: "/nights", label: "Coming nights", icon: CalendarRange },
   ],
-  fo: [{ href: "/nights", label: "Coming nights", icon: CalendarRange }],
 };
 
-/** Settings sits at the foot of the left menu, for the roles that read full and quiet nights. */
+/** Settings sits at the foot of the left menu. */
 export const SETTINGS_ITEM: NavItem = { href: "/settings", label: "Settings", icon: Settings };
-export const hasSettings = (role: Role) => role !== "res";
+export const hasSettings = (role: Role) => role in ROLE_MENU;
 
-/** Screens every role that reads full and quiet nights may open besides its menu. */
-const EXTRA: Record<Role, string[]> = { rm: ["/settings"], res: [], fo: ["/settings"] };
+/** Screens every role may open besides its menu. */
+const EXTRA: Record<Role, string[]> = { rm: ["/settings"], dr: ["/settings"] };
 
 export const homeOf = (role: Role) => ROLE_MENU[role][0].href;
 

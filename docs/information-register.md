@@ -87,7 +87,7 @@ What Low, Usual and High mean as times the night's average rate (default 1.25, 1
 | Do not quote a night below (value of one room each night) | Do not sell individual rooms cheaper on those nights | Bid price of a room-night | Model result |
 
 ### Coming nights
-See the front office below.
+See Director of rooms below.
 
 ### Reports
 | Shown | Decision / purpose | Basis | Strength |
@@ -97,10 +97,17 @@ See the front office below.
 | Chart with the total of what is shown beside its title; revenue per room explained when a segment or room type is chosen (it is that part's share) | See the shape of the period | Revenue divided by all the hotel's rooms | Actual |
 | Figures table with "Against a year ago" for days and months (not for quarters or years, where the first and last periods are partial) | Exact numbers and the change on last year | Same | Actual |
 
-## Reservations
-Group quote and Groups this week, as above, for the one property the person works at.
+## Director of rooms
+One account (Hoa Pham, `hoa@rooms.com`) with Group quote, Groups this week, Coming nights and Settings, for the one property the person works at. The revenue manager has all eight screens and both properties.
 
-## Front office
+**Why one role for reservations and the front office.** In hotel organisation texts the rooms division covers the front office and reservations; the director of rooms (also called rooms division manager) runs the division, and the front office manager and the reservations manager answer to that post, whose title varies by hotel (OpenTextBC, *Introduction to Tourism*, ch. 3; OpenWA, *Introduction to Hospitality*, 5.2). Job descriptions for the post add that it works with revenue management on rate strategy, inventory and group displacement (Zippia, "what a rooms director does": a job-description summary, weak evidence). The project's own domain report found "operations director" imprecise and kept reservations and front office apart; this role replaces both on one rule: the person who owns the rooms division answers the group requests and watches the coming nights. The screens are the same ones the revenue manager has: the app does not give this person anything the data cannot support.
+
+**What this role would have in a real hotel and the app does not.** Arrivals, in-house and overbooked nights for today (Cloudbeds, *PMS Daily Operations Guide*); block pickup, cut-off dates and rooming lists (Oracle Opera, *Group Pickup* and *Blocks by Cutoff Date* reports). The extract holds past bookings only: no bookings on the books for future nights, no contracted blocks, no rooming lists. None of this is shown, so no figure is invented; it needs the hotel's own property management system.
+
+### Group quote, Groups this week
+As above. The person who answers a group request needs the floor rate, the rooms worth giving and the week's allocation; reservations create and hold the block, sales negotiate, and the revenue manager supplies the floor (Cloudbeds group-rate guide, as read in the project's domain report, not opened again; Noone and Hultberg 2011, abstract only: sales and revenue management share rate setting, group acceptance and forecasting).
+
+### Coming nights
 | Shown | Decision / purpose | Basis | Strength |
 |---|---|---|---|
 | Suggestion box: how many of the next 14 nights are expected to be full and the busiest, the limit for tomorrow and for the farthest night; button to show the busiest | What to watch each morning | Daily sell limit; walk arrangements with nearby hotels | Read from the figures |
@@ -108,3 +115,8 @@ Group quote and Groups this week, as above, for the one property the person work
 | Night detail: expected rooms, "close sales when the bookings in your reservation system reach N" | Compare with the bookings on the books | The app has no live booking count | Stated |
 | Nights when a guest has to be moved (in 10); usually how many | Prepare rooms elsewhere | Walk risk | Model result |
 | Cost per moved guest (the Usual level set by the revenue manager in Settings) | Cost of a walk | Walk cost practice | Assumption, stated |
+
+Source basis: the front office checks arrivals and overbooked nights at the start of each day (Cloudbeds), and when a night is oversold the front office manager sets who is moved first, usually the lowest-rate individual guest and not groups or loyalty members (a shift checklist, `manifest.ly`: commercial, weak evidence). The app shows the limit and how often a guest has to be moved; it does not rank guests, since it holds no list of them.
+
+### Settings
+Full and quiet lines (shared with the revenue manager); the revenue manager alone sets the price reaction and the cost of moving a guest.

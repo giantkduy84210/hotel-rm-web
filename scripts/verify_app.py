@@ -41,14 +41,13 @@ API = os.environ.get("API_BASE", "http://localhost:8000")
 WEB = os.environ.get("WEB_BASE", "http://localhost:3000")
 
 ROUTES = ["/", "/forecast", "/olap", "/pricing", "/booking-limits", "/group-quote", "/groups-week"]
-ACCOUNTS = {"rm": ("linh@rm.com", "linh123"), "res": ("minh@reservations.com", "minh123"), "fo": ("an@frontoffice.com", "an123")}
+ACCOUNTS = {"rm": ("linh@rm.com", "linh123"), "dr": ("hoa@rooms.com", "hoa123")}
 MENUS = {
     "rm": ["Overview", "Forecast", "Rate for a month", "Booking limits", "Group quote",
            "Groups this week", "Coming nights", "Reports", "Settings"],
-    "res": ["Group quote", "Groups this week"],
-    "fo": ["Coming nights", "Settings"],
+    "dr": ["Group quote", "Groups this week", "Coming nights", "Settings"],
 }
-HOMES = {"rm": "/", "res": "/group-quote", "fo": "/nights"}
+HOMES = {"rm": "/", "dr": "/group-quote"}
 
 
 def sign_in(page, role: str) -> None:
@@ -329,7 +328,7 @@ def verify_web(api_refs: dict) -> None:
         check("no forbidden words on main screens (EV4)", not hits, "; ".join(hits[:6]))
 
         # -- each person gets their own menu and home; other pages are closed
-        for role in ("res", "fo", "rm"):
+        for role in ("dr", "rm"):
             sign_in(page, role)
             page.wait_for_url(WEB + HOMES[role], timeout=30_000)
             page.wait_for_timeout(800)
@@ -342,10 +341,11 @@ def verify_web(api_refs: dict) -> None:
                 page.wait_for_url(WEB + HOMES[role], timeout=30_000)
                 ok = ok and page.url.rstrip("/") == (WEB + HOMES[role]).rstrip("/")
             check(f"{role}: own home, own menu, other pages closed", ok, f"menu={menu} url={page.url}")
-        sign_in(page, "fo")
+        sign_in(page, "dr")
+        page.goto(WEB + "/nights", wait_until="domcontentloaded")
         page.wait_for_selector("text=Stop taking bookings at", timeout=120_000)
-        fo_hits = forbidden_hits(page, [("/nights", "text=Stop taking bookings at")])
-        check("front office screen has no forbidden words", not fo_hits, "; ".join(fo_hits[:6]))
+        dr_hits = forbidden_hits(page, [("/nights", "text=Stop taking bookings at")])
+        check("director of rooms: Coming nights has no forbidden words", not dr_hits, "; ".join(dr_hits[:6]))
 
         browser.close()
 

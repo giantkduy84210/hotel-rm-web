@@ -53,7 +53,7 @@ class Session:
 
 TASKS = [
     {
-        "id": "T1", "role": "res",
+        "id": "T1", "role": "dr",
         "words": "A group asks for 25 rooms for 3 nights from 12 October 2017 and offers "
                  "EUR 70. What is the lowest rate to quote, and how many rooms can it have at EUR 70?",
         "params": {"hotel": "H1", "arrival_date": "2017-10-12", "nights": 3, "rooms": 25, "rate": 70},
@@ -82,14 +82,14 @@ TASKS = [
         "params": {"hotel": "H1", "month": 10, "year": 2017, "target_uplift": 0.15},
     },
     {
-        "id": "T5", "role": "fo",
+        "id": "T5", "role": "dr",
         "words": "For the night of 7 September 2017: when do we stop taking bookings?",
         "params": {"hotel": "H1", "month": 9, "cutoff": 7, "walk_cost_multiple": 1.5},
     },
 ]
 
 
-ACCOUNTS = {"rm": ("linh@rm.com", "linh123"), "res": ("minh@reservations.com", "minh123"), "fo": ("an@frontoffice.com", "an123")}
+ACCOUNTS = {"rm": ("linh@rm.com", "linh123"), "dr": ("hoa@rooms.com", "hoa123")}
 
 
 def start(page, role: str, menu: str | None = None) -> Session:
@@ -203,7 +203,7 @@ def t4(page, task):
 
 def t5(page, task):
     ref = api_run("M4", task["params"])
-    s = start(page, task["role"])
+    s = start(page, task["role"], "Coming nights")
     page.wait_for_selector("text=Thu 7 Sept", timeout=60_000)
     s.click(page.get_by_role("button", name="Thu 7 Sept"))
     page.wait_for_timeout(2500)

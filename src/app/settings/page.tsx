@@ -17,7 +17,7 @@ const SECTIONS: { id: string; title: string; about: string; body: ReactNode; rol
     title: "Full and quiet nights",
     about: "A night counts as full or quiet by the share of the rooms expected to be sold. Overview, Forecast and Coming nights all follow this.",
     body: <NightLevelsForm />,
-    roles: ["rm", "fo"],
+    roles: ["rm", "dr"],
   },
   {
     id: "price",
