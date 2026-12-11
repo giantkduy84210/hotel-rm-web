@@ -44,9 +44,9 @@ ROUTES = ["/", "/forecast", "/olap", "/pricing", "/booking-limits", "/group-quot
 ACCOUNTS = {"rm": ("linh@rm.com", "linh123"), "res": ("minh@reservations.com", "minh123"), "fo": ("an@frontoffice.com", "an123")}
 MENUS = {
     "rm": ["Overview", "Forecast", "Rate for a month", "Booking limits", "Group quote",
-           "Groups this week", "Coming nights", "Reports"],
+           "Groups this week", "Coming nights", "Reports", "Settings"],
     "res": ["Group quote", "Groups this week"],
-    "fo": [],
+    "fo": ["Coming nights", "Settings"],
 }
 HOMES = {"rm": "/", "res": "/group-quote", "fo": "/nights"}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { homeOf } from "@/lib/accounts";
@@ -7,6 +8,17 @@ import { useSession } from "@/hooks/use-role";
 import { PageHeader } from "@/components/page-header";
 import { NightLevelsForm } from "@/components/night-levels-setting";
 import { Card, CardContent } from "@/components/ui/card";
+
+/** Each group of settings is one entry here: a title, a line on what it
+    changes, and the form. A new setting is one more entry. */
+const SECTIONS: { id: string; title: string; about: string; body: ReactNode }[] = [
+  {
+    id: "nights",
+    title: "Full and quiet nights",
+    about: "A night counts as full or quiet by the share of the rooms expected to be sold. Overview, Forecast and Coming nights all follow this.",
+    body: <NightLevelsForm />,
+  },
+];
 
 export default function SettingsPage() {
   const { account } = useSession();
@@ -18,19 +30,26 @@ export default function SettingsPage() {
         </Link>
       ) : null}
       <PageHeader title="Settings" subtitle="How this app reads your hotel. Saved for you, on this computer." />
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-[16px] font-semibold text-foreground">Full and quiet nights</h2>
-          <p className="text-[13px] text-muted-foreground">
-            A night counts as full or quiet by the share of the rooms expected to be sold. Overview, Forecast and Coming nights all follow this.
-          </p>
-        </div>
-        <Card>
-          <CardContent className="py-5">
-            <NightLevelsForm />
-          </CardContent>
-        </Card>
-      </section>
+      {SECTIONS.length > 2 ? (
+        <nav aria-label="Settings sections" className="flex flex-wrap gap-2">
+          {SECTIONS.map((s) => (
+            <a key={s.id} href={`#${s.id}`} className="rounded-lg border px-3 py-1.5 text-[13px] font-medium text-foreground hover:border-primary hover:text-primary-ink">
+              {s.title}
+            </a>
+          ))}
+        </nav>
+      ) : null}
+      {SECTIONS.map((s) => (
+        <section key={s.id} id={s.id} className="scroll-mt-20 space-y-3">
+          <div>
+            <h2 className="text-[16px] font-semibold text-foreground">{s.title}</h2>
+            <p className="text-[13px] text-muted-foreground">{s.about}</p>
+          </div>
+          <Card>
+            <CardContent className="py-5">{s.body}</CardContent>
+          </Card>
+        </section>
+      ))}
     </div>
   );
 }
