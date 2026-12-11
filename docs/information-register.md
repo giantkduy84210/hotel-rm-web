@@ -46,10 +46,10 @@ Every piece of information on a screen, the decision it supports and why it is t
 |---|---|---|---|
 | Month, and the goal as a rise on last year (empty at first), with what it comes to in euros per room | Set the month's rate from a revenue-per-room goal | Budget and RevPAR target (year/season rhythm) | Goal entered by the person |
 | Average rate to set, with a label "In line with the past" / "More than before" | The rate and whether the goal is realistic | Goal seeking against the highest rate on record and the biggest yearly rise | Model result under the stated guest reaction |
-| Line "worked out as if a 10% higher rate sells about N% fewer rooms", link to Settings | Shows the assumption behind the answer | The data cannot measure how guests react | Assumption, stated |
+| Choice "how much do your guests watch prices" (A little, As usual, A lot), starting from the level set in Settings, with "a 10% higher rate sells about N% fewer rooms" and a link to change the numbers | Shows the assumption behind the answer | The data cannot measure how guests react | Assumption, stated |
 | Suggestion box: the rate against last year's and the biggest rise on record, the rooms that would sell against last year, what that means, then set the rate and check bookings to take, or try a lower goal, or lower the goal when no rate reaches it | Turn the answer into a next step | Rate against rooms-sold trade-off | Read from the figures |
 | Last year and now: last year's rate (marked "the highest on record" when it is), highest rate in the month if another year, biggest rise from one year to the next | Reality check of the goal | Historical rates | Actual |
-| If guests react differently: the other two levels with rooms lost per 10% rise and whether the rate is more than before; choosing one makes it the answer; a line saying why a more price-aware market needs a higher rate | See how much the answer depends on the guess | Sensitivity of the answer | Assumption |
+| If guests react differently: the other two levels with rooms lost per 10% rise and whether the rate is more than before; comparison only; a line saying why a more price-aware market needs a higher rate | See how much the answer depends on the guess | Sensitivity of the answer | Assumption |
 
 ### Settings: guests and price
 The three levels (a little, as usual, a lot) as "a 10% higher rate sells about N% fewer rooms", default 3, 5 and 7%, and which one answers; kept in the browser; sent to the model as its own three levels only when the hotel changed them.

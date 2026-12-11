@@ -12,7 +12,7 @@ import { NextStep, type Next } from "@/components/next-step";
 import { AdornedInput } from "@/components/adorned-input";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
-import { Answer, Facts, Field, MonthPicker, PLAN_MONTHS, TaskLayout, Waiting } from "@/components/decision/kit";
+import { Answer, Facts, Field, MonthPicker, PLAN_MONTHS, Segmented, TaskLayout, Waiting } from "@/components/decision/kit";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Reaction = M5Scenario["key"];
@@ -107,6 +107,17 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
           className="[&_input]:h-11 [&_input]:text-base [&_input]:font-semibold"
         />
       </Field>
+      <Field
+        label="How much do your guests watch prices?"
+        hint={
+          <>
+            A 10% higher rate sells about {lossOf(reaction)}% fewer rooms.{" "}
+            <Link href="/settings#price" className="font-medium text-primary-ink hover:underline">Change the numbers</Link>
+          </>
+        }
+      >
+        <Segmented ariaLabel="How much guests watch prices" options={LEVELS} value={reaction} onChange={setPicked} />
+      </Field>
       {error ? <ErrorNote message={error} /> : null}
     </>
   );
@@ -154,10 +165,6 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
         {reached ? (
           <>
             Earns <b className="text-foreground">{formatEuro(result.target_revpar, { decimals: 2 })} per room</b>, {signed(uplift)} on {monthOnly} {baseYear}.
-            <span className="mt-1 block text-[13px] text-muted-foreground">
-              Worked out as if a 10% higher rate sells about {lossOf(reaction)}% fewer rooms.{" "}
-              <Link href="/settings#price" className="font-medium text-primary-ink hover:underline">Change in Settings</Link>
-            </span>
             <SaveDecision
               className="mt-4"
               hotel={hotel}
@@ -201,11 +208,10 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
               hint: `${lossOf(o.key)}% fewer rooms for a 10% rise${o.reachable && o.beyond_history ? " · more than before" : ""}`,
               value: o.reachable && o.required_adr != null ? formatEuro(o.required_adr, { decimals: 2 }) : "not reachable",
               tone: (o.reachable ? (o.beyond_history ? "warn" : undefined) : "bad") as "warn" | "bad" | undefined,
-              onClick: () => setPicked(o.key),
             }))}
           />
           <p className="px-1 text-[13px] text-muted-foreground">
-            The more guests watch prices, the more rooms a higher rate loses, so the rate has to go higher to earn the same per room. Choose a row to see it as the answer.
+            The more guests watch prices, the more rooms a higher rate loses, so the rate has to go higher to earn the same per room.
           </p>
         </div>
       ) : null}
