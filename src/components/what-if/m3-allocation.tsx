@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Scale, Trash2 } from "lucide-react";
-import { MiniStepper } from "@/components/what-if/fields";
+import { Scale, Trash2, X } from "lucide-react";
+import { NextStep, type Next } from "@/components/next-step";
 import { cn } from "cn";
 import { FIRST_PLAN_DAY } from "@/lib/today";
-import { fetchM3Context, fetchRequests, runM3 } from "@/lib/api";
+import { deleteRequest, fetchM3Context, fetchRequests, runM3 } from "@/lib/api";
 import { SaveDecision } from "@/components/decision/save-decision";
 import type { GroupRequest, M3Context, M3Offer, M3Params, M3Result } from "@/lib/types";
 import { formatEuro, formatDateShort, formatNumber, isoToDate } from "@/lib/format";
@@ -24,10 +24,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 const FIRST_ARRIVAL = FIRST_PLAN_DAY;
 const LAST_ARRIVAL = "2017-12-29";
+const MAX_NIGHTS = 14;
 
-/** A row on screen: the offer sent to the comparison, plus the name and the
-    kept request it came from (both stay on this screen). */
-type Row = M3Offer & { name?: string; request_id?: number };
+/** A row on screen, as typed: numbers stay text until they are complete.
+    `name` and `request_id` come from a request kept in Group quote. */
+interface Row {
+  arrival: string;
+  nights: string;
+  rooms: string;
+  room_type: string;
+  rate: string;
+  name?: string;
+  request_id?: number;
+}
+
+const whole = (s: string, max: number) => (/^\d+$/.test(s.trim()) && Number(s) >= 1 && Number(s) <= max ? Number(s) : null);
+const money = (s: string) => (s.trim() !== "" && Number(s) >= 1 && Number(s) <= 1000 ? Number(s) : null);
 
 function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -80,15 +92,12 @@ function listGroups(ids: number[], label: (i: number) => string): string {
 export function M3Allocation() {
   const { hotel, hydrated } = useSelectedHotel();
   const [rows, setRows] = useState<Row[]>([]);
-  const offers: M3Offer[] = useMemo(
-    () => rows.map(({ arrival, nights, rooms, room_type, rate }) => ({ arrival, nights, rooms, room_type, rate })),
-    [rows],
-  );
-  const setOffers = (update: (prev: Row[]) => Row[]) => setRows(update(rows));
   const label = (i: number) => rows[i]?.name || `Group ${i + 1}`;
+  const update = (i: number, patch: Partial<Row>) => setRows((prev) => prev.map((o, j) => (j === i ? { ...o, ...patch } : o)));
 
   /* requests kept from Group quote, for this hotel, still to arrive */
   const [kept, setKept] = useState<GroupRequest[]>([]);
+  const [asking, setAsking] = useState<number | null>(null);
   useEffect(() => {
     if (!hydrated) return;
     let live = true;
@@ -103,17 +112,35 @@ export function M3Allocation() {
   }, [hotel, hydrated]);
   const notAdded = kept.filter((k) => !rows.some((r) => r.request_id === k.id));
 
+  async function removeKept(id: number) {
+    try {
+      await deleteRequest(id);
+      setKept((cur) => cur.filter((k) => k.id !== id));
+      setRows((cur) => cur.filter((r) => r.request_id !== id));
+    } catch {
+      // the request stays; try again
+    } finally {
+      setAsking(null);
+    }
+  }
+
   const [result, setResult] = useState<M3Result | null>(null);
   const [answeredKey, setAnsweredKey] = useState("");
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /* The week is set by the groups: first arrival to last night. */
-  const windowStart = useMemo(() => (offers.length ? [...offers.map((o) => o.arrival)].sort()[0] : null), [offers]);
-  const windowEnd = useMemo(
-    () => (offers.length ? offers.map((o) => addDays(o.arrival, o.nights - 1)).sort().at(-1) ?? null : null),
-    [offers],
+  const complete = rows.length > 0 && rows.every((r) => whole(r.nights, MAX_NIGHTS) != null && whole(r.rooms, 1000) != null && money(r.rate) != null && r.arrival);
+  const offers: M3Offer[] = useMemo(
+    () => (complete ? rows.map((r) => ({ arrival: r.arrival, nights: Number(r.nights), rooms: Number(r.rooms), room_type: r.room_type, rate: Number(r.rate) })) : []),
+    [rows, complete],
   );
+
+  /* The week is set by the groups: first arrival to last night. */
+  const windowStart = useMemo(() => (rows.length ? [...rows.map((o) => o.arrival)].sort()[0] : null), [rows]);
+  const windowEnd = useMemo(() => {
+    const ends = rows.filter((o) => whole(o.nights, MAX_NIGHTS) != null).map((o) => addDays(o.arrival, Number(o.nights) - 1));
+    return ends.length ? ends.sort().at(-1) ?? null : null;
+  }, [rows]);
   const params: M3Params = { hotel, start_date: windowStart ?? "", end_date: windowEnd ?? "", offers };
   const key = JSON.stringify(params);
   const stale = result != null && answeredKey !== key;
@@ -127,12 +154,9 @@ export function M3Allocation() {
   const typeCap = (t?: string) => types.find((x) => x.type === t)?.capacity ?? null;
   const maxRooms = (t?: string) => Math.max(1, Math.min((context?.capacity ?? 187) - 1, typeCap(t) ?? 226));
 
-  const update = (i: number, patch: Partial<Row>) =>
-    setOffers((prev) => prev.map((o, j) => (j === i ? { ...o, ...patch } : o)));
-
   const validWeek =
-    offers.length > 0 &&
-    offers.every((o) => o.arrival >= FIRST_ARRIVAL && o.arrival <= LAST_ARRIVAL && o.nights >= 1) &&
+    complete &&
+    rows.every((o) => o.arrival >= FIRST_ARRIVAL && o.arrival <= LAST_ARRIVAL) &&
     windowStart != null &&
     windowEnd != null &&
     nightsBetween(windowStart, windowEnd) <= 14;
@@ -154,9 +178,43 @@ export function M3Allocation() {
   }
 
   const typeList = types.length ? types.map((t) => t.type) : ["A", "D", "E"];
-  const COLS = "lg:grid-cols-[minmax(150px,1.3fr)_120px_120px_96px_120px_minmax(150px,1.2fr)_32px]";
+  const typeName = (t: string) => (typeCap(t) != null ? `Type ${t} · ${typeCap(t)} rooms` : `Type ${t}`);
+  const COLS = "lg:grid-cols-[minmax(150px,1.3fr)_100px_100px_185px_110px_minmax(150px,1.2fr)_32px]";
   const chosen = result?.accepted_ids ?? [];
   const others = result ? result.offers.map((_, i) => i).filter((i) => !chosen.includes(i)) : [];
+
+  /* What the comparison suggests, from the groups and their numbers. */
+  const next: Next | null = (() => {
+    if (!result || stale) return null;
+    const closest = others
+      .filter((i) => result.offers[i].min_rate != null)
+      .sort((a, b) => result.offers[a].min_rate! / result.offers[a].offer.rate - result.offers[b].min_rate! / result.offers[b].offer.rate)[0];
+    const noFit = others.filter((i) => result.offers[i].min_rate == null);
+    let counter: Pick<Next, "href" | "cta"> = {};
+    let counterText = "";
+    if (closest != null) {
+      const r = result.offers[closest];
+      const rate = Math.ceil(r.min_rate!);
+      const more = Math.round((r.min_rate! / r.offer.rate - 1) * 100);
+      counterText = `${label(closest)} is the closest to fitting: it would need ${more}% more than it offers.`;
+      const q = new URLSearchParams({ arrival: r.offer.arrival, nights: String(r.offer.nights), rooms: String(r.offer.rooms), rate: String(rate) });
+      counter = { href: `/group-quote?${q.toString()}`, cta: `Counter ${label(closest)} at ${formatEuro(rate, { decimals: 0 })}` };
+    }
+    if (chosen.length === 0) {
+      return {
+        why: "None of these groups pays for the rooms it takes this week.",
+        means: "Individual guests are worth more on these nights.",
+        text: closest != null ? `${counterText} Ask for the rate it needs, or move its dates.` : "Ask each group for more, or move its dates.",
+        ...counter,
+      };
+    }
+    return {
+      why: `${listGroups(chosen, label)} bring about ${formatEuro(result.group_revenue, { decimals: 0 })} from the groups this week.`,
+      means: others.length ? "The others would have to pay more to fit, as listed above." : "Every group fits and pays for its rooms.",
+      text: closest != null ? `Answer the first groups, then counter ${label(closest)}: ${counterText.split(": ")[1]}` : noFit.length ? "Answer the first groups, and offer other dates to the one that does not fit." : "Answer the groups and save the decision.",
+      ...counter,
+    };
+  })();
 
   return (
     <div className="space-y-4">
@@ -166,7 +224,7 @@ export function M3Allocation() {
             <div>
               <CardTitle>
                 Groups asking for the same week
-                <span className="ml-1.5 font-normal text-muted-foreground">({offers.length})</span>
+                <span className="ml-1.5 font-normal text-muted-foreground">({rows.length})</span>
               </CardTitle>
               <CardDescription className="max-w-xl">
                 Not all of them may fit. Enter each group, then compare: the screen says which groups to put
@@ -183,12 +241,7 @@ export function M3Allocation() {
               ) : null}
               <Button
                 variant="outline"
-                onClick={() =>
-                  setOffers((prev) => [
-                    ...prev,
-                    { arrival: windowStart ?? FIRST_ARRIVAL, nights: 2, rooms: 10, room_type: typeList[0], rate: 60 },
-                  ])
-                }
+                onClick={() => setRows((prev) => [...prev, { arrival: windowStart ?? FIRST_ARRIVAL, nights: "", rooms: "", room_type: typeList[0], rate: "" }])}
               >
                 + Add group
               </Button>
@@ -201,22 +254,42 @@ export function M3Allocation() {
               <p className="px-1 pb-2 text-[13px] font-medium text-foreground">Requests kept from Group quote</p>
               <div className="flex flex-wrap gap-2">
                 {notAdded.map((k) => (
-                  <button
-                    key={k.id}
-                    type="button"
-                    onClick={() =>
-                      setOffers((prev) => [
-                        ...prev,
-                        { arrival: k.arrival, nights: k.nights, rooms: k.rooms, room_type: k.room_type || typeList[0], rate: k.rate, name: k.name, request_id: k.id },
-                      ])
-                    }
-                    className="rounded-lg border bg-background px-3 py-2 text-left text-[13px] transition-colors hover:border-primary"
-                  >
-                    <span className="block font-medium text-foreground">+ {k.name}</span>
-                    <span className="block text-muted-foreground tabular-nums">
-                      {formatDateShort(k.arrival)} · {k.rooms} rooms × {k.nights} nights · {formatEuro(k.rate, { decimals: 0 })}
-                    </span>
-                  </button>
+                  <div key={k.id} className="flex items-stretch overflow-hidden rounded-lg border bg-background text-[13px]">
+                    {asking === k.id ? (
+                      <div className="flex items-center gap-3 px-3 py-2">
+                        <span className="text-foreground">Delete {k.name}?</span>
+                        <button type="button" onClick={() => removeKept(k.id)} className="font-medium text-down hover:underline">Delete</button>
+                        <button type="button" onClick={() => setAsking(null)} className="font-medium text-muted-foreground hover:underline">Keep</button>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRows((prev) => [
+                              ...prev,
+                              { arrival: k.arrival, nights: String(k.nights), rooms: String(k.rooms), room_type: k.room_type || typeList[0], rate: String(k.rate), name: k.name, request_id: k.id },
+                            ])
+                          }
+                          className="px-3 py-2 text-left transition-colors hover:bg-muted/50"
+                        >
+                          <span className="block font-medium text-foreground">+ {k.name}</span>
+                          <span className="block text-muted-foreground tabular-nums">
+                            {formatDateShort(k.arrival)} · {k.rooms} rooms × {k.nights} nights · {formatEuro(k.rate, { decimals: 0 })}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete request ${k.name}`}
+                          title="Delete this request"
+                          onClick={() => setAsking(k.id)}
+                          className="border-l px-2 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-down"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 ))}
               </div>
             </div>
@@ -230,7 +303,7 @@ export function M3Allocation() {
             <span>Nights</span>
             <span>Rooms</span>
             <span>Room type</span>
-            <span>Rate asked</span>
+            <span>Rate offered</span>
             <span className="text-right">Answer</span>
             <span />
           </div>
@@ -255,12 +328,32 @@ export function M3Allocation() {
                     onChange={(e) => update(i, { arrival: e.target.value || FIRST_ARRIVAL })}
                     className="h-9 bg-background"
                   /></Cell>
-                  <Cell label="Nights"><MiniStepper label={`Nights group ${i + 1}`} value={o.nights} min={1} max={7} onChange={(n) => update(i, { nights: n })} /></Cell>
-                  <Cell label="Rooms"><MiniStepper label={`Rooms group ${i + 1}`} value={o.rooms} min={1} max={maxRooms(o.room_type)} onChange={(n) => update(i, { rooms: n })} /></Cell>
+                  <Cell label="Nights"><Input
+                    aria-label={`Nights group ${i + 1}`}
+                    type="number"
+                    min={1}
+                    max={MAX_NIGHTS}
+                    inputMode="numeric"
+                    value={o.nights}
+                    onChange={(e) => update(i, { nights: e.target.value })}
+                    aria-invalid={o.nights !== "" && whole(o.nights, MAX_NIGHTS) == null}
+                    className="h-9 bg-background"
+                  /></Cell>
+                  <Cell label="Rooms"><Input
+                    aria-label={`Rooms group ${i + 1}`}
+                    type="number"
+                    min={1}
+                    max={maxRooms(o.room_type)}
+                    inputMode="numeric"
+                    value={o.rooms}
+                    onChange={(e) => update(i, { rooms: e.target.value })}
+                    aria-invalid={o.rooms !== "" && whole(o.rooms, maxRooms(o.room_type)) == null}
+                    className="h-9 bg-background"
+                  /></Cell>
                   <Cell label="Room type"><Select
                     value={o.room_type ?? typeList[0]}
-                    items={Object.fromEntries(typeList.map((t) => [t, `Type ${t}`]))}
-                    onValueChange={(v) => update(i, { room_type: String(v), rooms: Math.min(o.rooms, maxRooms(String(v))) })}
+                    items={Object.fromEntries(typeList.map((t) => [t, typeName(t)]))}
+                    onValueChange={(v) => update(i, { room_type: String(v) })}
                   >
                     <SelectTrigger className="w-full bg-background" size="sm" aria-label={`Room type group ${i + 1}`}>
                       <SelectValue placeholder="Type" />
@@ -268,19 +361,21 @@ export function M3Allocation() {
                     <SelectContent>
                       {typeList.map((t) => (
                         <SelectItem key={t} value={t}>
-                          Type {t}
+                          {typeName(t)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select></Cell>
-                  <Cell label="Rate asked"><AdornedInput
+                  <Cell label="Rate offered"><AdornedInput
                     aria-label={`Rate group ${i + 1}`}
                     adornment="€"
                     type="number"
                     min={1}
                     max={1000}
+                    inputMode="decimal"
                     value={o.rate}
-                    onChange={(e) => update(i, { rate: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) })}
+                    onChange={(e) => update(i, { rate: e.target.value })}
+                    aria-invalid={o.rate !== "" && money(o.rate) == null}
                     className="[&_input]:h-9 [&_input]:bg-background [&_input]:font-semibold"
                   /></Cell>
                   <div className="text-right">
@@ -301,22 +396,25 @@ export function M3Allocation() {
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={`Remove group ${i + 1}`}
+                    aria-label={o.request_id != null ? `Take ${label(i)} out of the comparison` : `Remove group ${i + 1}`}
+                    title={o.request_id != null ? "Take out of the comparison (the request stays kept)" : "Remove this group"}
                     className="justify-self-end"
-                    onClick={() => setOffers((prev) => prev.filter((_, j) => j !== i))}
+                    onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
                   >
                     <Trash2 className="size-3.5" />
                   </Button>
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {label(i)}: {formatNumber(o.rooms)} rooms × {formatNumber(o.nights)} nights at{" "}
-                  {formatEuro(o.rate, { decimals: 0 })}
-                  {row ? ` · expected to use ${formatNumber(row.expected_rooms_used, 0)} rooms` : ""}
-                </p>
+                {o.name || row ? (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {o.name ?? ""}
+                    {o.name && row ? " · " : ""}
+                    {row ? `expected to use ${formatNumber(row.expected_rooms_used, 0)} of the ${formatNumber(row.offer.rooms)} rooms` : ""}
+                  </p>
+                ) : null}
               </div>
             );
           })}
-          {!validWeek && offers.length ? (
+          {!validWeek && complete ? (
             <p className="px-1 pt-1 text-xs font-medium text-warn-ink">
               Arrivals must be between {formatDateShort(FIRST_ARRIVAL)} and {formatDateShort(LAST_ARRIVAL)}, all within two weeks.
             </p>
@@ -367,10 +465,18 @@ export function M3Allocation() {
             </CardContent>
           </Card>
 
+          {next ? <NextStep next={next} /> : null}
+
+          <StatGrid cols={3}>
+            <StatCard label="Expected revenue for the week" value={formatEuro(result.optimal_revenue)} dominant highlight sub="groups put first and individual guests" />
+            <StatCard label="From the groups" value={formatEuro(result.group_revenue)} sub="rooms they are expected to use" />
+            <StatCard label="From individual guests" value={formatEuro(result.individual_revenue)} sub="expected, in the rooms left" />
+          </StatGrid>
+
           <Card>
             <CardHeader>
-              <CardTitle>One room this night is worth at least</CardTitle>
-              <CardDescription>With the groups above in the hotel. Quote no night below its number.</CardDescription>
+              <CardTitle>Do not quote a night below</CardTitle>
+              <CardDescription>With the groups above in the hotel, a room on this night earns at least this much from other guests. Quote nothing lower.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
@@ -392,13 +498,6 @@ export function M3Allocation() {
               </div>
             </CardContent>
           </Card>
-
-          <StatGrid cols={3}>
-            <StatCard label="Expected revenue for the week" value={formatEuro(result.optimal_revenue)} dominant highlight sub="groups put first and individual guests" />
-            <StatCard label="From the groups" value={formatEuro(result.group_revenue)} sub="rooms they are expected to use" />
-            <StatCard label="From individual guests" value={formatEuro(result.individual_revenue)} sub="expected, in the rooms left" />
-          </StatGrid>
-
         </div>
       ) : !running && !error ? (
         <div className="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Calculator, FileText } from "lucide-react";
 import { fetchM2Curve, fetchM2Defaults, runM2 } from "@/lib/api";
 import { KeepRequest } from "@/components/decision/keep-request";
@@ -68,6 +68,18 @@ export function GroupQuote({ hotels }: { hotels: Hotel[] }) {
   const asking = optionalNumber(askingInput);
   const extra = optionalNumber(extraInput);
   const cost = optionalNumber(costInput);
+
+  /* a link from Groups this week may carry the group's request */
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (!q.get("arrival")) return;
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time read of the link; the URL is not available during SSR */
+    setArrival(q.get("arrival") ?? FIRST_ARRIVAL);
+    setNightsInput(q.get("nights") ?? "");
+    setRoomsInput(q.get("rooms") ?? "");
+    setAskingInput(q.get("rate") ?? "");
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
 
   const defaults = useAnalytic(
     hotel,

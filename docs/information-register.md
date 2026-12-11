@@ -80,10 +80,11 @@ What Low, Usual and High mean as times the night's average rate (default 1.25, 1
 ### Groups this week
 | Shown | Decision / purpose | Basis | Strength |
 |---|---|---|---|
-| Kept requests; rows to compare | Which groups to take together | Group allocation across a week | Entered |
-| Put first / needs at least | Take or counter | Displacement | Model result |
-| Value of one room each night | Quote no night below it | Bid price of a room-night | Model result |
+| Kept requests (each can be deleted for good; deleting also removes the decision written when it was kept); rows to compare (a new row opens empty; the trash only takes it out of the comparison) | Which groups to take together | Group allocation across a week | Entered |
+| Put first / needs at least; expected rooms used of the rooms held | Take or counter | Displacement | Model result |
+| Suggestion box: what the groups put first bring, which other group is closest, button to counter it in Group quote with its dates and rate filled | Answer the groups | Same | Read from the figures |
 | Week revenue split groups and individuals | Consequence of the choice | Same | Expected |
+| Do not quote a night below (value of one room each night) | Do not sell individual rooms cheaper on those nights | Bid price of a room-night | Model result |
 
 ### Coming nights, Reports
 See the front office below. Reports: segment and room-type trend before quoting or setting a goal; room types are letters because the source has no names.
