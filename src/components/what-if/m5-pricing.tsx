@@ -38,7 +38,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the link; the URL is not available during SSR
     if (m >= 9 && m <= 12) setMonth(m);
   }, []);
-  const [upliftInput, setUpliftInput] = useState("15");
+  const [upliftInput, setUpliftInput] = useState("");
   const [reaction, setReaction] = useState<Reaction>("normal");
   const [result, setResult] = useState<M5Result | null>(null);
   const [running, setRunning] = useState(false);
@@ -76,7 +76,7 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
       <Field
         label="Revenue per room goal"
         htmlFor="m5-uplift"
-        hint={upliftOk ? `Rise on ${monthOnly} ${baseYear ?? "last year"}.` : "Enter a rise between 1% and 200%."}
+        hint={upliftOk ? `Rise on ${monthOnly} ${baseYear ?? "last year"}.` : upliftInput === "" ? `The rise you want on ${monthOnly} last year.` : "Enter a rise between 1% and 200%."}
       >
         <AdornedInput
           id="m5-uplift"
@@ -89,7 +89,8 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
           inputMode="decimal"
           value={upliftInput}
           onChange={(e) => setUpliftInput(e.target.value)}
-          aria-invalid={!upliftOk}
+          aria-invalid={upliftInput !== "" && !upliftOk}
+          placeholder="e.g. 10"
           className="[&_input]:h-11 [&_input]:text-base [&_input]:font-semibold"
         />
       </Field>

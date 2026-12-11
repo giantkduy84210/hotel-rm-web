@@ -43,7 +43,7 @@ function ThemeToggle() {
 function RoomsChip({ capacity }: { capacity: number }) {
   return (
     <span
-      title="Rooms in the hotel"
+      title="Rooms in the hotel. This is an estimate taken from the busiest nights on record; confirm it against your property system."
       className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-input bg-background px-2.5 text-xs text-muted-foreground"
     >
       <BedDouble className="size-4 text-primary-ink" strokeWidth={1.75} aria-hidden="true" />

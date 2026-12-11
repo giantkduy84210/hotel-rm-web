@@ -210,9 +210,9 @@ export function DashboardView() {
                       { k: `Revenue per room, ${thisYear - 1}`, v: ly ? formatEuro(ly.revpar, { decimals: 2 }) : "—" },
                       { k: "Average rate", v: ly ? formatEuro(ly.adr, { decimals: 2 }) : "—" },
                       { k: "Rooms sold", v: ly ? `${ly.occupancy_pct.toFixed(0)}%` : "—" },
-                      { k: "Full nights", v: `${m.full_nights_last_year} of ${m.days}` },
-                      { k: "Revenue from groups", v: m.group_pct != null ? `${m.group_pct.toFixed(0)}%` : "—" },
-                      { k: "Bookings held a week ahead that arrive", v: `${m.arrive_per_100} in 100` },
+                      { k: `Full nights in ${thisYear - 1}`, v: `${m.full_nights_last_year} of ${m.days}` },
+                      { k: `Revenue from groups in ${thisYear - 1}`, v: m.group_pct != null ? `${m.group_pct.toFixed(0)}%` : "—" },
+                      { k: "Typically, bookings held a week ahead that arrive", v: `${m.arrive_per_100} in 100` },
                     ].map((r) => (
                       <div key={r.k} className="flex items-center justify-between gap-3 px-5 py-2.5">
                         <dt className="text-foreground/80">{r.k}</dt>

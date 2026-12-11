@@ -358,7 +358,7 @@ FORBIDDEN = ["probability", "likelihood", "distribution", "standard deviation", 
              "holt", "snaive", "method"]
 FORBIDDEN_CASE = ["M1", "M2", "M3", "M4", "M5", "LP", "mu"]
 MAIN_SCREENS = [("/", None), ("/forecast", "text=Nights nearly full"), ("/olap", None),
-                ("/pricing", "text=Average rate to set in"), ("/booking-limits", "text=bookings"),
+                ("/pricing", "text=Revenue per room goal"), ("/booking-limits", "text=bookings"),
                 ("/group-quote", "Work out the quote"), ("/groups-week", "+ Add group")]
 
 

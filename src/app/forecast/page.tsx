@@ -255,7 +255,7 @@ export default function ForecastPage() {
                 value={capacity ? `${result.forecast.filter((p) => p.rooms >= 0.95 * capacity).length} of ${result.horizon}` : "—"}
                 dominant
                 highlight
-                sub="95% of rooms or more: hold the rate, check booking limits"
+                sub="95% of rooms or more. These are expected rooms, an average view: a night can still fill up when this says busy."
               />
               <StatCard
                 label="Rooms sold per night"
