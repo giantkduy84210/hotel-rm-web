@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { SaveDecision } from "@/components/decision/save-decision";
-import { runM5 } from "@/lib/api";
+import { fetchOverview, runM5 } from "@/lib/api";
 import type { Hotel, M5Params, M5Result, M5Scenario } from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
+import { useNightLevels } from "@/hooks/use-night-levels";
 import { REACTIONS as LEVELS, usePriceSensitivity } from "@/hooks/use-price-sensitivity";
 import { NextStep, type Next } from "@/components/next-step";
 import { AdornedInput } from "@/components/adorned-input";
@@ -42,6 +43,18 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     if (m >= 9 && m <= 12) setMonth(m);
   }, []);
   const [upliftInput, setUpliftInput] = useState("");
+  const { levels } = useNightLevels();
+  const [fullNights, setFullNights] = useState<Record<number, number>>({});
+  useEffect(() => {
+    if (!hydrated) return;
+    let live = true;
+    fetchOverview(hotel, levels.full)
+      .then((o) => live && setFullNights(Object.fromEntries(o.months_ahead.map((m) => [Number(m.month.slice(5, 7)), m.full_nights_last_year]))))
+      .catch(() => live && setFullNights({}));
+    return () => {
+      live = false;
+    };
+  }, [hotel, hydrated, levels.full]);
   const sens = usePriceSensitivity();
   const [picked, setPicked] = useState<Reaction | null>(null);
   const reaction: Reaction = picked ?? sens.usual;
@@ -137,14 +150,19 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   const beyond = Boolean(s?.beyond_history);
 
   /* What the answer means for this month, from the hotel's own figures. */
+  const fullLastYear = fullNights[month] ?? 0;
   const next: Next | null = !s
     ? null
     : reached
       ? {
-          why: `${formatEuro(s.required_adr!, { decimals: 2 })} is ${formatNumber(s.adr_increase_pct ?? 0, 0)}% above ${monthOnly} ${baseYear}'s ${formatEuro(result.baseline.ADR_0, { decimals: 2 })}${big != null ? `; the biggest rise in one year so far was about ${formatNumber(big, 0)}%` : ""}. At that rate about ${occNow} of rooms would sell, against ${occThen} then.`,
-          means: beyond ? "The goal asks for more than the hotel has done before, and fewer rooms would sell." : "That is in line with the rises the hotel has made before.",
-          text: beyond ? "Try a lower goal until the rate stays within what the hotel has done." : `Set this rate, then check how many bookings to take in ${monthOnly}.`,
-          ...(beyond ? {} : { href: `/booking-limits?month=${month}`, cta: "Booking limits" }),
+          why: `To earn ${formatEuro(result.target_revpar, { decimals: 2 })} per room you would set ${formatEuro(s.required_adr!, { decimals: 2 })}, ${formatNumber(s.adr_increase_pct ?? 0, 0)}% above ${monthOnly} ${baseYear}'s ${formatEuro(result.baseline.ADR_0, { decimals: 2 })}. ${big != null ? `The hotel has raised this rate by up to about ${formatNumber(big, 0)}% in a year before. ` : ""}The price is rooms: about ${occNow} of rooms would sell instead of ${occThen}.`,
+          means: beyond ? "That is more than the hotel has done before, so the goal may be too high." : "The higher rate more than makes up for the rooms lost, and it is a rise the hotel has made before.",
+          text: beyond
+            ? "Try a lower goal until the rate stays within what the hotel has done."
+            : fullLastYear > 0
+              ? `${monthOnly} had ${fullLastYear} full ${fullLastYear === 1 ? "night" : "nights"} last year. Set this rate, then look at how many bookings to take on nights like that.`
+              : "Set this rate.",
+          ...(!beyond && fullLastYear > 0 ? { href: `/booking-limits?month=${month}`, cta: "Booking limits" } : {}),
         }
       : {
           why: `With guests watching prices this closely, no rate gives ${formatNumber(uplift, 0)}% more per room.`,
