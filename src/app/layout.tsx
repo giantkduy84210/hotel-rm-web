@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
@@ -12,8 +13,8 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "Hotel RM",
-    template: "%s · Hotel RM",
+    default: APP_NAME,
+    template: `%s · ${APP_NAME}`,
   },
   description:
     "Hotel revenue management: forecast, rates, booking limits and group quotes.",

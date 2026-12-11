@@ -51,7 +51,7 @@ function lastMonthReading(now: MonthKpi, before: MonthKpi) {
       : Math.abs(rate) < 1
         ? `${occ >= 0 ? "more" : "fewer"} rooms sold at about the same rate`
         : `${rate >= 0 ? "a higher" : "a lower"} rate and ${occ >= 0 ? "more" : "fewer"} rooms sold`;
-  return `Revenue per available room ${dir} ${Math.abs(rp).toFixed(1)}%, from ${why}.`;
+  return `Revenue per room ${dir} ${Math.abs(rp).toFixed(1)}%, from ${why}.`;
 }
 
 /** What last year's month suggests for this year's decisions. */
@@ -109,7 +109,7 @@ export function DashboardView() {
           <>
             <StatGrid>
               <StatCard
-                label="Revenue per available room"
+                label="Revenue per room"
                 accent="blue"
                 icon={<Gauge className="size-4" aria-hidden="true" />}
                 value={formatEuro(now.revpar, { decimals: 2 })}
@@ -153,24 +153,24 @@ export function DashboardView() {
           <ChartSkeleton height={120} />
         ) : (
           <Card>
-            <CardContent className="flex flex-col gap-5 py-5 md:flex-row md:items-center md:justify-between">
-              <div className="flex flex-wrap gap-8">
-                {[
-                  { n: data.coming.full, label: "full nights", hint: "95% of rooms or more", cls: "text-red-700 dark:text-red-300" },
-                  { n: data.coming.busy, label: "busy nights", hint: "70–95%", cls: "text-amber-700 dark:text-amber-300" },
-                  { n: data.coming.quiet, label: "quiet nights", hint: "under 70%", cls: "text-emerald-700 dark:text-emerald-300" },
-                ].map((c) => (
-                  <div key={c.label}>
-                    <p className={cn("text-[32px] font-semibold leading-none tabular-nums", c.cls)}>{c.n}</p>
-                    <p className="mt-1 text-[14px] text-foreground">{c.label}</p>
-                    <p className="text-[12px] text-muted-foreground">{c.hint}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="space-y-3 md:max-w-[46ch]">
+            <CardContent className="grid gap-6 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] lg:items-center">
+              <div className="space-y-5">
+                <div className="flex flex-wrap gap-8">
+                  {[
+                    { n: data.coming.full, label: "full nights", hint: "95% of rooms or more", cls: "text-red-700 dark:text-red-300" },
+                    { n: data.coming.busy, label: "busy nights", hint: "70–95%", cls: "text-amber-700 dark:text-amber-300" },
+                    { n: data.coming.quiet, label: "quiet nights", hint: "under 70%", cls: "text-emerald-700 dark:text-emerald-300" },
+                  ].map((c) => (
+                    <div key={c.label}>
+                      <p className={cn("text-[32px] font-semibold leading-none tabular-nums", c.cls)}>{c.n}</p>
+                      <p className="mt-1 text-[14px] text-foreground">{c.label}</p>
+                      <p className="text-[12px] text-muted-foreground">{c.hint}</p>
+                    </div>
+                  ))}
+                </div>
                 <p className="text-[14px] text-foreground/80">
                   {data.coming.first_full
-                    ? `First full night: ${nightLabel(data.coming.first_full)}. On full nights, check when to stop taking bookings and do not sell groups below the night's rate.`
+                    ? `First full night: ${nightLabel(data.coming.first_full)}.`
                     : "No full night expected: rooms are there to fill; groups are welcome."}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -178,6 +178,7 @@ export function DashboardView() {
                   <QuickLink href="/booking-limits?month=9" icon={<BedDouble className="size-4" />}>Booking limits</QuickLink>
                 </div>
               </div>
+              <NightsCalendar strip={data.coming.strip} capacity={data.coming.capacity} />
             </CardContent>
           </Card>
         )}
@@ -188,7 +189,8 @@ export function DashboardView() {
         <div>
           <h2 className="text-[16px] font-semibold text-foreground">The months ahead, as they went last year</h2>
           <p className="text-[13px] text-muted-foreground">
-            The starting point for each month&apos;s rate, group quotes and booking limit.
+            The starting point for each month&apos;s rate, group quotes and booking limit. Figures are from {thisYear - 1}, except arrivals, which are typical for the month:
+            of 100 bookings still held a week before the night, how many arrive.
           </p>
         </div>
         {!data ? (
@@ -207,12 +209,12 @@ export function DashboardView() {
                   </div>
                   <dl className="flex-1 divide-y text-[14px]">
                     {[
-                      { k: `Revenue per room, ${thisYear - 1}`, v: ly ? formatEuro(ly.revpar, { decimals: 2 }) : "—" },
+                      { k: "Revenue per room", v: ly ? formatEuro(ly.revpar, { decimals: 2 }) : "—" },
                       { k: "Average rate", v: ly ? formatEuro(ly.adr, { decimals: 2 }) : "—" },
                       { k: "Rooms sold", v: ly ? `${ly.occupancy_pct.toFixed(0)}%` : "—" },
-                      { k: `Full nights in ${thisYear - 1}`, v: `${m.full_nights_last_year} of ${m.days}` },
-                      { k: `Revenue from groups in ${thisYear - 1}`, v: m.group_pct != null ? `${m.group_pct.toFixed(0)}%` : "—" },
-                      { k: "Typically, bookings held a week ahead that arrive", v: `${m.arrive_per_100} in 100` },
+                      { k: "Full nights", v: `${m.full_nights_last_year} of ${m.days}` },
+                      { k: "Revenue from groups", v: m.group_pct != null ? `${m.group_pct.toFixed(0)}%` : "—" },
+                      { k: "Arrive per 100 booked", v: `${m.arrive_per_100} in 100` },
                     ].map((r) => (
                       <div key={r.k} className="flex items-center justify-between gap-3 px-5 py-2.5">
                         <dt className="text-foreground/80">{r.k}</dt>
@@ -220,9 +222,9 @@ export function DashboardView() {
                       </div>
                     ))}
                   </dl>
-                  <div className="flex flex-wrap gap-2 border-t px-5 py-3">
-                    <QuickLink href={`/pricing?month=${mm}`}>Set the rate</QuickLink>
-                    <QuickLink href={`/booking-limits?month=${mm}`}>Booking limit</QuickLink>
+                  <div className="grid grid-cols-2 gap-2 border-t px-4 py-3">
+                    <QuickLink href={`/pricing?month=${mm}`} className="justify-between">Set rate</QuickLink>
+                    <QuickLink href={`/booking-limits?month=${mm}`} className="justify-between">Set limit</QuickLink>
                   </div>
                 </div>
               );
@@ -234,7 +236,7 @@ export function DashboardView() {
       {/* 4 ── This year against last year, month by month ───────────── */}
       <Card>
         <CardHeader>
-          <CardTitle>Revenue per available room by month</CardTitle>
+          <CardTitle>Revenue per room by month</CardTitle>
           <p className="text-[13px] text-muted-foreground">
             {thisYear} beside {thisYear - 1}. Click a coming month to set its rate.
           </p>
@@ -281,15 +283,53 @@ export function DashboardView() {
   );
 }
 
-function QuickLink({ href, icon, children }: { href: string; icon?: React.ReactNode; children: React.ReactNode }) {
+function QuickLink({ href, icon, children, className }: { href: string; icon?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <Link
       href={href}
-      className="group inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-primary hover:text-primary-ink"
+      className={cn("group inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-primary hover:text-primary-ink", className)}
     >
       {icon}
       {children}
       <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
     </Link>
+  );
+}
+
+const LEVEL_CELL = {
+  busy: "bg-red-100 text-red-900 hover:bg-red-200 dark:bg-red-500/20 dark:text-red-100",
+  normal: "bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-100",
+  quiet: "bg-emerald-100 text-emerald-900 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-100",
+} as const;
+
+/** The coming nights as a calendar, weeks in rows, coloured by how full. */
+function NightsCalendar({ strip, capacity }: { strip: OverviewData["coming"]["strip"]; capacity: number }) {
+  if (strip.length === 0) return null;
+  const first = new Date(`${strip[0].date}T00:00:00`);
+  const offset = (first.getDay() + 6) % 7; // Monday first
+  return (
+    <div>
+      <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-muted-foreground">
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </div>
+      <div className="mt-1.5 grid grid-cols-7 gap-1.5">
+        {Array.from({ length: offset }, (_, i) => (
+          <span key={`pad${i}`} />
+        ))}
+        {strip.map((n) => (
+          <Link
+            key={n.date}
+            href="/nights"
+            title={`${nightLabel(n.date)}: ${n.rooms} of ${capacity} rooms`}
+            className={cn("flex h-9 items-center justify-center rounded-md text-[13px] font-semibold tabular-nums transition-colors", LEVEL_CELL[n.level])}
+          >
+            {Number(n.date.slice(8, 10))}
+          </Link>
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] text-muted-foreground">Red full, amber busy, green quiet. Point at a night for the rooms expected.</p>
+    </div>
   );
 }

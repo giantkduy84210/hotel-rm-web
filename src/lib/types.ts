@@ -647,7 +647,15 @@ export interface OverviewData {
   today: string;
   last_month: { month: string; now: MonthKpi | null; year_before: MonthKpi | null };
   by_month: { month: number; this_year: number | null; last_year: number | null }[];
-  coming: { nights: number; full: number; busy: number; quiet: number; first_full: string | null };
+  coming: {
+    nights: number;
+    full: number;
+    busy: number;
+    quiet: number;
+    first_full: string | null;
+    strip: { date: string; level: "busy" | "normal" | "quiet"; rooms: number }[];
+    capacity: number;
+  };
   months_ahead: MonthAhead[];
 }
 export interface ArrivalsCheck {

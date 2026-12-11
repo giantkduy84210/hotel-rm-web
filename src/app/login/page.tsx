@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { BedDouble, Eye, EyeOff, LogIn } from "lucide-react";
@@ -37,7 +38,7 @@ export default function LoginPage() {
           <span className="flex size-10 items-center justify-center rounded-xl bg-white/15">
             <BedDouble className="size-5" aria-hidden="true" />
           </span>
-          <span className="text-lg font-semibold text-white">Hotel RM</span>
+          <span className="text-lg font-semibold text-white">{APP_NAME}</span>
         </div>
         <div className="max-w-[460px] space-y-6">
           <h2 className="text-[34px] font-semibold leading-tight tracking-tight text-white">

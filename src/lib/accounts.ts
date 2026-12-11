@@ -21,12 +21,15 @@ export interface Account {
   password: string;
   name: string;
   role: Role;
+  /** The properties this person works at. A revenue manager often covers a
+      cluster of hotels; reservations and the front office belong to one. */
+  hotels: string[];
 }
 
 export const ACCOUNTS: Account[] = [
-  { username: "linh@rm.com", password: "linh123", name: "Linh Tran", role: "rm" },
-  { username: "minh@reservations.com", password: "minh123", name: "Minh Le", role: "res" },
-  { username: "an@frontoffice.com", password: "an123", name: "An Nguyen", role: "fo" },
+  { username: "linh@rm.com", password: "linh123", name: "Linh Tran", role: "rm", hotels: ["H1", "H2"] },
+  { username: "minh@reservations.com", password: "minh123", name: "Minh Le", role: "res", hotels: ["H1"] },
+  { username: "an@frontoffice.com", password: "an123", name: "An Nguyen", role: "fo", hotels: ["H1"] },
 ];
 
 export const ROLE_TITLE: Record<Role, string> = {

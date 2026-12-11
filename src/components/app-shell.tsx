@@ -1,10 +1,11 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { BedDouble, CalendarDays, LogOut, Menu, Moon, Sun, X } from "lucide-react";
+import { BedDouble, Building2, CalendarDays, LogOut, Menu, Moon, Sun, TreePalm, X } from "lucide-react";
 import { fetchHotels } from "@/lib/api";
 import type { Hotel } from "@/lib/types";
 import { TODAY } from "@/lib/today";
@@ -12,6 +13,7 @@ import { ROLE_MENU, ROLE_TITLE, canOpen, homeOf } from "@/lib/accounts";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useSession } from "@/hooks/use-role";
 import { HotelSelect } from "@/components/hotel-select";
+import { hotelLabel } from "@/lib/format";
 import { cn } from "cn";
 
 const todayLabel = new Date(`${TODAY}T00:00:00`).toLocaleDateString("en-GB", {
@@ -59,7 +61,7 @@ function Brand() {
       <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
         <BedDouble className="size-4.5" strokeWidth={2} aria-hidden="true" />
       </span>
-      <span className="text-[15px] font-semibold tracking-tight text-foreground">Hotel RM</span>
+      <span className="text-[15px] font-semibold tracking-tight text-foreground">{APP_NAME}</span>
     </div>
   );
 }
@@ -170,6 +172,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     fetchHotels().then(setHotels).catch(() => setHotels([]));
   }, []);
 
+  /* A person works only at the hotels given to them; if the one on screen is
+     not theirs, switch to their first. */
+  const allowed = account?.hotels ?? [];
+  const allowedKey = allowed.join(",");
+  useEffect(() => {
+    if (allowedKey && !allowedKey.split(",").includes(hotel)) setHotel(allowedKey.split(",")[0]);
+  }, [allowedKey, hotel, setHotel]);
+
   /* Signed out: go to sign-in. Signed in: only the person's own screens. */
   useEffect(() => {
     if (!hydrated) return;
@@ -192,6 +202,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return <div className="min-h-screen bg-background" />;
   }
 
+  const myHotels = hotels.filter((h) => account.hotels.includes(h.code));
   const selectedHotel = hotels.find((h) => h.code === hotel) ?? null;
   const many = ROLE_MENU[account.role].length > 1;
 
@@ -230,8 +241,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Brand />
             </span>
           )}
-          <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} className="hidden w-[260px] sm:flex" />
-          <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} compact className="flex w-[150px] sm:hidden" />
+          {myHotels.length > 1 ? (
+            <>
+              <HotelSelect hotels={myHotels} value={hotel} onChange={setHotel} className="hidden w-[260px] sm:flex" />
+              <HotelSelect hotels={myHotels} value={hotel} onChange={setHotel} compact className="flex w-[150px] sm:hidden" />
+            </>
+          ) : selectedHotel ? (
+            <span className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-semibold">
+              {selectedHotel.code === "H1" ? <TreePalm className="size-4 text-primary-ink" aria-hidden="true" /> : <Building2 className="size-4 text-primary-ink" aria-hidden="true" />}
+              <span className="hidden sm:inline">{hotelLabel(selectedHotel)}</span>
+              <span className="sm:hidden">{selectedHotel.name.split(" ")[0]}</span>
+            </span>
+          ) : null}
           {selectedHotel ? <RoomsChip capacity={selectedHotel.capacity} /> : null}
           <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
             <span className="hidden items-center gap-1.5 whitespace-nowrap text-[13px] text-muted-foreground md:flex">

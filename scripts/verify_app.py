@@ -246,7 +246,7 @@ def verify_web(api_refs: dict) -> None:
         # -- overview: last month against the same month a year before ----
         ov = api_refs["overview"]
         page.goto(WEB + "/", wait_until="domcontentloaded")
-        page.wait_for_selector("text=Revenue per available room", timeout=60_000)
+        page.wait_for_selector("text=Revenue per room", timeout=60_000)
         now = ov["last_month"]["now"]
         page.wait_for_selector(f"text=€{now['revpar']:.2f}", timeout=15_000)
         page.mouse.wheel(0, 3000)          # the year chart draws when it comes into view
