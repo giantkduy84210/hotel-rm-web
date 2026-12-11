@@ -41,8 +41,8 @@ const LEVELS: readonly { value: RollupLevel; label: string }[] = [
 /* Short tab labels; the chart and table keep the full measure name. */
 const MEASURE_TABS: readonly { value: OlapMeasure; label: string }[] = [
   { value: "revenue", label: "Revenue" },
-  { value: "nights", label: "Room-nights" },
-  { value: "adr", label: "ADR" },
+  { value: "nights", label: "Rooms sold" },
+  { value: "adr", label: "Average rate" },
 ];
 
 const PERIOD_LABEL: Record<RollupLevel, string> = {

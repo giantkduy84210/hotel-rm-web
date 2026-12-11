@@ -11,7 +11,7 @@ export default function OlapPage() {
     <div className="space-y-6">
       <PageHeader
         title="Reports"
-        subtitle="Revenue, room-nights and average rate by day, month, quarter or year, by segment and room type."
+        subtitle="Check how a segment or room type has been trending before you quote a group or set a goal. Revenue, rooms sold and average rate by day, month, quarter or year."
       />
       <RollupTab key={hotel} hotel={hotel} hydrated={hydrated} />
     </div>

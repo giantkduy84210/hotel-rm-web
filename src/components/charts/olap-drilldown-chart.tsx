@@ -26,8 +26,8 @@ function DrilldownTooltip({ active, payload }: RechartsTooltipProps) {
       title={row.segment}
       items={[
         { label: "Revenue", value: formatEuro(row.revenue) },
-        { label: "Room-nights", value: formatNumber(row.room_nights) },
-        { label: "ADR", value: formatEuro(row.adr, { decimals: 2 }) },
+        { label: "Rooms sold", value: formatNumber(row.room_nights) },
+        { label: "Average rate", value: formatEuro(row.adr, { decimals: 2 }) },
       ]}
     />
   );

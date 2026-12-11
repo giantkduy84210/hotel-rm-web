@@ -44,9 +44,9 @@ function SliceTooltip({
           label: olapMeasureLabel(measure),
           value: formatMeasureValue(row[DATA_KEY[measure]], measure),
         },
-        { label: "Room-nights", value: formatNumber(row.room_nights) },
+        { label: "Rooms sold", value: formatNumber(row.room_nights) },
         { label: "Revenue", value: formatEuro(row.revenue) },
-        { label: "ADR", value: formatEuro(row.adr, { decimals: 2 }) },
+        { label: "Average rate", value: formatEuro(row.adr, { decimals: 2 }) },
       ]}
     />
   );
