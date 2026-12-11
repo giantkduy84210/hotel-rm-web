@@ -26,6 +26,7 @@ const DATA_KEY: Record<OlapMeasure, "revenue" | "room_nights" | "adr"> = {
   revenue: "revenue",
   nights: "room_nights",
   adr: "adr",
+  revpar: "adr",
 };
 
 function SliceTooltip({

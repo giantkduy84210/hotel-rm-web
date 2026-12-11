@@ -2,14 +2,19 @@
 
 import { segmentLabel } from "@/lib/format";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Info } from "lucide-react";
 import { fetchOlapRollup } from "@/lib/api";
-import type { OlapMeasure, RollupLevel, RollupResponse } from "@/lib/types";
+import type { OlapMeasure, RollupLevel, RollupResponse, RollupRow } from "@/lib/types";
 import {
   formatMeasureValue,
   formatPeriod,
   olapMeasureLabel,
+  yearEarlier,
 } from "@/lib/olap";
+import { formatEuro, formatNumber } from "@/lib/format";
+import { NextStep, type Next } from "@/components/next-step";
+import { Segmented } from "@/components/decision/kit";
 import { ErrorNote } from "@/components/error-note";
 import { ChartSkeleton, TableSkeleton } from "@/components/loading";
 import { OlapRollupChart } from "@/components/charts/olap-rollup-chart";
@@ -43,6 +48,7 @@ const MEASURE_TABS: readonly { value: OlapMeasure; label: string }[] = [
   { value: "revenue", label: "Revenue" },
   { value: "nights", label: "Rooms sold" },
   { value: "adr", label: "Average rate" },
+  { value: "revpar", label: "Revenue per room" },
 ];
 
 const PERIOD_LABEL: Record<RollupLevel, string> = {
@@ -101,13 +107,71 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
     };
   }, [hotel, level, measure, selectedSegments, selectedTypes, hydrated]);
 
-  const rows = data?.rows ?? [];
+  /* The reading below always works from months: the last 12 against the 12 before. */
+  const [trend, setTrend] = useState<{ revenue: RollupRow[]; nights: RollupRow[] } | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    let live = true;
+    Promise.all([
+      fetchOlapRollup(hotel, "month", "revenue", selectedSegments, selectedTypes),
+      fetchOlapRollup(hotel, "month", "nights", selectedSegments, selectedTypes),
+    ])
+      .then(([r, n]) => live && setTrend({ revenue: r.rows, nights: n.rows }))
+      .catch(() => live && setTrend(null));
+    return () => {
+      live = false;
+    };
+  }, [hotel, hydrated, selectedSegments, selectedTypes]);
+
+  const rows = useMemo(() => data?.rows ?? [], [data]);
+  const before = useMemo(() => new Map(rows.map((r) => [r.period, r.value])), [rows]);
+  const withYear = level === "day" || level === "month";
   const total =
-    measure === "adr"
+    measure === "adr" || measure === "revpar"
       ? null
       : rows.reduce((acc, row) => acc + (row.value ?? 0), 0);
   const segments = data?.available_segments ?? [];
   const roomTypes = data?.available_room_types ?? [];
+
+  /* What the last 12 months say against the 12 before, and what to do about it. */
+  const reading: Next | null = (() => {
+    if (!trend) return null;
+    const rev = trend.revenue.map((r) => r.value ?? 0);
+    const nts = trend.nights.map((r) => r.value ?? 0);
+    if (rev.length < 24 || nts.length < 24) return null;
+    const sum = (a: number[], from: number, to: number) => a.slice(from, to).reduce((x, y) => x + y, 0);
+    const n = rev.length;
+    const r1 = sum(rev, n - 12, n), r0 = sum(rev, n - 24, n - 12);
+    const k1 = sum(nts, n - 12, n), k0 = sum(nts, n - 24, n - 12);
+    if (!r0 || !k0 || !k1) return null;
+    const rate1 = r1 / k1, rate0 = r0 / k0;
+    const pct = (a: number, b: number) => ((a / b - 1) * 100);
+    const sg = (v: number) => `${v >= 0 ? "up" : "down"} ${Math.abs(v).toFixed(1)}%`;
+    const dRev = pct(r1, r0), dNts = pct(k1, k0), dRate = pct(rate1, rate0);
+    const who = selectedSegments == null || selectedSegments.length === segments.length ? "All guests" : selectedSegments.map(segmentLabel).join(" and ");
+    const flat = (v: number) => Math.abs(v) < 1;
+    const means = flat(dRate) && flat(dNts)
+      ? "About the same as the year before."
+      : !flat(dRate) && dRate > 0 && !flat(dNts) && dNts > 0
+        ? "More rooms sold and at a higher rate."
+        : dRate > 0 && dNts < 0
+          ? dRev >= 0 ? "Fewer rooms, but the higher rate carries the revenue." : "The higher rate did not make up for the rooms lost."
+          : dRate < 0 && dNts > 0
+            ? dRev >= 0 ? "More rooms, which makes up for the lower rate." : "More rooms, but not enough to make up for the lower rate."
+            : dRate < 0 && dNts < 0
+              ? "Fewer rooms at a lower rate."
+              : dRate >= 0 ? "Rooms are about the same and the rate is higher." : "Rooms are about the same and the rate is lower.";
+    const onlyGroups = selectedSegments != null && selectedSegments.length === 1 && selectedSegments[0] === "Groups";
+    return {
+      why: `${who}: ${formatEuro(r1, { decimals: 0 })} in the last 12 months, ${sg(dRev)} on the 12 before; ${formatNumber(k1)} rooms sold, ${sg(dNts)}; average rate ${formatEuro(rate1, { decimals: 2 })}, ${sg(dRate)}.`,
+      means,
+      text: onlyGroups
+        ? `Start group quotes from ${formatEuro(rate1, { decimals: 2 })}, what groups have paid on average over the last 12 months.`
+        : `Use ${formatEuro(rate1, { decimals: 2 })} as the starting point for a rate goal, and compare with the same month last year.`,
+      href: onlyGroups ? "/group-quote" : "/pricing",
+      cta: onlyGroups ? "Group quote" : "Rate for a month",
+    };
+  })();
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[324px_minmax(0,1fr)]">
@@ -128,12 +192,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
             </div>
             <div className="space-y-2">
               <Label className="text-xs text-muted-foreground">Show</Label>
-              <ToggleGroup
-                ariaLabel="Show"
-                options={MEASURE_TABS}
-                value={measure}
-                onChange={setMeasure}
-              />
+              <Segmented ariaLabel="Show" options={[...MEASURE_TABS]} value={measure} onChange={setMeasure} columns={2} />
             </div>
           </div>
 
@@ -150,6 +209,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
               options={segments.map((s) => ({ value: s, label: segmentLabel(s) }))}
               values={selectedSegments ?? segments}
               onChange={setSelectedSegments}
+              onOnly={(v) => setSelectedSegments([v])}
             />
           </div>
 
@@ -169,24 +229,38 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
               }))}
               values={selectedTypes ?? roomTypes}
               onChange={setSelectedTypes}
+              onOnly={(v) => setSelectedTypes([v])}
             />
+            <p className="text-[11px] text-muted-foreground">Double-click one to see only it.</p>
           </div>
         </CardContent>
       </Card>
 
       <div className="min-w-0 space-y-4">
       {error ? <ErrorNote message={error} /> : null}
+      {reading ? <NextStep next={reading} /> : null}
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-baseline gap-2">
+          <CardTitle className="flex flex-wrap items-baseline gap-x-2">
             {olapMeasureLabel(measure)} by {level}
             {rows.length > 0 ? (
               <span className="text-[13px] font-normal tabular-nums text-muted-foreground">
                 {formatPeriod(rows[0].period)} – {formatPeriod(rows[rows.length - 1].period)}
               </span>
             ) : null}
+            {total != null && rows.length > 0 ? (
+              <span className="ml-auto text-[13px] font-normal text-muted-foreground">
+                Total <b className="font-semibold tabular-nums text-foreground">{formatMeasureValue(total, measure)}</b>
+              </span>
+            ) : null}
           </CardTitle>
+          {measure === "revpar" ? (
+            <p className="flex items-start gap-1.5 text-[12px] text-muted-foreground">
+              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              Revenue divided by all the rooms of the hotel, so with a segment or room type chosen it is that part&apos;s share of the revenue per room.
+            </p>
+          ) : null}
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -227,6 +301,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
                     <TableHead className="text-right">
                       {olapMeasureLabel(measure)}
                     </TableHead>
+                    {withYear ? <TableHead className="text-right">Against a year ago</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -246,6 +321,16 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
                       <TableCell className="text-right tabular-nums">
                         {formatMeasureValue(row.value, measure)}
                       </TableCell>
+                      {withYear ? (
+                        <TableCell className="text-right tabular-nums text-muted-foreground">
+                          {(() => {
+                            const prev = before.get(yearEarlier(row.period) ?? "");
+                            if (row.value == null || !prev) return "—";
+                            const v = (row.value / prev - 1) * 100;
+                            return <span className={v >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}>{v >= 0 ? "+" : "−"}{Math.abs(v).toFixed(1)}%</span>;
+                          })()}
+                        </TableCell>
+                      ) : null}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -256,6 +341,7 @@ export function RollupTab({ hotel, hydrated }: OlapTabProps) {
                       <TableCell className="text-right tabular-nums">
                         {formatMeasureValue(total, measure)}
                       </TableCell>
+                      {withYear ? <TableCell /> : null}
                     </TableRow>
                   </TableFooter>
                 ) : null}

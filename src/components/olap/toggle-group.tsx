@@ -71,6 +71,8 @@ interface MultiToggleGroupProps<T extends string | number> {
   options: readonly ToggleOption<T>[];
   values: readonly T[];
   onChange: (values: T[]) => void;
+  /** Double-click a chip to show only that one. */
+  onOnly?: (value: T) => void;
   ariaLabel: string;
   className?: string;
 }
@@ -84,6 +86,7 @@ export function MultiToggleGroup<T extends string | number>({
   options,
   values,
   onChange,
+  onOnly,
   ariaLabel,
   className,
 }: MultiToggleGroupProps<T>) {
@@ -109,6 +112,7 @@ export function MultiToggleGroup<T extends string | number>({
             type="button"
             aria-pressed={active}
             onClick={() => toggle(option.value)}
+            onDoubleClick={onOnly ? () => onOnly(option.value) : undefined}
             className={cn(
               "h-7 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-all duration-200 active:scale-95",
               active

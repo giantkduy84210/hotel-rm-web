@@ -8,9 +8,16 @@ import type { OlapMeasure } from "@/lib/types";
 /** The three measures every OLAP operation can be read in. */
 export const OLAP_MEASURES: { value: OlapMeasure; label: string }[] = [
   { value: "revenue", label: "Revenue" },
-  { value: "nights", label: "Room-nights sold" },
-  { value: "adr", label: "ADR (EUR)" },
+  { value: "nights", label: "Rooms sold" },
+  { value: "adr", label: "Average rate" },
+  { value: "revpar", label: "Revenue per room" },
 ];
+
+/** The same period a year earlier: "2016-08" → "2015-08", "2016-08-15" → "2015-08-15". */
+export function yearEarlier(period: string): string | null {
+  const m = /^(\d{4})(.*)$/.exec(period);
+  return m ? `${Number(m[1]) - 1}${m[2]}` : null;
+}
 
 export function olapMeasureLabel(measure: OlapMeasure): string {
   return OLAP_MEASURES.find((m) => m.value === measure)?.label ?? measure;
@@ -36,7 +43,7 @@ export function formatMeasureValue(
   if (measure === "nights") {
     return new Intl.NumberFormat("en").format(value);
   }
-  return formatEuro(value, { decimals: measure === "adr" ? 2 : 0 });
+  return formatEuro(value, { decimals: measure === "adr" || measure === "revpar" ? 2 : 0 });
 }
 
 /** Compact measure value for chart axes. */

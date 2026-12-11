@@ -531,7 +531,7 @@ export interface MbmsTrace {
 /* ── OLAP Explorer (star-schema operations) ─────────────────── */
 
 export type RollupLevel = "day" | "month" | "quarter" | "year";
-export type OlapMeasure = "revenue" | "nights" | "adr";
+export type OlapMeasure = "revenue" | "nights" | "adr" | "revpar";
 
 export interface RollupRow {
   period: string;

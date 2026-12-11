@@ -86,8 +86,16 @@ What Low, Usual and High mean as times the night's average rate (default 1.25, 1
 | Week revenue split groups and individuals | Consequence of the choice | Same | Expected |
 | Do not quote a night below (value of one room each night) | Do not sell individual rooms cheaper on those nights | Bid price of a room-night | Model result |
 
-### Coming nights, Reports
-See the front office below. Reports: segment and room-type trend before quoting or setting a goal; room types are letters because the source has no names.
+### Coming nights
+See the front office below.
+
+### Reports
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Show by day, month, quarter, year; show revenue, rooms sold, average rate, revenue per room; segment and room type chips (double-click one to see only it) | Look at the trend of one kind of guest before quoting or setting a goal | Market segments and room types are what the hotel sells by | Actual |
+| Suggestion box: last 12 months against the 12 before for the chosen guests (revenue, rooms sold, average rate), what that means, then Group quote (when only Groups is chosen) or Rate for a month | Turn the trend into a starting rate | Year-on-year comparison, the hotel's usual way to read a season | Actual figures, plain reading |
+| Chart with the total of what is shown beside its title; revenue per room explained when a segment or room type is chosen (it is that part's share) | See the shape of the period | Revenue divided by all the hotel's rooms | Actual |
+| Figures table with "Against a year ago" for days and months (not for quarters or years, where the first and last periods are partial) | Exact numbers and the change on last year | Same | Actual |
 
 ## Reservations
 Group quote and Groups this week, as above, for the one property the person works at.
