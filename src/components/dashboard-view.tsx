@@ -56,17 +56,126 @@ function lastMonthReading(now: MonthKpi, before: MonthKpi) {
   return `Revenue per room ${dir} ${Math.abs(rp).toFixed(1)}%, from ${why}.`;
 }
 
-/** Change against a year earlier: an arrow, the size, and what it was. Green
-    up, red down, grey when it is about the same. */
+/** Change against the same month a year earlier, said the way a person would:
+    "Up 8.9% from €175.06". Green up, red down, plain when level. */
 function Change({ change, unit, was }: { change: number; unit: "%" | "points"; was: string }) {
-  const flat = Math.abs(change) < (unit === "%" ? 0.5 : 0.5);
+  const flat = Math.abs(change) < 0.5;
+  if (flat) return <span>About the same as {was}</span>;
+  const size = `${Math.abs(change).toFixed(1)}${unit === "%" ? "%" : " points"}`;
   return (
-    <span className="flex flex-wrap items-baseline gap-x-1.5">
-      <span className={cn("font-semibold", flat ? "text-muted-foreground" : change > 0 ? "text-up" : "text-down")}>
-        {flat ? "≈ same" : `${change > 0 ? "▲" : "▼"} ${Math.abs(change).toFixed(1)}${unit === "%" ? "%" : " points"}`}
-      </span>
-      <span>· was {was}</span>
+    <span>
+      <span className={cn("font-semibold", change > 0 ? "text-up" : "text-down")}>{change > 0 ? "Up" : "Down"} {size}</span> from {was}
     </span>
+  );
+}
+
+interface Next {
+  /** What the figures say, with the hotel's own numbers. */
+  why: string;
+  /** What that means for the hotel. */
+  means: string;
+  /** What to do about it, and the button that does it. */
+  text?: string;
+  href?: string;
+  cta?: string;
+}
+
+/** What last month suggests doing now. Each answer quotes the figures it rests
+    on; nothing is said when the month gives no clear lead. */
+function lastMonthNext(now: MonthKpi, before: MonthKpi, l: NightLevels, month: string): Next | null {
+  const rate = pct(now.adr, before.adr);
+  const occ = now.occupancy_pct - before.occupancy_pct;
+  const rp = pct(now.revpar, before.revpar);
+  if (now.occupancy_pct >= l.full)
+    return {
+      why: `${now.occupancy_pct.toFixed(1)}% of rooms sold in ${month}, above your full line of ${l.full}%.`,
+      means: "Rooms ran out before guests did, so the rate is what can still grow.",
+      text: "Set the coming months' rates with room to rise.",
+      href: "/pricing",
+      cta: "Rate for a month",
+    };
+  if (occ <= -1 && rate > 0)
+    return {
+      why: `The average rate rose ${rate.toFixed(1)}% while rooms sold fell ${Math.abs(occ).toFixed(1)} points.`,
+      means: "Part of the rate gain was paid for in rooms.",
+      text: "Look at how the coming weeks are filling before raising rates again.",
+      href: "/forecast",
+      cta: "Forecast",
+    };
+  if (rate <= -1 && occ >= 1 && rp < 0)
+    return {
+      why: `The average rate fell ${Math.abs(rate).toFixed(1)}% and rooms sold rose ${occ.toFixed(1)} points, yet revenue per room fell ${Math.abs(rp).toFixed(1)}%.`,
+      means: "The extra rooms did not make up for the lower rate.",
+      text: "Check the rate for the coming months before cutting again.",
+      href: "/pricing",
+      cta: "Rate for a month",
+    };
+  if (now.occupancy_pct < l.quiet)
+    return {
+      why: `${now.occupancy_pct.toFixed(1)}% of rooms sold in ${month}, under your quiet line of ${l.quiet}%.`,
+      means: "Rooms left empty earn nothing, so a group at a lower rate still adds revenue.",
+      text: "Quote the groups that ask.",
+      href: "/group-quote",
+      cta: "Group quote",
+    };
+  return null;
+}
+
+/** What the coming nights ask for, from how many are full or quiet and how far. */
+function comingNext(
+  strip: { date: string; level: Level; rooms: number }[],
+  capacity: number,
+  l: NightLevels,
+  limitMonth: number,
+): Next {
+  const full = strip.filter((n) => n.level === "full");
+  const quiet = strip.filter((n) => n.level === "quiet");
+  const nights = (n: number) => `${n} ${n === 1 ? "night is" : "nights are"}`;
+  if (full.length > 0) {
+    const top = full.reduce((a, b) => (b.rooms > a.rooms ? b : a));
+    return {
+      why: `${nights(full.length)} expected at ${l.full}% of rooms or more, the busiest on ${nightLabel(top.date)} with ${top.rooms} of ${capacity} rooms.`,
+      means: "On such a night a group takes rooms from guests who would pay the full rate, and a no-show leaves a room unsold.",
+      text: "Check the booking limit for these nights, and quote groups at no less than the night's rate.",
+      href: `/booking-limits?month=${limitMonth}`,
+      cta: "Booking limits",
+    };
+  }
+  if (quiet.length > 0) {
+    const low = quiet.reduce((a, b) => (b.rooms < a.rooms ? b : a));
+    return {
+      why: `${nights(quiet.length)} expected under ${l.quiet}% of rooms, the quietest on ${nightLabel(low.date)} with ${low.rooms} of ${capacity} rooms.`,
+      means: "Rooms that stay empty earn nothing, and no guest is displaced by a group on these nights.",
+      text: "Quote the groups that ask.",
+      href: "/group-quote",
+      cta: "Group quote",
+    };
+  }
+  return {
+    why: `Every one of the ${strip.length} nights is expected between ${l.quiet}% and ${l.full}% of rooms.`,
+    means: "None is close enough to full or empty to need a special step.",
+    text: "Keep selling as usual.",
+  };
+}
+
+/** The finding, what it means, and the next step with the button that does it. */
+function NextStep({ next }: { next: Next }) {
+  return (
+    <div className="space-y-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5 text-[14px] text-foreground">
+      <p>
+        <span className="mr-1.5 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">Because</span>
+        {next.why} <span className="text-foreground/80">{next.means}</span>
+      </p>
+      {next.text ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="min-w-0 flex-1">
+            <span className="mr-1.5 text-[12px] font-semibold uppercase tracking-wide text-primary-ink">So</span>
+            <span className="font-medium">{next.text}</span>
+          </p>
+          {next.href && next.cta ? <QuickLink href={next.href} primary>{next.cta}</QuickLink> : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -87,11 +196,14 @@ const LEVEL_CHIP: Record<Level, string> = {
   quiet: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100",
 };
 
-/** What last year's month suggests for this year's decisions, by how many nights filled. */
+/** What last year's month suggests for this year, and the figures that say so. */
 function monthAdvice(m: MonthAhead): { level: Level; text: string } {
-  if (m.full_nights_last_year * 3 >= m.days) return { level: "full", text: "Often full: hold the rate" };
-  if (m.full_nights_last_year * 10 <= m.days) return { level: "quiet", text: "Rarely full: welcome groups" };
-  return { level: "busy", text: "Some full nights: check each" };
+  const n = m.full_nights_last_year;
+  const of = `${n} of ${m.days} nights`;
+  if (n * 3 >= m.days) return { level: "full", text: `${of} were full last year: demand beat the rooms, so hold the rate.` };
+  if (n * 10 <= m.days)
+    return { level: "quiet", text: `Only ${of} were full last year${m.last_year ? ` and ${m.last_year.occupancy_pct.toFixed(0)}% of rooms sold` : ""}: there is room for groups.` };
+  return { level: "busy", text: `${of} were full last year: some nights fill, so check each night's limit.` };
 }
 
 function SectionHead({ title, sub }: { title: string; sub?: string }) {
@@ -148,6 +260,9 @@ export function DashboardView() {
   const count = (l: Level) => strip.filter((n) => n.level === l).length;
   const firstFull = strip.find((n) => n.level === "full")?.date ?? null;
   const limitMonth = Number((firstFull ?? data?.months_ahead[0]?.month ?? "2000-09").slice(5, 7));
+
+  const next = data ? comingNext(strip, data.coming.capacity, levels, limitMonth) : null;
+  const monthNext = now && before ? lastMonthNext(now, before, levels, lastMonthName) : null;
 
   const firstMonth = data?.coming.strip[0]?.date.slice(0, 7);
   const lastYearThen = data?.months_ahead.find((m) => m.month === firstMonth);
@@ -218,6 +333,7 @@ export function DashboardView() {
               />
             </StatGrid>
             <p className="border-l-2 border-primary/50 pl-3 text-[14px] font-medium text-foreground">{lastMonthReading(now, before)}</p>
+            {monthNext ? <NextStep next={monthNext} /> : null}
           </>
         )}
       </section>
@@ -247,14 +363,16 @@ export function DashboardView() {
                   ))}
                 </div>
                 {averageNote ? <p className="text-[13px] text-muted-foreground">{averageNote}</p> : null}
-                <p className="text-[14px] text-foreground/80">
-                  {firstFull
-                    ? `First full night: ${nightLabel(firstFull)}.`
-                    : "No full night expected: rooms are there to fill; groups are welcome."}
-                </p>
+                {firstFull ? (
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[14px] text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100">
+                    <span className="size-2.5 rounded-sm bg-red-600" aria-hidden="true" />
+                    First full night
+                    <b className="text-[15px] font-semibold">{nightLabel(firstFull)}</b>
+                  </p>
+                ) : null}
+                {next ? <NextStep next={next} /> : null}
                 <div className="flex flex-wrap gap-2">
                   <QuickLink href="/nights" icon={<CalendarDays className="size-4" />}>Coming nights</QuickLink>
-                  <QuickLink href={`/booking-limits?month=${limitMonth}`} icon={<BedDouble className="size-4" />}>Booking limits</QuickLink>
                 </div>
                 <NightLevelsLink />
               </div>
@@ -317,7 +435,7 @@ export function DashboardView() {
                       <p className="text-[15px] font-semibold text-foreground">{monthName(m.month)}</p>
                       <p className="text-[12px] text-muted-foreground">Figures from {short} {thisYear - 1}</p>
                     </div>
-                    <span className={cn("inline-flex rounded-full border px-2.5 py-0.5 text-[12px] font-medium", LEVEL_CHIP[advice.level])}>{advice.text}</span>
+                    <p className={cn("min-h-[5.5rem] rounded-lg border px-2.5 py-1.5 text-[12.5px] leading-snug", LEVEL_CHIP[advice.level])}>{advice.text}</p>
                   </div>
                   <div className="flex items-baseline justify-between gap-3 border-b bg-muted/30 px-5 py-3">
                     <span className="text-[13px] font-medium text-foreground">Revenue per room</span>
@@ -335,11 +453,11 @@ export function DashboardView() {
                     ))}
                   </dl>
                   <div className="grid grid-cols-2 gap-2 border-t px-4 py-3 xl:grid-cols-1 2xl:grid-cols-2">
-                    <QuickLink href={`/pricing?month=${mm}`} className="justify-center" arrow={false}>Set rate</QuickLink>
-                    <QuickLink href={`/booking-limits?month=${mm}`} className="justify-center" arrow={false}>Booking limit</QuickLink>
                     {advice.level === "quiet" ? (
-                      <QuickLink href="/group-quote" className="col-span-2 justify-center xl:col-span-1 2xl:col-span-2" arrow={false}>Quote a group</QuickLink>
+                      <QuickLink href="/group-quote" primary className="col-span-2 justify-center xl:col-span-1 2xl:col-span-2" arrow={false}>Quote a group</QuickLink>
                     ) : null}
+                    <QuickLink href={`/pricing?month=${mm}`} primary={advice.level === "full"} className="justify-center" arrow={false}>Set rate</QuickLink>
+                    <QuickLink href={`/booking-limits?month=${mm}`} primary={advice.level === "busy"} className="justify-center" arrow={false}>Booking limit</QuickLink>
                   </div>
                 </div>
               );
@@ -371,11 +489,11 @@ export function DashboardView() {
   );
 }
 
-function QuickLink({ href, icon, children, className, arrow = true }: { href: string; icon?: React.ReactNode; children: React.ReactNode; className?: string; arrow?: boolean }) {
+function QuickLink({ href, icon, children, className, arrow = true, primary = false }: { href: string; icon?: React.ReactNode; children: React.ReactNode; className?: string; arrow?: boolean; primary?: boolean }) {
   return (
     <Link
       href={href}
-      className={cn("group inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-primary hover:text-primary-ink", className)}
+      className={cn("group inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors", primary ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "text-foreground hover:border-primary hover:text-primary-ink", className)}
     >
       {icon}
       {children}
@@ -437,10 +555,11 @@ function NightsCalendar({
         {(["full", "busy", "quiet"] as Level[]).map((l) => (
           <li key={l} className="flex items-center gap-1.5">
             <span className={cn("size-2.5 rounded-sm", LEVEL_DOT[l])} aria-hidden="true" />
-            {l === "full" ? `Full, ${levels.full}%+` : l === "busy" ? `Busy, ${levels.quiet}–${levels.full}%: darker is nearer full` : `Quiet, under ${levels.quiet}%`}
+            {l === "full" ? "Full" : l === "busy" ? "Busy" : "Quiet"}
           </li>
         ))}
       </ul>
+      <p className="mt-1 text-[12px] text-muted-foreground">The darker the amber, the nearer to full.</p>
     </div>
   );
 }
