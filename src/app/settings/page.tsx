@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { homeOf } from "@/lib/accounts";
 import { useSession } from "@/hooks/use-role";
 import { PageHeader } from "@/components/page-header";
-import { NightLevelsForm, WalkCostForm } from "@/components/night-levels-setting";
+import { NightLevelsForm } from "@/components/night-levels-setting";
 import { Card, CardContent } from "@/components/ui/card";
 
 /** Each group of settings is one entry here: a title, a line on what it
@@ -17,12 +17,6 @@ const SECTIONS: { id: string; title: string; about: string; body: ReactNode }[] 
     title: "Full and quiet nights",
     about: "A night counts as full or quiet by the share of the rooms expected to be sold. Overview, Forecast and Coming nights all follow this.",
     body: <NightLevelsForm />,
-  },
-  {
-    id: "moving",
-    title: "Cost of moving a guest",
-    about: "What it usually costs to place a guest in another hotel when the hotel is oversold: the room there, transport and goodwill.",
-    body: <WalkCostForm />,
   },
 ];
 

@@ -75,12 +75,6 @@ Every piece of information on a screen, the decision it supports and why it is t
 ### Coming nights, Reports
 See the front office below. Reports: segment and room-type trend before quoting or setting a goal; room types are letters because the source has no names.
 
-### Settings (revenue manager, front office)
-| Shown | Decision / purpose | Basis | Strength |
-|---|---|---|---|
-| Full from / quiet under, % of rooms | What the hotel calls a full or quiet night | No industry standard; default 95 and 70 | Setting, kept in the browser |
-| Cost of moving a guest: Low / Usual / High | The level Booking limits and Coming nights start from | Walk cost as a multiple of the month's average rate (1.25, 1.5, 2): the room elsewhere, transport, goodwill | Assumption, stated; a screen can still try another level |
-
 ## Reservations
 Group quote and Groups this week, as above, for the one property the person works at.
 
