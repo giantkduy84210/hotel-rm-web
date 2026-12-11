@@ -135,7 +135,7 @@ function comingNext(
     return {
       why: `${full.length} ${full.length === 1 ? "night is" : "nights are"} nearly sold out. The busiest is ${nightLabel(top.date)}, with ${top.rooms} of ${capacity} rooms expected.`,
       means: "On a night like that, a room given to a group is a room you cannot sell to a guest paying more, and a guest who does not turn up leaves a room empty.",
-      text: "Do not quote groups below the usual rate for those nights, and check how many bookings to accept.",
+      text: "Do not quote groups below the usual rate for those nights, and check how many bookings to take.",
       href: `/booking-limits?month=${limitMonth}`,
       cta: "Booking limits",
     };
