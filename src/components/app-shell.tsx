@@ -231,7 +231,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </span>
           )}
           <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} className="hidden w-[260px] sm:flex" />
-          <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} compact className="flex w-[100px] sm:hidden" />
+          <HotelSelect hotels={hotels} value={hotel} onChange={setHotel} compact className="flex w-[150px] sm:hidden" />
           {selectedHotel ? <RoomsChip capacity={selectedHotel.capacity} /> : null}
           <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
             <span className="hidden items-center gap-1.5 whitespace-nowrap text-[13px] text-muted-foreground md:flex">

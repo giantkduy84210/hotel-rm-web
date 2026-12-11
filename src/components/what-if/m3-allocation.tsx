@@ -61,6 +61,16 @@ function weekdayShort(iso: string): { wd: string; day: string } {
   };
 }
 
+/** On a phone the column headings are hidden, so each control carries its own label. */
+function Cell({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground lg:hidden">{label}</span>
+      {children}
+    </div>
+  );
+}
+
 function listGroups(ids: number[], label: (i: number) => string): string {
   const names = ids.map(label);
   if (names.length <= 1) return names.join("");
@@ -236,7 +246,7 @@ export function M3Allocation() {
                 )}
               >
                 <div className={cn("grid grid-cols-2 items-center gap-x-3 gap-y-2", COLS)}>
-                  <Input
+                  <Cell label="Arrival"><Input
                     aria-label={`Arrival group ${i + 1}`}
                     type="date"
                     value={o.arrival}
@@ -244,10 +254,10 @@ export function M3Allocation() {
                     max={LAST_ARRIVAL}
                     onChange={(e) => update(i, { arrival: e.target.value || FIRST_ARRIVAL })}
                     className="h-9 bg-background"
-                  />
-                  <MiniStepper label={`Nights group ${i + 1}`} value={o.nights} min={1} max={7} onChange={(n) => update(i, { nights: n })} />
-                  <MiniStepper label={`Rooms group ${i + 1}`} value={o.rooms} min={1} max={maxRooms(o.room_type)} onChange={(n) => update(i, { rooms: n })} />
-                  <Select
+                  /></Cell>
+                  <Cell label="Nights"><MiniStepper label={`Nights group ${i + 1}`} value={o.nights} min={1} max={7} onChange={(n) => update(i, { nights: n })} /></Cell>
+                  <Cell label="Rooms"><MiniStepper label={`Rooms group ${i + 1}`} value={o.rooms} min={1} max={maxRooms(o.room_type)} onChange={(n) => update(i, { rooms: n })} /></Cell>
+                  <Cell label="Room type"><Select
                     value={o.room_type ?? typeList[0]}
                     items={Object.fromEntries(typeList.map((t) => [t, `Type ${t}`]))}
                     onValueChange={(v) => update(i, { room_type: String(v), rooms: Math.min(o.rooms, maxRooms(String(v))) })}
@@ -262,8 +272,8 @@ export function M3Allocation() {
                         </SelectItem>
                       ))}
                     </SelectContent>
-                  </Select>
-                  <AdornedInput
+                  </Select></Cell>
+                  <Cell label="Rate asked"><AdornedInput
                     aria-label={`Rate group ${i + 1}`}
                     adornment="€"
                     type="number"
@@ -272,7 +282,7 @@ export function M3Allocation() {
                     value={o.rate}
                     onChange={(e) => update(i, { rate: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) })}
                     className="[&_input]:h-9 [&_input]:bg-background [&_input]:font-semibold"
-                  />
+                  /></Cell>
                   <div className="text-right">
                     {row ? (
                       row.accepted ? (
