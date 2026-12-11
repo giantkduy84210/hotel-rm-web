@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BedDouble, CalendarDays, Gauge, Tag, Wallet } from "lucide-react";
+import { BedDouble, CalendarDays, Gauge, Tag, Wallet } from "lucide-react";
 import { fetchDecisions, fetchOverview } from "@/lib/api";
 import type { MonthAhead, MonthKpi, OverviewData, SavedDecision } from "@/lib/types";
 import { formatEuro } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { levelOf, useNightLevels, type Level, type NightLevels } from "@/hooks/use-night-levels";
 import { NightLevelsLink } from "@/components/night-levels-setting";
+import { NextStep, QuickLink, type Next } from "@/components/next-step";
+import { averageNote, comingNext, nightLabel } from "@/lib/guidance";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
@@ -29,11 +31,6 @@ function monthName(ym: string) {
 
 function pct(now: number, before: number) {
   return ((now - before) / before) * 100;
-}
-
-function nightLabel(iso: string) {
-  const d = new Date(`${iso}T00:00:00`);
-  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 }
 
 /** Millions with two decimals, so a comparison like €1.12M against €1.03M stays readable. */
@@ -67,17 +64,6 @@ function Change({ change, unit, was }: { change: number; unit: "%" | "points"; w
       <span className={cn("font-semibold", change > 0 ? "text-up" : "text-down")}>{change > 0 ? "Up" : "Down"} {size}</span> from {was}
     </span>
   );
-}
-
-interface Next {
-  /** What the figures say, with the hotel's own numbers. */
-  why: string;
-  /** What that means for the hotel. */
-  means: string;
-  /** What to do about it, and the button that does it. */
-  text?: string;
-  href?: string;
-  cta?: string;
 }
 
 /** What last month suggests doing now. Each answer quotes the figures it rests
@@ -119,61 +105,6 @@ function lastMonthNext(now: MonthKpi, before: MonthKpi, l: NightLevels, month: s
       cta: "Group quote",
     };
   return null;
-}
-
-/** What the coming nights ask for, from how many are full or quiet and how far. */
-function comingNext(
-  strip: { date: string; level: Level; rooms: number }[],
-  capacity: number,
-  l: NightLevels,
-  limitMonth: number,
-): Next {
-  const full = strip.filter((n) => n.level === "full");
-  const quiet = strip.filter((n) => n.level === "quiet");
-  if (full.length > 0) {
-    const top = full.reduce((a, b) => (b.rooms > a.rooms ? b : a));
-    return {
-      why: `${full.length} ${full.length === 1 ? "night is" : "nights are"} nearly sold out. The busiest is ${nightLabel(top.date)}, with ${top.rooms} of ${capacity} rooms expected.`,
-      means: "On a night like that, a room given to a group is a room you cannot sell to a guest paying more, and a guest who does not turn up leaves a room empty.",
-      text: "Do not quote groups below the usual rate for those nights, and check how many bookings to take.",
-      href: `/booking-limits?month=${limitMonth}`,
-      cta: "Booking limits",
-    };
-  }
-  if (quiet.length > 0) {
-    const low = quiet.reduce((a, b) => (b.rooms < a.rooms ? b : a));
-    return {
-      why: `${quiet.length} ${quiet.length === 1 ? "night is" : "nights are"} quiet. The quietest is ${nightLabel(low.date)}, with ${low.rooms} of ${capacity} rooms expected.`,
-      means: "A room that stays empty earns nothing, and on these nights a group does not take a room from anyone.",
-      text: "Quote the groups that ask.",
-      href: "/group-quote",
-      cta: "Group quote",
-    };
-  }
-  return {
-    why: `None of the next ${strip.length} nights is close to sold out or empty.`,
-    means: "No night needs a special step.",
-    text: "Keep selling as usual.",
-  };
-}
-
-/** The finding and what it means, then the next step with the button that does it. */
-function NextStep({ next }: { next: Next }) {
-  return (
-    <div className="space-y-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5 text-[14px] text-foreground">
-      <p>
-        {next.why} <span className="text-foreground/80">{next.means}</span>
-      </p>
-      {next.text ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p className="min-w-0 flex-1">
-            <span className="font-medium">{next.text}</span>
-          </p>
-          {next.href && next.cta ? <QuickLink href={next.href} primary>{next.cta}</QuickLink> : null}
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 const LEVEL_TEXT: Record<Level, string> = {
@@ -258,16 +189,10 @@ export function DashboardView() {
   const firstFull = strip.find((n) => n.level === "full")?.date ?? null;
   const limitMonth = Number((firstFull ?? data?.months_ahead[0]?.month ?? "2000-09").slice(5, 7));
 
-  const next = data ? comingNext(strip, data.coming.capacity, levels, limitMonth) : null;
+  const next = data ? comingNext(strip, data.coming.capacity, limitMonth) : null;
   const monthNext = now && before ? lastMonthNext(now, before, levels, lastMonthName) : null;
 
-  const firstMonth = data?.coming.strip[0]?.date.slice(0, 7);
-  const lastYearThen = data?.months_ahead.find((m) => m.month === firstMonth);
-  /* Only when last year's month filled more nights than the forecast shows, which is when the average view misleads. */
-  const averageNote =
-    lastYearThen && lastYearThen.full_nights_last_year > count("full")
-      ? `Expected rooms are an average, so more nights can fill than shown: last ${MONTH_NAMES[Number(firstMonth!.slice(5, 7)) - 1]}, ${lastYearThen.full_nights_last_year} of ${lastYearThen.days} did.`
-      : null;
+  const averageText = data ? averageNote(strip, data.months_ahead) : null;
 
   const yearRows = data?.by_month ?? [];
   const both = yearRows.filter((r) => r.this_year != null && r.last_year != null);
@@ -359,15 +284,14 @@ export function DashboardView() {
                     </div>
                   ))}
                 </div>
-                {averageNote ? <p className="text-[13px] text-muted-foreground">{averageNote}</p> : null}
-                {firstFull ? (
+                                {firstFull ? (
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[14px] text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-100">
                     <span className="size-2.5 rounded-sm bg-red-600" aria-hidden="true" />
                     First full night
                     <b className="text-[15px] font-semibold">{nightLabel(firstFull)}</b>
                   </p>
                 ) : null}
-                {next ? <NextStep next={next} /> : null}
+                {next ? <NextStep next={next} note={averageText} /> : null}
                 <div className="flex flex-wrap gap-2">
                   <QuickLink href="/nights" icon={<CalendarDays className="size-4" />}>Coming nights</QuickLink>
                 </div>
@@ -483,19 +407,6 @@ export function DashboardView() {
         </Card>
       </section>
     </div>
-  );
-}
-
-function QuickLink({ href, icon, children, className, arrow = true, primary = false }: { href: string; icon?: React.ReactNode; children: React.ReactNode; className?: string; arrow?: boolean; primary?: boolean }) {
-  return (
-    <Link
-      href={href}
-      className={cn("group inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[13px] font-medium transition-colors", primary ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90" : "text-foreground hover:border-primary hover:text-primary-ink", className)}
-    >
-      {icon}
-      {children}
-      {arrow ? <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" /> : null}
-    </Link>
   );
 }
 

@@ -1,222 +1,154 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import {
-  Area,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useMemo } from "react";
+import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useChartTheme } from "@/lib/charts";
-import { cn } from "cn";
-import { formatDate, formatDateShort, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
+import { nightLabel } from "@/lib/guidance";
+import type { NightLevels } from "@/hooks/use-night-levels";
 import type { ForecastPoint } from "@/lib/types";
-import {
-  ChartTooltip,
-  type RechartsTooltipProps,
-} from "@/components/charts/chart-tooltip";
+import { ChartTooltip, type RechartsTooltipProps } from "@/components/charts/chart-tooltip";
 
-type ChartRow = {
+type Row = {
   date: string;
+  /** Share of the rooms, in per cent. */
   actual?: number;
   forecast?: number;
-  /** Connector segment: the last actual value and the first forecast value,
-      so the two series are drawn joined instead of with a gap. */
+  /** The last past night and the first forecast night, so the lines join. */
   bridge?: number;
 };
 
-function ForecastTooltip({ active, payload }: RechartsTooltipProps) {
+function Tip({ active, payload, capacity }: RechartsTooltipProps & { capacity: number }) {
   if (!active || !payload?.length) return null;
-  const point = payload[0]?.payload as ChartRow | undefined;
-  if (!point) return null;
-  const items: { label: string; value: string }[] = [];
-  if (point.actual != null) {
-    items.push({ label: "Actual rooms", value: formatNumber(point.actual, 1) });
-  }
-  if (point.forecast != null) {
-    items.push({ label: "Forecast rooms", value: formatNumber(point.forecast, 1) });
-  }
-  if (items.length === 0) return null;
-  return <ChartTooltip title={formatDate(point.date)} items={items} />;
+  const r = payload[0]?.payload as Row | undefined;
+  const v = r?.forecast ?? r?.actual;
+  if (!r || v == null) return null;
+  return (
+    <ChartTooltip
+      title={nightLabel(r.date)}
+      items={[{ label: r.forecast != null ? "Expected" : "Sold", value: `${formatNumber((v * capacity) / 100, 0)} rooms, ${v.toFixed(0)}%` }]}
+    />
+  );
 }
 
 /**
- * Nightly forecast in context — the run of actual nights leading into the
- * forecast window (muted), then the forecast itself (primary blue with a
- * flat low-opacity fill) and the dashed amber capacity line. A divider marks
- * where the data ends and the forecast begins.
+ * Rooms expected each night, as a share of the hotel's rooms: the nights just
+ * gone, then the forecast. The "full" line comes from the hotel's own setting,
+ * and the nights above it are marked red, so the count on the page can be
+ * found on the chart.
  */
 export function ForecastChart({
   data,
   capacity,
+  levels,
   history = [],
 }: {
   data: ForecastPoint[];
-  capacity?: number;
-  /** Actual rooms sold per night, ending where the forecast begins. */
+  capacity: number;
+  levels: NightLevels;
   history?: { date: string; rooms: number }[];
 }) {
   const chart = useChartTheme();
-  const [show, setShow] = useState({ actual: true, forecast: true, capacity: true });
+  const pct = (rooms: number) => (100 * rooms) / capacity;
 
-  /* Merge actuals and forecast onto one X axis; dates are normalized to
-     YYYY-MM-DD (occupancy dates arrive with a time suffix). The bridge
-     values carry the two end-points of the join, so the forecast line starts
-     at the last actual night instead of a category-wide gap. */
-  const rows = useMemo<ChartRow[]>(() => {
+  const rows = useMemo<Row[]>(() => {
     const cut = data.length > 0 ? data[0].date.slice(0, 10) : null;
-    const past: ChartRow[] = history
+    const past: Row[] = history
       .filter((h) => cut == null || h.date.slice(0, 10) < cut)
       .slice(-Math.max(data.length, 14))
-      .map((h) => ({ date: h.date.slice(0, 10), actual: h.rooms }));
-    const future: ChartRow[] = data.map((p) => ({
-      date: p.date.slice(0, 10),
-      forecast: p.rooms,
-    }));
-    const lastActual = past.length ? past[past.length - 1].actual : undefined;
-    if (lastActual != null && future.length > 0) {
-      past[past.length - 1].bridge = lastActual;
+      .map((h) => ({ date: h.date.slice(0, 10), actual: pct(h.rooms) }));
+    const future: Row[] = data.map((p) => ({ date: p.date.slice(0, 10), forecast: pct(p.rooms) }));
+    if (past.length && future.length) {
+      past[past.length - 1].bridge = past[past.length - 1].actual;
       future[0].bridge = future[0].forecast;
     }
     return [...past, ...future];
-  }, [data, history]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, history, capacity]);
 
-  const firstForecastDate = data.length > 0 ? data[0].date.slice(0, 10) : null;
+  const values = rows.flatMap((r) => [r.actual, r.forecast]).filter((v): v is number => v != null);
+  const lowest = Math.min(...values);
+  const showQuiet = lowest < levels.quiet + 8;
+  const floor = Math.max(0, Math.floor((Math.min(lowest, showQuiet ? levels.quiet : 100) - 5) / 10) * 10);
+  const ticks = [];
+  for (let v = floor; v <= 100; v += 10) ticks.push(v);
+  const firstForecast = data.length > 0 ? data[0].date.slice(0, 10) : null;
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 pb-3">
-        {(
-          [
-            { key: "actual", label: "Actual", color: chart.axis, on: true },
-            { key: "forecast", label: "Forecast", color: chart.primary, on: true },
-            { key: "capacity", label: "Capacity", color: chart.accent, on: Boolean(capacity) },
-          ] as const
-        )
-          .filter((c) => c.on)
-          .map((c) => (
-            <button
-              key={c.key}
-              type="button"
-              aria-pressed={show[c.key]}
-              onClick={() => setShow((v) => ({ ...v, [c.key]: !v[c.key] }))}
-              className={cn(
-                "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-all active:scale-95",
-                show[c.key]
-                  ? "border-transparent bg-muted text-foreground"
-                  : "border-dashed text-muted-foreground line-through opacity-70",
-              )}
-            >
-              <span
-                className="size-2 rounded-full transition-transform"
-                style={{ backgroundColor: c.color, transform: show[c.key] ? "scale(1)" : "scale(0.5)" }}
-              />
-              {c.label}
-            </button>
-          ))}
-      </div>
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 pb-3 text-[12px] text-muted-foreground">
+        <li className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ backgroundColor: chart.axis }} />Nights just gone</li>
+        <li className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ backgroundColor: chart.primary }} />Expected</li>
+        <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-red-600" />Full night</li>
+      </ul>
       <div className="h-[340px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid stroke={chart.grid} strokeDasharray="2 4" vertical={false} />
             <XAxis
               dataKey="date"
-              tickFormatter={(v: string) => formatDateShort(v)}
-              tick={{ fill: chart.axis, fontSize: 10 }}
+              tickFormatter={(v: string) => new Date(`${v}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+              tick={{ fill: chart.axis, fontSize: 11 }}
               tickLine={false}
               axisLine={{ stroke: chart.grid }}
               minTickGap={44}
             />
             <YAxis
-              tickCount={4}
-              domain={[
-                (dataMin: number) =>
-                  Math.max(0, Math.floor((dataMin - 15) / 10) * 10),
-                (dataMax: number) =>
-                  Math.ceil(
-                    (Math.max(dataMax, capacity ?? 0) + 5) / 10,
-                  ) * 10,
-              ]}
-              tickFormatter={(v: number) => formatNumber(v)}
-              tick={{ fill: chart.axis, fontSize: 10 }}
+              domain={[floor, 104]}
+              ticks={ticks}
+              tickFormatter={(v: number) => `${v}%`}
+              tick={{ fill: chart.axis, fontSize: 11 }}
               tickLine={false}
               axisLine={false}
               width={44}
             />
             <defs>
               <linearGradient id="fc-grad" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor={chart.primary} stopOpacity={0.35} />
+                <stop offset="0%" stopColor={chart.primary} stopOpacity={0.25} />
                 <stop offset="100%" stopColor={chart.primary} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <Tooltip
-              content={<ForecastTooltip />}
-              cursor={{ stroke: chart.axis, strokeDasharray: "3 3" }}
+            <Tooltip content={<Tip capacity={capacity} />} cursor={{ stroke: chart.axis, strokeDasharray: "3 3" }} />
+            {firstForecast ? <ReferenceLine x={firstForecast} stroke={chart.grid} strokeDasharray="4 4" /> : null}
+            <ReferenceLine
+              y={100}
+              stroke={chart.accent}
+              strokeDasharray="5 4"
+              label={{ value: `All ${formatNumber(capacity)} rooms`, position: "insideTopRight", fill: chart.accent, fontSize: 11 }}
             />
-            {firstForecastDate ? (
+            <ReferenceLine
+              y={levels.full}
+              stroke="#dc2626"
+              strokeDasharray="2 3"
+              label={{ value: `Full from ${levels.full}%`, position: "insideTopLeft", fill: "#dc2626", fontSize: 11 }}
+            />
+            {showQuiet ? (
               <ReferenceLine
-                x={firstForecastDate}
-                stroke={chart.grid}
-                strokeDasharray="4 4"
-              />
-            ) : null}
-            {capacity && show.capacity ? (
-              <ReferenceLine
-                y={capacity}
-                stroke={chart.accent}
-                strokeDasharray="5 4"
-                label={{
-                  value: formatNumber(capacity),
-                  position: "insideTopRight",
-                  fill: chart.accent,
-                  fontSize: 10,
-                }}
-              />
-            ) : null}
-            {show.actual ? (
-              <Area
-                type="monotone"
-                dataKey="actual"
-                name="Actual rooms"
+                y={levels.quiet}
                 stroke={chart.axis}
-                strokeWidth={1.75}
-                fill="none"
-                dot={false}
-                activeDot={{ r: 4, fill: chart.axis, stroke: chart.surface, strokeWidth: 2 }}
-                animationDuration={900}
+                strokeDasharray="2 3"
+                label={{ value: `Quiet under ${levels.quiet}%`, position: "insideBottomLeft", fill: chart.axis, fontSize: 11 }}
               />
             ) : null}
-            {show.forecast ? (
-              <Area
-                type="monotone"
-                dataKey="forecast"
-                name="Forecast rooms"
-                stroke={chart.primary}
-                strokeWidth={2.5}
-                fill="url(#fc-grad)"
-                dot={false}
-                activeDot={{ r: 5, fill: chart.accent, stroke: chart.surface, strokeWidth: 2 }}
-                animationDuration={1400}
-                style={{ filter: "drop-shadow(0 3px 5px rgba(74,125,255,.35))" }}
-              />
-            ) : null}
-            {show.forecast ? (
-              <Line
-                type="monotone"
-                dataKey="bridge"
-                name="Join"
-                stroke={chart.primary}
-                strokeWidth={2.5}
-                dot={false}
-                activeDot={false}
-                isAnimationActive={false}
-              />
-            ) : null}
+            <Line type="linear" dataKey="actual" name="Sold" stroke={chart.axis} strokeWidth={1.75} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} connectNulls />
+            <Area
+              type="linear"
+              dataKey="forecast"
+              name="Expected"
+              stroke={chart.primary}
+              strokeWidth={2.25}
+              fill="url(#fc-grad)"
+              isAnimationActive={false}
+              activeDot={{ r: 5, stroke: chart.surface, strokeWidth: 2 }}
+              dot={(p: { cx?: number; cy?: number; payload?: Row; index?: number }) =>
+                p.payload?.forecast != null && p.payload.forecast >= levels.full && p.cx != null && p.cy != null ? (
+                  <circle key={`d${p.index}`} cx={p.cx} cy={p.cy} r={4.5} fill="#dc2626" stroke={chart.surface} strokeWidth={1.5} />
+                ) : (
+                  <g key={`d${p.index}`} />
+                )
+              }
+            />
+            <Line type="linear" dataKey="bridge" name="Join" stroke={chart.primary} strokeWidth={2.25} dot={false} activeDot={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

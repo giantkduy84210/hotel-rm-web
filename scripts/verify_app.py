@@ -301,7 +301,7 @@ def verify_web(api_refs: dict) -> None:
         m1 = api_refs["m1"]
         page.goto(WEB + "/forecast", wait_until="domcontentloaded")
         # the forecast runs by itself when the page opens
-        page.wait_for_selector("text=Nights nearly full", timeout=120_000)
+        page.wait_for_selector("text=Full nights", timeout=120_000)
         page.wait_for_timeout(2000)
         text = page.inner_text("body")
         cap = 187
@@ -357,7 +357,7 @@ FORBIDDEN = ["probability", "likelihood", "distribution", "standard deviation", 
              "models", "not included", "last day of data", "data connected", "warehouse",
              "holt", "snaive", "method"]
 FORBIDDEN_CASE = ["M1", "M2", "M3", "M4", "M5", "LP", "mu"]
-MAIN_SCREENS = [("/", None), ("/forecast", "text=Nights nearly full"), ("/olap", None),
+MAIN_SCREENS = [("/", None), ("/forecast", "text=Full nights"), ("/olap", None),
                 ("/pricing", "text=Revenue per room goal"), ("/booking-limits", "text=bookings"),
                 ("/group-quote", "Work out the quote"), ("/groups-week", "+ Add group")]
 

@@ -34,9 +34,12 @@ Every piece of information on a screen, the decision it supports and why it is t
 ### Forecast
 | Shown | Decision / purpose | Basis | Strength |
 |---|---|---|---|
-| Rooms expected per night, 1 to 8 weeks | See demand before it arrives | Forecast of occupancy by night | Expected value |
-| Nights nearly full (95% or more) | Hold the rate and check limits | Compression nights | Average view: a night can still fill |
-| Rooms per night, busiest night | Scale of demand | Same | Expected value |
+| How far ahead: 1, 2, 4 or 8 weeks, with the dates covered | See demand before it arrives; the weekly meeting looks 1 to 4 weeks ahead, planning up to 8 | Forecast of rooms sold by night | Expected value |
+| Full nights (e.g. 4 of 28), from the user's "full" setting | Which nights to protect | Compression nights | Average view: a night can still fill |
+| Average per night, with its share of the rooms | How busy the whole period is | Same | Expected value |
+| Busiest night, with its share of the rooms | The night needing most attention | Same | Expected value |
+| Suggestion box: how many nights are nearly sold out, which weekday if they share one, the busiest with its rooms, why it matters (a room given to a group is lost to a guest paying more; a no-show leaves a room empty), the step (no group below the usual rate, check how many bookings to take) and the button; a line on the average view when last year filled more nights | Turn the count into an action | Displacement and no-shows on full nights | Rule of thumb read from the figures |
+| Chart: share of the rooms each night, the nights just gone, the expected nights, a red line at the full setting, a quiet line when relevant, red dots on full nights, a line for all rooms | Find the counted nights on the curve and see how close the others come | Same | Expected value, straight lines between nights |
 
 ### Rate for a month
 | Shown | Decision / purpose | Basis | Strength |
