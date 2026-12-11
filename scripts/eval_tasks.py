@@ -164,10 +164,10 @@ def t3(page, task):
     ref = api_run("M4", task["params"])
     s = start(page, task["role"], "Booking limits")
     page.wait_for_timeout(800)
-    s.click(page.get_by_role("button", name="September 2017"))
+    s.click(page.get_by_role("radio", name="Sep"))
     page.wait_for_selector("text=Every night of September 2017", timeout=60_000)
     page.wait_for_timeout(1500)
-    text = page.inner_text("main")
+    text = " ".join(page.inner_text("main").split())
     me = ref["month_effect"]
     want = [f"{ref['B_star']} bookings", f"+€{me['extra_revenue']:,.0f}"]
     return s, text, want, {"limit": ref["B_star"], "extra_revenue": me["extra_revenue"]}
@@ -178,9 +178,9 @@ def t4(page, task):
     usual = next(x for x in ref["scenarios"] if x["key"] == "normal")
     s = start(page, task["role"], "Rate for a month")
     page.wait_for_timeout(800)
-    s.click(page.get_by_role("button", name="October 2017"))
+    s.click(page.get_by_role("radio", name="Oct"))
     s.type(page.locator("#m5-uplift"), "15")
-    page.wait_for_selector("text=To earn", timeout=60_000)
+    page.wait_for_selector("text=Average rate to set in October 2017", timeout=60_000)
     page.wait_for_timeout(2000)
     text = page.inner_text("main")
     want = [euro(usual["required_adr"]), euro(ref["target_revpar"])]
@@ -196,7 +196,7 @@ def t5(page, task):
     page.wait_for_timeout(2500)
     page.wait_for_selector("#night-detail >> text=Stop taking bookings at", timeout=60_000)
     text = " ".join(page.inner_text("#night-detail").split())
-    want = ["Thu 7 Sept", f"Stop taking bookings at {ref['B_star']}"]
+    want = ["Thu 7 Sept", "Stop taking bookings at", f"{ref['B_star']} bookings"]
     return s, text, want, {"limit": ref["B_star"]}
 
 

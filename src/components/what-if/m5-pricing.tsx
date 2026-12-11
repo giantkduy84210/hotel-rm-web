@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, TriangleAlert } from "lucide-react";
 import { runM5 } from "@/lib/api";
 import type { Hotel, M5Params, M5Result, M5Scenario } from "@/lib/types";
 import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
@@ -9,31 +8,38 @@ import { useSelectedHotel } from "@/hooks/use-hotel";
 import { AdornedInput } from "@/components/adorned-input";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
-import { PLAN_MONTHS } from "@/components/what-if/m4-overbooking";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
+import { Answer, Facts, Field, MonthPicker, PLAN_MONTHS, Segmented, TaskLayout, Waiting } from "@/components/decision/kit";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "cn";
 
-const cap = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
+type Reaction = M5Scenario["key"];
+
+const REACTIONS: { value: Reaction; label: string; long: string }[] = [
+  { value: "little", label: "A little", long: "Guests pay little attention to price" },
+  { value: "normal", label: "As usual", long: "Guests react to price as usual" },
+  { value: "strong", label: "A lot", long: "Guests watch prices closely" },
+];
+
+const signed = (x: number) => `${x >= 0 ? "+" : ""}${formatNumber(x, 0)}%`;
 
 /**
- * Target rate: "revenue per room up X% on the same month last year -- what
- * average rate does that need?" The answer depends on how much guests react
- * to price, which the data cannot measure, so the three usual cases are shown
- * side by side and each is checked against rates the hotel has really reached.
+ * Rate for a month: "revenue per room up X% on the same month last year --
+ * what average rate does that take?" The person picks how much their guests
+ * watch prices; the screen gives one rate and checks it against what the
+ * hotel has really reached.
  */
 export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
   void hotels;
   const { hotel, hydrated } = useSelectedHotel();
   const [month, setMonth] = useState(10);
   const [upliftInput, setUpliftInput] = useState("15");
+  const [reaction, setReaction] = useState<Reaction>("normal");
   const [result, setResult] = useState<M5Result | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const uplift = Number(upliftInput);
   const upliftOk = Number.isFinite(uplift) && uplift >= 1 && uplift <= 200;
-  const monthName = PLAN_MONTHS.find((m) => m.month === month)?.label ?? "";
+  const monthLabel = PLAN_MONTHS.find((m) => m.month === month)?.label ?? "";
+  const monthOnly = monthLabel.split(" ")[0];
 
   const key = JSON.stringify({ hotel, month, year: 2017, target_uplift: uplift / 100 } satisfies M5Params);
   const requestId = useRef(0);
@@ -47,110 +53,115 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
         .then((d) => mine === requestId.current && setResult(d))
         .catch((e: unknown) => mine === requestId.current && setError(e instanceof Error ? e.message : "The rate could not be worked out."))
         .finally(() => mine === requestId.current && setRunning(false));
-    }, 400);
+    }, 350);
     return () => clearTimeout(timer);
   }, [hydrated, upliftOk, key]);
 
-  const rc = result?.reality_check;
   const baseYear = result?.baseline_year;
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent>
-          <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
-            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4">
-              <p className={cap}>Month to plan</p>
-              <div className="grid grid-cols-2 gap-2">
-                {PLAN_MONTHS.map((m) => (
-                  <button
-                    key={m.month}
-                    type="button"
-                    onClick={() => setMonth(m.month)}
-                    className={cn(
-                      "flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-[13px] font-medium transition-colors",
-                      month === m.month ? "border-primary/50 bg-primary/10 text-primary-ink" : "bg-background hover:border-primary/40",
-                    )}
-                  >
-                    <CalendarDays className="size-3.5" aria-hidden="true" />
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex flex-col gap-3 rounded-xl border bg-muted/30 p-4">
-              <Label htmlFor="m5-uplift" className={cap}>Revenue per room: rise wanted</Label>
-              <AdornedInput id="m5-uplift" adornment="%" type="number" min={1} max={200} step={1} inputMode="decimal" value={upliftInput} onChange={(e) => setUpliftInput(e.target.value)} aria-invalid={!upliftOk} className="[&_input]:h-10 [&_input]:bg-background [&_input]:text-base [&_input]:font-semibold" />
-              <p className="text-[12px] text-muted-foreground">
-                {upliftOk ? `Compared with the same month of ${baseYear ?? "last year"}.` : "Enter a rise between 1% and 200%."}
-              </p>
-            </div>
-          </div>
-          {error ? <div className="mt-3"><ErrorNote message={error} /></div> : null}
-        </CardContent>
-      </Card>
+  const scenarios = result?.scenarios ?? [];
+  const s = scenarios.find((x) => x.key === reaction);
+  const others = scenarios.filter((x) => x.key !== reaction);
+  const rc = result?.reality_check;
 
-      {running && !result ? <Skeleton className="h-56 w-full rounded-xl" /> : null}
-      {result ? (
-        <div className={cn("space-y-4 transition-opacity duration-300", running && "opacity-60")}>
-          <ResultWarnings warnings={result.warnings} />
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                To earn {formatEuro(result.target_revpar, { decimals: 2 })} per room in {monthName}
-              </CardTitle>
-              <CardDescription>
-                {monthName.split(" ")[0]} {baseYear}: average rate {formatEuro(result.baseline.ADR_0, { decimals: 2 })},{" "}
-                {formatPercent(result.baseline.occ_0 * 100, 0)} of rooms sold, {formatEuro(result.baseline.RevPAR_0, { decimals: 2 })} per room.
-                The rate needed depends on how much your guests watch prices:
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-3 md:grid-cols-3">
-                {(result.scenarios ?? []).map((s) => (
-                  <ScenarioCard key={s.key} s={s} />
-                ))}
-              </div>
-              {rc ? (
-                <p className="mt-4 rounded-lg border bg-muted/30 px-3 py-2.5 text-[13px] leading-relaxed">
-                  <b>What the hotel has really reached:</b> the highest average rate in this month was{" "}
-                  {formatEuro(rc.highest_adr, { decimals: 2 })} ({rc.highest_year})
-                  {rc.largest_yearly_rise_pct != null ? `; the biggest rise from one year to the next was about ${formatNumber(rc.largest_yearly_rise_pct, 0)}%` : ""}.
-                  {(result.scenarios ?? []).some((s) => s.beyond_history) ? " A rise well beyond that is hard to get by raising the rate alone." : ""}
-                </p>
-              ) : null}
-              <p className="mt-3 text-[13px] text-muted-foreground">
-                If guests this season watch prices very closely, a higher rate brings in less per room, not more: the
-                target then cannot be reached by raising the rate.
-              </p>
-            </CardContent>
-          </Card>
-
-        </div>
-      ) : null}
-    </div>
+  const inputs = (
+    <>
+      <MonthPicker value={month} onChange={setMonth} />
+      <Field
+        label="Revenue per room goal"
+        htmlFor="m5-uplift"
+        hint={upliftOk ? `Rise on ${monthOnly} ${baseYear ?? "last year"}.` : "Enter a rise between 1% and 200%."}
+      >
+        <AdornedInput
+          id="m5-uplift"
+          adornment="%"
+          side="right"
+          type="number"
+          min={1}
+          max={200}
+          step={1}
+          inputMode="decimal"
+          value={upliftInput}
+          onChange={(e) => setUpliftInput(e.target.value)}
+          aria-invalid={!upliftOk}
+          className="[&_input]:h-11 [&_input]:text-base [&_input]:font-semibold"
+        />
+      </Field>
+      <Field label="How much do your guests watch prices?" hint="Bookings do not show this. Pick what fits your market this season.">
+        <Segmented ariaLabel="How much guests watch prices" options={REACTIONS} value={reaction} onChange={setReaction} />
+      </Field>
+      {error ? <ErrorNote message={error} /> : null}
+    </>
   );
-}
 
-function ScenarioCard({ s }: { s: M5Scenario }) {
+  if (!result) {
+    return (
+      <TaskLayout inputs={inputs}>
+        {running ? <Skeleton className="h-64 w-full rounded-2xl" /> : <Waiting>Pick a month and a goal.</Waiting>}
+      </TaskLayout>
+    );
+  }
+
+  const reached = s?.reachable && s.required_adr != null;
   return (
-    <div className={cn("rounded-xl border p-4", s.key === "normal" ? "border-primary/30 bg-primary/[0.05]" : "bg-muted/20")}>
-      <p className="text-[13px] font-medium text-foreground">{s.label}</p>
-      {s.reachable && s.required_adr != null ? (
-        <>
-          <p className="mt-1 text-[28px] font-semibold tabular-nums text-primary-ink">{formatEuro(s.required_adr, { decimals: 2 })}</p>
-          <p className="text-[12px] text-muted-foreground">
-            average rate, {s.adr_increase_pct! >= 0 ? "+" : ""}{formatNumber(s.adr_increase_pct!, 0)}% · about{" "}
-            {formatPercent((s.occupancy ?? 0) * 100, 0)} of rooms sold
-          </p>
-          {s.beyond_history ? (
-            <p className="mt-2 flex items-center gap-1.5 text-[12px] font-medium text-warn-ink">
-              <TriangleAlert className="size-3.5" aria-hidden="true" /> Hard to reach by raising the rate
-            </p>
-          ) : null}
-        </>
-      ) : (
-        <p className="mt-2 text-[13px] text-warn-ink">{s.message}</p>
-      )}
-    </div>
+    <TaskLayout inputs={inputs}>
+      <ResultWarnings warnings={result.warnings} />
+      <Answer
+        dim={running}
+        label={`Average rate to set in ${monthLabel}`}
+        value={reached ? formatEuro(s!.required_adr!, { decimals: 2 }) : "Not reachable"}
+        unit={reached ? "per room sold" : undefined}
+        status={
+          reached
+            ? s!.beyond_history
+              ? { tone: "warn", text: "Above anything reached before" }
+              : { tone: "good", text: "Within what the hotel has done" }
+            : { tone: "bad", text: "Raise demand, not the rate" }
+        }
+      >
+        {reached ? (
+          <>
+            Earns <b className="text-foreground">{formatEuro(result.target_revpar, { decimals: 2 })} per room</b>, {signed(uplift)} on{" "}
+            {monthOnly} {baseYear}, with about {formatPercent((s!.occupancy ?? 0) * 100, 0)} of rooms sold.
+          </>
+        ) : (
+          (s?.message ?? "When guests watch prices this closely, a higher rate brings in less per room, not more.")
+        )}
+      </Answer>
+
+      <Facts
+        dim={running}
+        title={`${monthOnly}: last year and now`}
+        rows={[
+          {
+            label: `Average rate, ${monthOnly} ${baseYear}`,
+            hint: `${formatPercent(result.baseline.occ_0 * 100, 0)} of rooms sold, ${formatEuro(result.baseline.RevPAR_0, { decimals: 2 })} per room`,
+            value: formatEuro(result.baseline.ADR_0, { decimals: 2 }),
+          },
+          ...(reached
+            ? [{ label: "Rate needed now", value: `${formatEuro(s!.required_adr!, { decimals: 2 })} (${signed(s!.adr_increase_pct ?? 0)})`, tone: (s!.beyond_history ? "warn" : "good") as "warn" | "good" }]
+            : []),
+          ...(rc
+            ? [
+                { label: `Highest average rate ever in ${monthOnly}`, value: `${formatEuro(rc.highest_adr, { decimals: 2 })} (${rc.highest_year})` },
+                ...(rc.largest_yearly_rise_pct != null
+                  ? [{ label: "Biggest rise from one year to the next", value: `about ${formatNumber(rc.largest_yearly_rise_pct, 0)}%` }]
+                  : []),
+              ]
+            : []),
+        ]}
+      />
+
+      {others.length ? (
+        <Facts
+          dim={running}
+          title="If guests react differently"
+          rows={others.map((o) => ({
+            label: REACTIONS.find((r) => r.value === o.key)?.long ?? o.label,
+            value: o.reachable && o.required_adr != null ? formatEuro(o.required_adr, { decimals: 2 }) : "not reachable",
+            onClick: () => setReaction(o.key),
+          }))}
+        />
+      ) : null}
+    </TaskLayout>
   );
 }

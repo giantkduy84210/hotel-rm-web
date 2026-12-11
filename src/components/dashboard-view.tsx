@@ -412,45 +412,24 @@ export function DashboardView() {
 
       {/* ── Cancellations — the occupancy story, below the revenue story ── */}
       {kpis ? (
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <div className="flex items-baseline gap-3">
-                <p className="text-[13px] font-medium text-muted-foreground">
-                  Cancellation rate
-                </p>
-                <p className="text-[26px] font-semibold tracking-tight tabular-nums text-down">
-                  <CountValue
-                    value={kpis.cancellation_pct}
-                    format={(n) => formatPercent(n)}
-                  />
-                </p>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Of booked room-nights cancelled
+        <Card className="py-0">
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:gap-6">
+            <div className="flex shrink-0 items-baseline gap-3">
+              <p className="text-[14px] font-medium text-foreground">Cancelled</p>
+              <p className="text-[24px] font-semibold tracking-tight tabular-nums text-down">
+                <CountValue value={kpis.cancellation_pct} format={(n) => formatPercent(n)} />
               </p>
+              <p className="text-[13px] text-muted-foreground">of booked room-nights</p>
             </div>
-            <div className="mt-4">
-              <div
-                role="progressbar"
-                aria-label="Cancellation rate"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Number(kpis.cancellation_pct.toFixed(1))}
-                className="relative h-3 w-full overflow-hidden rounded-full bg-muted"
-              >
-                <ProgressFill
-                  pct={kpis.cancellation_pct}
-                  className="bg-gradient-to-r from-down/60 to-down"
-                />
-              </div>
-              <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-muted-foreground">
-                <span>0%</span>
-                <span>25%</span>
-                <span>50%</span>
-                <span>75%</span>
-                <span>100%</span>
-              </div>
+            <div
+              role="progressbar"
+              aria-label="Cancellation rate"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Number(kpis.cancellation_pct.toFixed(1))}
+              className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted"
+            >
+              <ProgressFill pct={kpis.cancellation_pct} className="bg-gradient-to-r from-down/60 to-down" />
             </div>
           </CardContent>
         </Card>

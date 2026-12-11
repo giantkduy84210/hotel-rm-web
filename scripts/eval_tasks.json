@@ -40,7 +40,7 @@
   "task": "How many bookings should we take each night in September 2017, and what does that bring in over the month?",
   "finished": true,
   "steps": 5,
-  "seconds": 6.8,
+  "seconds": 6.9,
   "answer_matches": true,
   "missing": [],
   "reference": {

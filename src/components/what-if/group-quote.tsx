@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { Calculator, CalendarClock, FileText } from "lucide-react";
+import { useCallback, useState, type ReactNode } from "react";
+import { Calculator, FileText } from "lucide-react";
 import { fetchM2Curve, fetchM2Defaults, runM2 } from "@/lib/api";
 import type { Hotel, M2Curve, M2Params, M2Result } from "@/lib/types";
 import { formatDate, formatEuro, formatNumber } from "@/lib/format";
@@ -16,18 +16,15 @@ import { M2BreakevenCurve } from "@/components/charts/m2-breakeven-curve";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
+import { Answer, Facts, Field, TaskLayout, Tip, Waiting, type Tone } from "@/components/decision/kit";
 import { FIRST_PLAN_DAY } from "@/lib/today";
 
 /** Today in the app: the last night in the hotel's records. */
 const FIRST_ARRIVAL = FIRST_PLAN_DAY;
 const DEFAULT_ARRIVAL = "2017-10-09";
 
-const cap = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
-const tile =
-  "flex flex-col gap-3 rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card";
 
 function weekday(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
@@ -111,257 +108,144 @@ export function GroupQuote({ hotels }: { hotels: Hotel[] }) {
 
   const stay = stayRange(arrival, nights);
 
-  return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="space-y-4">
-          <div className="grid gap-3 lg:grid-cols-[1.5fr_1fr_1.2fr]">
-            <div className={tile}>
-              <div className="grid gap-4 sm:grid-cols-[1fr_auto]">
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="gq-arrival" className={cap}>
-                    Arrival date
-                  </Label>
-                  <Input
-                    id="gq-arrival"
-                    type="date"
-                    value={arrival}
-                    min={FIRST_ARRIVAL}
-                    max={maxArrival}
-                    onChange={(e) => setArrival(e.target.value)}
-                    aria-invalid={!arrivalOk}
-                    className="h-10 bg-background font-medium"
-                  />
-                </div>
-                <Stepper stacked id="gq-nights" label="Nights" unit="nights" value={nights} min={1} max={30} onChange={setNights} />
-              </div>
-              {!arrivalOk ? (
-                <p className="text-xs font-medium text-warn-ink">
-                  Pick a date between {formatDate(FIRST_ARRIVAL)} and {formatDate(maxArrival)}.
-                </p>
-              ) : stay ? (
-                <p className="mt-auto flex items-baseline justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-[13px] tabular-nums">
-                  <span className="text-muted-foreground">Stay</span>
-                  <b className="font-semibold text-foreground">{stay}</b>
-                </p>
-              ) : null}
-            </div>
-
-            <div className={tile}>
-              <Stepper stacked id="gq-rooms" label="Rooms asked for" unit="rooms" value={rooms} min={1} max={capacity - 1} onChange={setRooms} />
-              <p className="mt-auto flex items-baseline justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-[13px] tabular-nums">
-                <span className="text-muted-foreground">
-                  {roomCount} × {nights}
-                </span>
-                <b className="whitespace-nowrap font-semibold text-foreground">
-                  {formatNumber(roomCount * nights)}&nbsp;room‑nights
-                </b>
-              </p>
-            </div>
-
-            <div className={tile}>
-              <Label htmlFor="gq-asking" className={cap}>
-                Rate the group asks for <span className="normal-case tracking-normal">(optional)</span>
-              </Label>
-              <AdornedInput
-                id="gq-asking"
-                adornment="€"
-                type="number"
-                min={1}
-                max={1000}
-                step={1}
-                inputMode="decimal"
-                placeholder="per room per night"
-                value={askingInput}
-                onChange={(e) => setAskingInput(e.target.value)}
-                className="[&_input]:h-10 [&_input]:bg-background [&_input]:text-base [&_input]:font-semibold"
-              />
-              <p className="mt-auto text-[12px] text-muted-foreground">
-                Leave empty to get only the lowest rate to quote.
-              </p>
-            </div>
-          </div>
-
-          <details className="rounded-lg border bg-muted/30">
-            <summary className="cursor-pointer select-none px-3 py-2.5 text-xs font-semibold text-foreground">
-              More about the group (optional)
-            </summary>
-            <div className="grid gap-4 border-t px-3 py-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="gq-extra">Extra spend per room per night</Label>
-                <AdornedInput id="gq-extra" adornment="€" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={extraInput} onChange={(e) => setExtraInput(e.target.value)} />
-                <p className="text-[12px] text-muted-foreground">Food, drinks, meeting rooms. Lowers the rate by the same amount.</p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="gq-cost">Cost of servicing a room per night</Label>
-                <AdornedInput id="gq-cost" adornment="€" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={costInput} onChange={(e) => setCostInput(e.target.value)} />
-                <p className="text-[12px] text-muted-foreground">Cleaning, laundry, amenities. Raises the rate by the same amount.</p>
-              </div>
-            </div>
-          </details>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={work} disabled={running || !hydrated || !arrivalOk} className="gap-2">
-              <Calculator className="size-4" aria-hidden="true" />
-              {running ? "Working out…" : "Work out the quote"}
-            </Button>
-            {stale ? (
-              <span className="text-[13px] text-muted-foreground">
-                The request changed. Press the button to update the answer.
-              </span>
-            ) : null}
-          </div>
-          {error ? <ErrorNote message={error} /> : null}
-        </CardContent>
-      </Card>
-
-      {!result && !running && !error ? (
-        <div className="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground">
-          Enter the group&apos;s request and press <b className="text-foreground">Work out the quote</b>.
+  const inputs = (
+    <>
+      <Field label="Arrival date" htmlFor="gq-arrival" hint={!arrivalOk ? `Pick a date between ${formatDate(FIRST_ARRIVAL)} and ${formatDate(maxArrival)}.` : stay ?? undefined}>
+        <Input
+          id="gq-arrival"
+          type="date"
+          value={arrival}
+          min={FIRST_ARRIVAL}
+          max={maxArrival}
+          onChange={(e) => setArrival(e.target.value)}
+          aria-invalid={!arrivalOk}
+          className="h-10 font-medium"
+        />
+      </Field>
+      <div className="space-y-3">
+        <Stepper id="gq-nights" label="Nights" unit="nights" value={nights} min={1} max={30} onChange={setNights} />
+        <Stepper id="gq-rooms" label="Rooms asked for" unit="rooms" value={rooms} min={1} max={capacity - 1} onChange={setRooms} />
+      </div>
+      <Field label="Rate the group offers (optional)" htmlFor="gq-asking" hint="Per room per night. Leave empty to get only the lowest rate.">
+        <AdornedInput
+          id="gq-asking"
+          adornment="€"
+          type="number"
+          min={1}
+          max={1000}
+          step={1}
+          inputMode="decimal"
+          placeholder="e.g. 60"
+          value={askingInput}
+          onChange={(e) => setAskingInput(e.target.value)}
+          className="[&_input]:h-10 [&_input]:text-base [&_input]:font-semibold"
+        />
+      </Field>
+      <details className="group rounded-xl border">
+        <summary className="cursor-pointer select-none px-3 py-2.5 text-[13px] font-medium text-foreground">More about the group</summary>
+        <div className="space-y-4 border-t px-3 py-3">
+          <Field label="Extra spend per room per night" htmlFor="gq-extra" hint="Food, drinks, meeting rooms.">
+            <AdornedInput id="gq-extra" adornment="€" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={extraInput} onChange={(e) => setExtraInput(e.target.value)} />
+          </Field>
+          <Field label="Cost of servicing a room per night" htmlFor="gq-cost" hint="Cleaning, laundry, amenities.">
+            <AdornedInput id="gq-cost" adornment="€" type="number" min={0} step={1} inputMode="decimal" placeholder="0" value={costInput} onChange={(e) => setCostInput(e.target.value)} />
+          </Field>
         </div>
-      ) : null}
-      {running && !result ? <Skeleton className="h-56 w-full rounded-xl" /> : null}
+      </details>
+      <Button onClick={work} disabled={running || !hydrated || !arrivalOk} className="h-10 w-full gap-2">
+        <Calculator className="size-4" aria-hidden="true" />
+        {running ? "Working out…" : "Work out the quote"}
+      </Button>
+      {stale ? <p className="text-[12px] text-muted-foreground">The request changed. Press the button again.</p> : null}
+      {error ? <ErrorNote message={error} /> : null}
+    </>
+  );
 
-      {result ? (
-        <div className={cn("space-y-4 transition-opacity duration-300", (stale || running) && "opacity-60")}>
+  return (
+    <TaskLayout inputs={inputs}>
+      {!result ? (
+        running ? (
+          <Skeleton className="h-64 w-full rounded-2xl" />
+        ) : (
+          <Waiting>Enter the group&apos;s request and press <b className="mx-1 text-foreground">Work out the quote</b>.</Waiting>
+        )
+      ) : (
+        <>
           <ResultWarnings warnings={result.warnings} />
-          <QuoteAnswer result={result} />
-          <QuoteNotes result={result} />
+          <QuoteAnswer result={result} dim={stale || running} />
           {!result.quiet_stay && curve && curve.points.length > 1 ? (
-            <Card>
+            <Card className={cn((stale || running) && "opacity-60")}>
               <CardHeader>
                 <CardTitle>Lowest rate by group size</CardTitle>
-                <CardDescription>
-                  Same dates and nights. Bigger groups push out more individual guests, so they need a higher rate.
-                </CardDescription>
+                <CardDescription>Same dates. Bigger groups push out more individual guests, so they need a higher rate.</CardDescription>
               </CardHeader>
               <CardContent>
                 <M2BreakevenCurve
                   points={curve.points}
                   offeredRate={result.p_L ?? result.floor_rate}
-                  offeredLabel={result.p_L != null ? "Asking" : "Quote"}
+                  offeredLabel={result.p_L != null ? "Offered" : "Quote"}
                   rooms={result.rooms}
                   breakeven={result.floor_rate}
                 />
               </CardContent>
             </Card>
           ) : null}
-        </div>
-      ) : null}
-    </div>
+          <QuoteNotes result={result} />
+        </>
+      )}
+    </TaskLayout>
   );
 }
 
-function QuoteAnswer({ result }: { result: M2Result }) {
+function QuoteAnswer({ result, dim }: { result: M2Result; dim: boolean }) {
   const fit = result.max_rooms_at_rate;
+  const stay = `${formatNumber(result.rooms)} rooms × ${formatNumber(result.nights)} ${result.nights === 1 ? "night" : "nights"}, ${stayRange(result.arrival_date, result.nights) ?? formatDate(result.arrival_date)}`;
+  const offer =
+    result.p_L != null && fit != null
+      ? result.all_rooms_fit
+        ? { tone: "good" as const, text: `At ${formatEuro(result.p_L, { decimals: 2 })}, all ${formatNumber(result.rooms)} rooms are worth giving.` }
+        : fit === 0
+          ? { tone: "bad" as const, text: `At ${formatEuro(result.p_L, { decimals: 2 })}, no rooms are worth giving.` }
+          : { tone: "warn" as const, text: `At ${formatEuro(result.p_L, { decimals: 2 })}, give at most ${formatNumber(fit)} of the ${formatNumber(result.rooms)} rooms.` }
+      : null;
+
+  const rows: { label: ReactNode; value: ReactNode; hint?: ReactNode; tone?: Tone }[] = [];
+  if (offer) {
+    rows.push({ label: `Group offers ${formatEuro(result.p_L!, { decimals: 2 })}`, hint: offer.text, value: result.all_rooms_fit ? "Take it" : fit === 0 ? "Too low" : `${formatNumber(fit!)} rooms`, tone: offer.tone });
+    if (!result.all_rooms_fit) rows.push({ label: `For all ${formatNumber(result.rooms)} rooms, ask for at least`, value: formatEuro(Math.ceil(result.floor_rate), { decimals: 0 }) });
+  }
+  rows.push({ label: "Individual guests usually pay", hint: "these nights", value: formatEuro(result.reference_rate, { decimals: 2 }) });
+  if (!result.quiet_stay && result.max_discount_pct != null) rows.push({ label: "Biggest discount you can give", value: `${formatNumber(Math.max(0, result.max_discount_pct), 0)}%` });
+  if (!result.quiet_stay && result.decisive_night && result.nights > 1) rows.push({ label: "Busiest night", hint: "it sets the rate; moving the dates gives a lower quote", value: weekday(result.decisive_night) });
+
   return (
-    <Card>
-      <CardContent className="space-y-4">
-        {result.quiet_stay ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
-              <p className={cap}>Start the talk at</p>
-              <p className="mt-1 text-[30px] font-semibold tabular-nums text-primary-ink">
-                {formatEuro(result.reference_rate, { decimals: 2 })}
-              </p>
-              <p className="text-[12px] text-muted-foreground">
-                per room per night: what individual guests pay in these nights
-              </p>
-            </div>
-            <div className="rounded-xl border bg-muted/30 p-4">
-              <p className={cap}>Lowest you can go</p>
-              <p className="mt-1 text-[20px] font-semibold leading-snug text-foreground">
-                {result.service_cost ? formatEuro(result.floor_rate, { decimals: 2 }) : "Your cost of servicing a room"}
-              </p>
-              <p className="text-[12px] text-muted-foreground">
-                These nights have plenty of empty rooms, so the group turns no individual guest away.
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
-              <p className={cap}>Lowest rate to quote</p>
-              <p className="mt-1 text-[30px] font-semibold tabular-nums text-primary-ink">
-                {formatEuro(result.floor_rate, { decimals: 2 })}
-              </p>
-              <p className="text-[12px] text-muted-foreground">
-                per room per night, {formatNumber(result.rooms)} rooms × {formatNumber(result.nights)}{" "}
-                {result.nights === 1 ? "night" : "nights"} from {formatDate(result.arrival_date)}
-              </p>
-            </div>
-            <div className="rounded-xl border bg-muted/30 p-4">
-              <p className={cap}>Biggest discount</p>
-              <p className="mt-1 text-[30px] font-semibold tabular-nums text-foreground">
-                {result.max_discount_pct != null ? `${formatNumber(Math.max(0, result.max_discount_pct), 0)}%` : "–"}
-              </p>
-              <p className="text-[12px] text-muted-foreground">
-                below the {formatEuro(result.reference_rate, { decimals: 2 })} individual guests usually pay in these nights
-              </p>
-            </div>
-          </div>
-        )}
-
-        {result.p_L != null && fit != null ? (
-          <div
-            className={cn(
-              "rounded-xl border px-4 py-3",
-              result.all_rooms_fit
-                ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:bg-emerald-500/10 dark:text-emerald-100"
-                : "border-amber-300 bg-amber-50 text-amber-950 dark:bg-amber-500/10 dark:text-amber-100",
-            )}
-          >
-            <p className="text-[15px] font-semibold">
-              {result.all_rooms_fit
-                ? `At ${formatEuro(result.p_L, { decimals: 2 })}, all ${formatNumber(result.rooms)} rooms are worth giving.`
-                : fit === 0
-                  ? `At ${formatEuro(result.p_L, { decimals: 2 })}, no rooms are worth giving.`
-                  : `At ${formatEuro(result.p_L, { decimals: 2 })}, give at most ${formatNumber(fit)} of the ${formatNumber(result.rooms)} rooms.`}
-            </p>
-            {!result.all_rooms_fit ? (
-              <p className="mt-0.5 text-[13px] opacity-80">
-                For all {formatNumber(result.rooms)} rooms, ask for at least {formatEuro(Math.ceil(result.floor_rate), { decimals: 0 })}.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        {!result.quiet_stay && result.decisive_night && result.nights > 1 ? (
-          <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2.5 text-[13px]">
-            <CalendarClock className="mt-0.5 size-4 shrink-0 text-primary-ink" aria-hidden="true" />
-            <p>
-              <b>Busiest night: {weekday(result.decisive_night)}.</b> It sets the rate. Leaving it out or
-              moving the dates gives a lower quote.
-            </p>
-          </div>
-        ) : null}
-      </CardContent>
-    </Card>
+    <>
+      {result.quiet_stay ? (
+        <Answer dim={dim} label="Start the talk at" value={formatEuro(result.reference_rate, { decimals: 2 })} unit="per room per night" status={{ tone: "good", text: "Plenty of empty rooms" }}>
+          What individual guests pay these nights. The group turns nobody away, so any rate above
+          {result.service_cost ? ` ${formatEuro(result.floor_rate, { decimals: 2 })}` : " your cost of servicing a room"} is worth taking. {stay}.
+        </Answer>
+      ) : (
+        <Answer dim={dim} label="Lowest rate to quote" value={formatEuro(result.floor_rate, { decimals: 2 })} unit="per room per night" status={offer ? { tone: offer.tone, text: result.all_rooms_fit ? "Offer is fine" : fit === 0 ? "Offer too low" : "Offer covers part" } : undefined}>
+          Below this, the group earns less than the individual guests it pushes out. {stay}.
+        </Answer>
+      )}
+      <Facts dim={dim} rows={rows} />
+    </>
   );
 }
 
 function QuoteNotes({ result }: { result: M2Result }) {
   const used = result.pickup_share;
   return (
-    <div>
-      <div className="rounded-xl border bg-card p-4 text-[13px] leading-relaxed">
-        <p className="mb-1.5 flex items-center gap-2 font-semibold text-foreground">
-          <FileText className="size-4 text-primary-ink" aria-hidden="true" />
-          Before you send the quote
+    <Tip icon={<FileText className="size-4" aria-hidden="true" />}>
+      <p className="font-medium text-foreground">Before you send the quote</p>
+      {result.pickup_basis && used < 1 ? (
+        <p>
+          Groups booking this far ahead use about {formatNumber(used * 10, 0)} of every 10 rooms they ask for; the rate already allows for that.
         </p>
-        {result.pickup_basis && used < 1 ? (
-          <p>
-            Groups that book this far ahead often use fewer rooms than they ask for: at this hotel,
-            about {formatNumber(used * 10, 0)} of every 10 rooms booked {formatNumber(result.pickup_basis.days_ahead)} days
-            ahead were used. This rate already allows for that.
-          </p>
-        ) : null}
-        <p className="mt-1">
-          Put a release date and a penalty for unused rooms in the contract. Rooms the group gives
-          back before the release date can be sold to individual guests.
-        </p>
-      </div>
-    </div>
+      ) : null}
+      <p>Put a release date and a penalty for unused rooms in the contract.</p>
+    </Tip>
   );
 }
-

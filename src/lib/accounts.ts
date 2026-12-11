@@ -50,6 +50,7 @@ export const ROLE_MENU: Record<Role, NavItem[]> = {
     { href: "/booking-limits", label: "Booking limits", icon: BedDouble },
     { href: "/group-quote", label: "Group quote", icon: UsersRound },
     { href: "/groups-week", label: "Groups this week", icon: Users },
+    { href: "/nights", label: "Coming nights", icon: CalendarRange },
     { href: "/olap", label: "Reports", icon: BarChart3 },
   ],
   res: [

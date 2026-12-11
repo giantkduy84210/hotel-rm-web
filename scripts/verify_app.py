@@ -44,7 +44,7 @@ ROUTES = ["/", "/forecast", "/olap", "/pricing", "/booking-limits", "/group-quot
 ACCOUNTS = {"rm": ("linh", "linh123"), "res": ("minh", "minh123"), "fo": ("an", "an123")}
 MENUS = {
     "rm": ["Overview", "Forecast", "Rate for a month", "Booking limits", "Group quote",
-           "Groups this week", "Reports"],
+           "Groups this week", "Coming nights", "Reports"],
     "res": ["Group quote", "Groups this week"],
     "fo": [],
 }
@@ -339,7 +339,7 @@ FORBIDDEN = ["probability", "likelihood", "distribution", "standard deviation", 
              "holt", "snaive", "method"]
 FORBIDDEN_CASE = ["M1", "M2", "M3", "M4", "M5", "LP", "mu"]
 MAIN_SCREENS = [("/", None), ("/forecast", "text=Rooms sold in total"), ("/olap", None),
-                ("/pricing", "text=To earn"), ("/booking-limits", "text=bookings"),
+                ("/pricing", "text=Average rate to set in"), ("/booking-limits", "text=bookings"),
                 ("/group-quote", "Work out the quote"), ("/groups-week", "Compare the groups")]
 
 
