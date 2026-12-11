@@ -1,0 +1,83 @@
+# Information register
+
+Every piece of information on a screen, the decision it supports and why it is true to hotel practice. Update it in the same change as the screen (see `CLAUDE.md`, rule 3). "Basis" is the hotel practice or data it rests on; "Strength" says how far the number can be trusted.
+
+## Sign-in
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Email, password, show-password, "ask your manager" | Enter the person's own app | Staff accounts with their own work email | Browser check only; not security |
+
+## Header (all roles)
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Hotel (selector for the revenue manager, a fixed name for the others) | Which property the numbers are for | A revenue manager may cover a cluster; reservations and front office belong to one property | Fixed per account |
+| Rooms (e.g. 187) | Scale of every "full" and "limit" | Property capacity | Estimate from the busiest nights; the tooltip says so |
+| Today (31 Aug 2017) | Everything plans from the next day | Last night in the records | Fixed because the data is an extract |
+
+## Revenue manager
+### Overview
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Last month against the same month a year earlier: revenue per room, average rate, rooms sold, revenue, and a sentence on rate or rooms | Is the strategy working; was the change from price or volume | Same-period comparison is how revenue managers read performance | Actual |
+| Coming four weeks: full, busy, quiet nights and a 28-night calendar | Which nights to protect, where to check the booking limit | Pace and demand calendar in the weekly revenue meeting | Expected rooms (average view) |
+| Months ahead: last year's revenue per room, rate, rooms sold, full nights, share of revenue from groups | Starting point for the month's rate; whether groups are welcome | Prior-year comparison for the booking window | Last year's actual |
+| Arrive per 100 booked | The cancellation allowance behind the booking limit | Show-up rate of bookings held a week ahead | Typical for the month, several years |
+| Revenue per room by month, this year beside last | Where a coming month stands against last year; opens its rate | Year-on-year view | Actual |
+| Recent decisions | Shared record of what was decided, by whom, when | Revenue meetings keep decision records | Saved work |
+
+### Forecast
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Rooms expected per night, 1 to 8 weeks | See demand before it arrives | Forecast of occupancy by night | Expected value |
+| Nights nearly full (95% or more) | Hold the rate and check limits | Compression nights | Average view: a night can still fill |
+| Rooms per night, busiest night | Scale of demand | Same | Expected value |
+
+### Rate for a month
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Goal as a rise on last year (empty at first) | Set the month's rate to a revenue-per-room goal | Budget and RevPAR target (year/season rhythm) | Goal entered by the person |
+| How much guests watch prices (3 options) | Choose the guests' reaction to price | Price sensitivity cannot be measured from this data | Stated assumption, three answers shown |
+| Average rate to set, with label vs the hotel's record | The rate and whether it is realistic | Goal seeking against the highest rate on record | Model result |
+| Last year and now, record rate, biggest yearly rise | Reality check of the goal | Historical rates | Actual |
+
+### Booking limits
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Month, cost of moving a guest (Low/Usual/High), servicing cost | Set the booking limit | Overbooking practice: walk cost and no-show | Cost levels are assumptions, stated |
+| Bookings to take at most each night | The limit to apply | Overbooking limit from cancellations | Model result |
+| Nights that filled last year | Whether the limit matters in that month | Overbooking only bites on full nights | Actual |
+| Extra revenue, nights and guests moved, cost, "if the hotel fills" | What the limit earns and costs | Same | Upper bound; note shown for months with few full nights |
+| Warning: guests arriving more often than a year ago | Lower the limit when show-up rises | Show-up drift | Last three months vs same months a year earlier |
+
+### Group quote
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Arrival, nights, rooms, rate offered | The group's request | Group inquiry | Entered |
+| Lowest rate to quote / start the talk at | Quote and negotiate | Displacement of individual guests | Model result |
+| Group offers: rooms worth giving | Accept, counter or refuse | Same | Model result |
+| Individual guests usually pay | Anchor for negotiation | Transient rate | Last years' actual |
+| Discount before the hotel starts to lose money | The floor of the negotiation | Break-even | Floor, not a target; notes costs |
+| Lowest rate by group size | Counter-offer with fewer rooms | Rate depends on group size | Model result |
+| Keep request | Compare groups that want the same week | Group displacement across a week | Saved work |
+| Before you send the quote | Contract terms | Release date and attrition clauses are standard for groups | Pickup of groups booked this far ahead |
+
+### Groups this week
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Kept requests; rows to compare | Which groups to take together | Group allocation across a week | Entered |
+| Put first / needs at least | Take or counter | Displacement | Model result |
+| Value of one room each night | Quote no night below it | Bid price of a room-night | Model result |
+| Week revenue split groups and individuals | Consequence of the choice | Same | Expected |
+
+### Coming nights, Reports
+See the front office below. Reports: segment and room-type trend before quoting or setting a goal; room types are letters because the source has no names.
+
+## Reservations
+Group quote and Groups this week, as above, for the one property the person works at.
+
+## Front office
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| Next 14 nights: rooms expected, stop-at limit, Full/Busy/Quiet | When to stop taking bookings each night | Daily sell limit | Expected value |
+| Chance a guest has to be moved; usually how many | Prepare rooms elsewhere | Walk risk | Model result |
+| Cost per moved guest (Low/Usual/High) | Cost of a walk | Walk cost practice | Assumption, stated |
