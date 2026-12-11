@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, BedDouble, Eye, EyeOff, LogIn, TreePalm } from "lucide-react";
+import { BedDouble, Eye, EyeOff, LogIn } from "lucide-react";
 import { homeOf } from "@/lib/accounts";
 import { useSession } from "@/hooks/use-role";
 import { Input } from "@/components/ui/input";
@@ -47,14 +47,7 @@ export default function LoginPage() {
             One place for the whole team to plan the coming months and answer each request.
           </p>
         </div>
-        <ul className="space-y-2 text-[14px] text-primary-foreground/85">
-          <li className="flex items-center gap-2.5">
-            <TreePalm className="size-4" aria-hidden="true" /> Resort Hotel · Algarve
-          </li>
-          <li className="flex items-center gap-2.5">
-            <Building2 className="size-4" aria-hidden="true" /> City Hotel · Lisbon
-          </li>
-        </ul>
+        <p className="text-[13px] text-primary-foreground/75">Hotel revenue management</p>
       </aside>
 
       {/* Right: the form */}
