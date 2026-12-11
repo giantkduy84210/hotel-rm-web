@@ -3,11 +3,7 @@
 import { formatEuro } from "@/lib/format";
 import { Field, Segmented } from "@/components/decision/kit";
 
-const PRESETS = [
-  { value: 1.25, label: "Low" },
-  { value: 1.5, label: "Usual" },
-  { value: 2, label: "High" },
-];
+import { WALK_COST_LEVELS as PRESETS } from "@/hooks/use-walk-cost";
 
 /** Cost of moving a guest to another hotel, as a share of the month's rate. */
 export function WalkCost({

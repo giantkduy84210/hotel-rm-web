@@ -11,6 +11,7 @@ import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
 import { Answer, Facts, Field, MonthPicker, PLAN_MONTHS, TaskLayout, Tip, Waiting } from "@/components/decision/kit";
 import { WalkCost } from "@/components/decision/walk-cost";
+import { useWalkCost } from "@/hooks/use-walk-cost";
 import { SaveDecision } from "@/components/decision/save-decision";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -25,7 +26,7 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the link; the URL is not available during SSR
     if (m >= 9 && m <= 12) setMonth(m);
   }, []);
-  const [walkCostMultiple, setWalkCostMultiple] = useState(1.5);
+  const [walkCostMultiple, setWalkCostMultiple] = useWalkCost();
   const [costInput, setCostInput] = useState("");
   const [result, setResult] = useState<M4Result | null>(null);
   const [running, setRunning] = useState(false);

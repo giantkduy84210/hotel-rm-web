@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { SlidersHorizontal } from "lucide-react";
 import { DEFAULT_LEVELS, useNightLevels, validLevels } from "@/hooks/use-night-levels";
+import { WALK_COST_LEVELS, useWalkCostDefault } from "@/hooks/use-walk-cost";
+import { Segmented } from "@/components/decision/kit";
 import { cn } from "cn";
 
 /** A shortcut to the setting, placed where "full" and "quiet" are shown. */
@@ -64,6 +66,19 @@ export function NightLevelsForm() {
           Back to 95% and 70%
         </button>
       ) : null}
+    </div>
+  );
+}
+
+/** What the hotel usually pays to move a guest to another hotel. */
+export function WalkCostForm() {
+  const { value, set } = useWalkCostDefault();
+  return (
+    <div className="space-y-3">
+      <Segmented ariaLabel="Usual cost of moving a guest" options={WALK_COST_LEVELS} value={value} onChange={set} />
+      <p className="text-[13px] text-muted-foreground">
+        Low is 1.25 times the month&apos;s average rate, usual 1.5 times, high 2 times. Booking limits and Coming nights start from this; each screen can still try another level.
+      </p>
     </div>
   );
 }

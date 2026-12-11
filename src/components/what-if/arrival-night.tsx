@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrivalNightField, DATA_TODAY, addIsoDays, arrivalTiming } from "@/components/what-if/arrival-night-field";
-import { WALK_COST_DEFAULT } from "@/components/what-if/walk-cost-field";
+import { useWalkCost } from "@/hooks/use-walk-cost";
 import { WalkCost } from "@/components/decision/walk-cost";
 import { Answer, Facts, Waiting } from "@/components/decision/kit";
 import {
@@ -24,7 +24,7 @@ export function ArrivalNightCard({ hotel, night }: { hotel: string; night?: stri
   const [picked, setArrival] = useState(addIsoDays(DATA_TODAY, 7));
   const arrival = night ?? picked;
   const { month, cutoff, valid: validArrival } = arrivalTiming(arrival);
-  const [walkMultiple, setWalkMultiple] = useState(WALK_COST_DEFAULT);
+  const [walkMultiple, setWalkMultiple] = useWalkCost();
   const monthly = useAnalytic(hotel, hotel !== "", fetchMonthlySummary);
   const monthRate = monthly.data?.rows.find((r) => r.month === month)?.avg_adr ?? null;
   const [result, setResult] = useState<M4Result | null>(null);
