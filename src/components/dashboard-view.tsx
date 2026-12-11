@@ -89,7 +89,7 @@ function lastMonthNext(now: MonthKpi, before: MonthKpi, l: NightLevels, month: s
   if (now.occupancy_pct >= l.full)
     return {
       why: `${now.occupancy_pct.toFixed(1)}% of rooms sold in ${month}, above your full line of ${l.full}%.`,
-      means: "Rooms ran out before guests did, so the rate is what can still grow.",
+      means: "Rooms ran out before guests did, so only the rate can still grow.",
       text: "Set the coming months' rates with room to rise.",
       href: "/pricing",
       cta: "Rate for a month",
@@ -130,13 +130,12 @@ function comingNext(
 ): Next {
   const full = strip.filter((n) => n.level === "full");
   const quiet = strip.filter((n) => n.level === "quiet");
-  const nights = (n: number) => `${n} ${n === 1 ? "night is" : "nights are"}`;
   if (full.length > 0) {
     const top = full.reduce((a, b) => (b.rooms > a.rooms ? b : a));
     return {
-      why: `${nights(full.length)} expected at ${l.full}% of rooms or more, the busiest on ${nightLabel(top.date)} with ${top.rooms} of ${capacity} rooms.`,
-      means: "On such a night a group takes rooms from guests who would pay the full rate, and a no-show leaves a room unsold.",
-      text: "Check the booking limit for these nights, and quote groups at no less than the night's rate.",
+      why: `${full.length} ${full.length === 1 ? "night is" : "nights are"} nearly sold out. The busiest is ${nightLabel(top.date)}, with ${top.rooms} of ${capacity} rooms expected.`,
+      means: "On a night like that, a room given to a group is a room you cannot sell to a guest paying more, and a guest who does not turn up leaves a room empty.",
+      text: "Do not quote groups below the usual rate for those nights, and check how many bookings to accept.",
       href: `/booking-limits?month=${limitMonth}`,
       cta: "Booking limits",
     };
@@ -144,16 +143,16 @@ function comingNext(
   if (quiet.length > 0) {
     const low = quiet.reduce((a, b) => (b.rooms < a.rooms ? b : a));
     return {
-      why: `${nights(quiet.length)} expected under ${l.quiet}% of rooms, the quietest on ${nightLabel(low.date)} with ${low.rooms} of ${capacity} rooms.`,
-      means: "Rooms that stay empty earn nothing, and no guest is displaced by a group on these nights.",
+      why: `${quiet.length} ${quiet.length === 1 ? "night is" : "nights are"} quiet. The quietest is ${nightLabel(low.date)}, with ${low.rooms} of ${capacity} rooms expected.`,
+      means: "A room that stays empty earns nothing, and on these nights a group does not take a room from anyone.",
       text: "Quote the groups that ask.",
       href: "/group-quote",
       cta: "Group quote",
     };
   }
   return {
-    why: `Every one of the ${strip.length} nights is expected between ${l.quiet}% and ${l.full}% of rooms.`,
-    means: "None is close enough to full or empty to need a special step.",
+    why: `None of the next ${strip.length} nights is close to sold out or empty.`,
+    means: "No night needs a special step.",
     text: "Keep selling as usual.",
   };
 }
