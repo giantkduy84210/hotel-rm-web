@@ -217,7 +217,17 @@ function QuoteAnswer({ result, dim }: { result: M2Result; dim: boolean }) {
     if (!result.all_rooms_fit) rows.push({ label: `For all ${formatNumber(result.rooms)} rooms, ask for at least`, value: formatEuro(Math.ceil(result.floor_rate), { decimals: 0 }) });
   }
   rows.push({ label: "Individual guests usually pay", hint: "these nights", value: formatEuro(result.reference_rate, { decimals: 2 }) });
-  if (!result.quiet_stay && result.max_discount_pct != null) rows.push({ label: "Biggest discount you can give", value: `${formatNumber(Math.max(0, result.max_discount_pct), 0)}%` });
+  if (!result.quiet_stay && result.max_discount_pct != null) {
+    const pct = Math.max(0, result.max_discount_pct);
+    rows.push({
+      label: "Discount before the hotel starts to lose money",
+      hint:
+        pct > 50 && !result.service_cost
+          ? "A floor, not a target: few guests are pushed out, so nothing but your own costs limits it. Start the talk at the individual rate, and add your cost of servicing a room (More about the group) for a realistic floor."
+          : "A floor, not a target: start the talk at the individual rate.",
+      value: `${formatNumber(pct, 0)}%`,
+    });
+  }
   if (!result.quiet_stay && result.decisive_night && result.nights > 1) rows.push({ label: "Busiest night", hint: "it sets the rate; moving the dates gives a lower quote", value: weekday(result.decisive_night) });
 
   return (
