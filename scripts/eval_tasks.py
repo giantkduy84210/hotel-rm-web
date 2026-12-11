@@ -1,8 +1,8 @@
 """
 EV3 -- the hotel tasks, done in the browser the way a person would.
 
-Each task is written in hotel words. A browser starts on the Dashboard in
-the role that does the job, clicks and types only what a person would, and
+Each task is written in hotel words. A browser opens the app signed out, signs in as
+the person who does the job, clicks and types only what a person would, and
 reads the answer off the screen. Measured per task: finished or not, the
 number of steps (each click or each typed field), the time, and whether the
 answer on screen equals the reference answer computed through the API.
@@ -89,17 +89,28 @@ TASKS = [
 ]
 
 
-def start(page, role: str) -> Session:
-    page.goto(WEB + "/", wait_until="domcontentloaded")
-    page.evaluate(f"localStorage.setItem('hotel-rm.role','{role}');"
+ACCOUNTS = {"rm": ("linh", "linh123"), "res": ("minh", "minh123"), "fo": ("an", "an123")}
+
+
+def start(page, role: str, menu: str | None = None) -> Session:
+    """Open the app signed out, sign in as the person who does the job, then
+    open their screen from the menu (not needed when it is their home)."""
+    page.goto(WEB + "/login", wait_until="domcontentloaded")
+    page.evaluate("localStorage.removeItem('hotel-rm.user');"
                   "localStorage.setItem('hotel-rm.selected-hotel','H1')")
-    page.goto(WEB + "/", wait_until="domcontentloaded")
-    page.wait_for_selector("text=Dashboard", timeout=60_000)
-    page.wait_for_timeout(1500)
+    page.goto(WEB + "/login", wait_until="domcontentloaded")
+    page.wait_for_selector("#username", timeout=60_000)
+    page.wait_for_timeout(1000)
     s = Session(page)
-    s.click(page.get_by_role("link", name="Decision").first)
-    page.wait_for_selector("text=Decision", timeout=30_000)
+    user, password = ACCOUNTS[role]
+    s.type(page.locator("#username"), user)
+    s.type(page.locator("#password"), password)
+    s.click(page.get_by_role("button", name="Sign in"))
+    page.wait_for_selector("main", timeout=60_000)
     page.wait_for_timeout(1500)
+    if menu:
+        s.click(page.locator("nav[aria-label=Primary]").get_by_role("link", name=menu))
+        page.wait_for_timeout(1500)
     return s
 
 
@@ -112,10 +123,10 @@ def t1(page, task):
     s.type(page.get_by_label("Rooms asked for", exact=True), str(p["rooms"]))
     s.type(page.locator("#gq-asking"), str(p["rate"]))
     s.click(page.get_by_role("button", name="Work out the quote"))
-    page.wait_for_selector("text=Lowest rate to quote", timeout=120_000)
+    page.wait_for_selector("text=worth giving", timeout=120_000)
     page.wait_for_timeout(1500)
     text = page.inner_text("main")
-    want = [euro(ref["floor_rate"])]
+    want = [euro(ref["reference_rate"] if ref.get("quiet_stay") else ref["floor_rate"])]
     fit = ref["max_rooms_at_rate"]
     want.append(f"{fit} rooms" if fit != p["rooms"] else f"all {p['rooms']} rooms")
     return s, text, want, {"floor_rate": ref["floor_rate"], "max_rooms_at_rate": fit,
@@ -126,8 +137,7 @@ def t2(page, task):
     offers = task["offers"]
     ref = api_run("M3", {"hotel": "H1", "start_date": "2017-10-09", "end_date": "2017-10-15",
                          "offers": offers})
-    s = start(page, task["role"])
-    s.click(page.get_by_role("tab", name="Which groups fit this week?"))
+    s = start(page, task["role"], "Groups this week")
     page.wait_for_timeout(1500)
     while page.locator("[data-testid^='offer-']").count() > len(offers):
         n = page.locator("[data-testid^='offer-']").count()
@@ -152,8 +162,7 @@ def t2(page, task):
 
 def t3(page, task):
     ref = api_run("M4", task["params"])
-    s = start(page, task["role"])
-    s.click(page.get_by_role("tab", name="How many bookings can we take each night?"))
+    s = start(page, task["role"], "Booking limits")
     page.wait_for_timeout(800)
     s.click(page.get_by_role("button", name="September 2017"))
     page.wait_for_selector("text=Every night of September 2017", timeout=60_000)
@@ -167,8 +176,7 @@ def t3(page, task):
 def t4(page, task):
     ref = api_run("M5", task["params"])
     usual = next(x for x in ref["scenarios"] if x["key"] == "normal")
-    s = start(page, task["role"])
-    s.click(page.get_by_role("tab", name="What average rate do we need?"))
+    s = start(page, task["role"], "Rate for a month")
     page.wait_for_timeout(800)
     s.click(page.get_by_role("button", name="October 2017"))
     s.type(page.locator("#m5-uplift"), "15")
@@ -183,11 +191,12 @@ def t4(page, task):
 def t5(page, task):
     ref = api_run("M4", task["params"])
     s = start(page, task["role"])
-    s.type(page.locator("#an-arrival, input[type=date]").first, "2017-09-07")
-    page.wait_for_selector("text=Stop taking bookings at", timeout=60_000)
-    page.wait_for_timeout(2000)
-    text = page.inner_text("main")
-    want = [f"Sell up to {ref['B_star']}"]
+    page.wait_for_selector("text=Thu 7 Sept", timeout=60_000)
+    s.click(page.get_by_role("button", name="Thu 7 Sept"))
+    page.wait_for_timeout(2500)
+    page.wait_for_selector("#night-detail >> text=Stop taking bookings at", timeout=60_000)
+    text = " ".join(page.inner_text("#night-detail").split())
+    want = ["Thu 7 Sept", f"Stop taking bookings at {ref['B_star']}"]
     return s, text, want, {"limit": ref["B_star"]}
 
 

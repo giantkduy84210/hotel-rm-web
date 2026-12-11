@@ -10,8 +10,8 @@ export default function OlapPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Explore data"
-        subtitle="Add up revenue, room-nights or ADR by day, month, quarter or year — filtered by segment and room type."
+        title="Reports"
+        subtitle="Revenue, room-nights and average rate by day, month, quarter or year, by segment and room type."
       />
       <RollupTab key={hotel} hotel={hotel} hydrated={hydrated} />
     </div>

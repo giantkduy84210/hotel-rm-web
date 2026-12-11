@@ -9,7 +9,6 @@ import { useSelectedHotel } from "@/hooks/use-hotel";
 import { AdornedInput } from "@/components/adorned-input";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
-import { M5SensitivityChart } from "@/components/charts/m5-sensitivity-chart";
 import { PLAN_MONTHS } from "@/components/what-if/m4-overbooking";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -126,30 +125,6 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
             </CardContent>
           </Card>
 
-          <div className="rounded-xl border bg-muted/30 p-4 text-[13px] leading-relaxed">
-            <p className="mb-1.5 font-semibold text-foreground">Not included</p>
-            <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
-              <li>How much guests react to price is not in the data: the three levels are our assumption.</li>
-              <li>Competitor prices and the economy.</li>
-            </ul>
-          </div>
-
-          <details className="rounded-xl border bg-card px-4 py-3">
-            <summary className="cursor-pointer select-none text-[13px] font-medium text-foreground">For analysts: assumptions and sensitivity</summary>
-            <div className="mt-3 space-y-3 text-[13px] text-muted-foreground">
-              <p>
-                Constant-elasticity demand occ(ADR) = occ₀(ADR/ADR₀)^e with e = −0.3 / −0.5 / −0.8 (little / usual / close attention);
-                goal seeking by Brent&apos;s method; occupancy capped at 100%; e ≤ −1 reported as not reachable. Baseline: same month,
-                most recent year. Yearly rises seen in this month: {rc?.yearly_rises_pct.map((x) => `${formatNumber(x, 1)}%`).join(", ") || "–"}.
-              </p>
-              {result.reachable ? (
-                <>
-                  <p>How the rate needed (e = {result.elasticity}) moves when each input is up to 20% higher or lower:</p>
-                  <M5SensitivityChart sensitivity={result.sensitivity} base={result.required_adr} />
-                </>
-              ) : null}
-            </div>
-          </details>
         </div>
       ) : null}
     </div>

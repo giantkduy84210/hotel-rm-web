@@ -1,0 +1,68 @@
+/**
+ * Sign-in accounts. There is no server-side authentication: the role only
+ * decides which screens a person works with, it is not access control.
+ */
+import {
+  BarChart3,
+  BedDouble,
+  CalendarRange,
+  LayoutDashboard,
+  LineChart,
+  Tag,
+  Users,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
+
+export type Role = "rm" | "res" | "fo";
+
+export interface Account {
+  username: string;
+  password: string;
+  name: string;
+  role: Role;
+}
+
+export const ACCOUNTS: Account[] = [
+  { username: "linh", password: "linh123", name: "Linh Tran", role: "rm" },
+  { username: "minh", password: "minh123", name: "Minh Le", role: "res" },
+  { username: "an", password: "an123", name: "An Nguyen", role: "fo" },
+];
+
+export const ROLE_TITLE: Record<Role, string> = {
+  rm: "Revenue manager",
+  res: "Reservations",
+  fo: "Front office",
+};
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}
+
+/** Each person's own menu; the first entry is their home screen. */
+export const ROLE_MENU: Record<Role, NavItem[]> = {
+  rm: [
+    { href: "/", label: "Overview", icon: LayoutDashboard },
+    { href: "/forecast", label: "Forecast", icon: LineChart },
+    { href: "/pricing", label: "Rate for a month", icon: Tag },
+    { href: "/booking-limits", label: "Booking limits", icon: BedDouble },
+    { href: "/group-quote", label: "Group quote", icon: UsersRound },
+    { href: "/groups-week", label: "Groups this week", icon: Users },
+    { href: "/olap", label: "Reports", icon: BarChart3 },
+  ],
+  res: [
+    { href: "/group-quote", label: "Group quote", icon: UsersRound },
+    { href: "/groups-week", label: "Groups this week", icon: Users },
+  ],
+  fo: [{ href: "/nights", label: "Coming nights", icon: CalendarRange }],
+};
+
+export const homeOf = (role: Role) => ROLE_MENU[role][0].href;
+
+export function canOpen(role: Role, pathname: string): boolean {
+  return ROLE_MENU[role].some((i) =>
+    i.href === "/" ? pathname === "/" : pathname === i.href || pathname.startsWith(`${i.href}/`),
+  );
+}

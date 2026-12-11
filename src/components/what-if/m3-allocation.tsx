@@ -344,48 +344,6 @@ export function M3Allocation() {
             <StatCard label="From individual guests" value={formatEuro(result.individual_revenue)} sub="expected, in the rooms left" />
           </StatGrid>
 
-          <div className="rounded-xl border bg-muted/30 p-4 text-[13px] leading-relaxed">
-            <p className="mb-1.5 font-semibold text-foreground">Not included</p>
-            <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
-              <li>Room numbers per type are the most rooms of that type the hotel ever sold in one night, not its room list.</li>
-              <li>No limit on group rooms per night, no room-holding contracts, no minimum stay.</li>
-              <li>What groups spend beyond the room, and the cost of servicing rooms.</li>
-            </ul>
-          </div>
-
-          <details className="rounded-xl border bg-card px-4 py-3">
-            <summary className="cursor-pointer select-none text-[13px] font-medium text-foreground">For analysts: night by night</summary>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[560px] text-[13px] tabular-nums">
-                <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="py-1.5 pr-3 font-medium">Night</th>
-                    <th className="py-1.5 pr-3 text-right font-medium">Individual rooms expected</th>
-                    <th className="py-1.5 pr-3 text-right font-medium">Individual rate</th>
-                    <th className="py-1.5 pr-3 text-right font-medium">Group rooms used</th>
-                    <th className="py-1.5 text-right font-medium">Value of one room</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.nights_detail.map((n) => (
-                    <tr key={n.date} className="border-t">
-                      <td className="py-1.5 pr-3">{formatDateShort(n.date)}</td>
-                      <td className="py-1.5 pr-3 text-right">{formatNumber(n.forecast_rooms, 1)} of {formatNumber(result.capacity)}</td>
-                      <td className="py-1.5 pr-3 text-right">{formatEuro(n.individual_rate, { decimals: 2 })}</td>
-                      <td className="py-1.5 pr-3 text-right">{formatNumber(n.group_rooms, 1)}</td>
-                      <td className="py-1.5 text-right font-medium">{formatEuro(n.room_value, { decimals: 2 })}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="mt-2 text-[12px] text-muted-foreground">
-                Mixed-integer program over the groups; each night valued like the group quote (expected individual
-                sales around the {result.forecast_method === "snaive7" ? "same-night-last-week" : "Holt–Winters"} forecast).
-                A room&apos;s value is the night&apos;s individual rate times the chance the night would fill (the bid price).
-                Room-type caps: {types.map((t) => `${t.type} ${t.capacity}`).join(", ")}.
-              </p>
-            </div>
-          </details>
         </div>
       ) : !running && !error ? (
         <div className="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground">

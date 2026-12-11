@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Calculator, CalendarClock, FileText, Info } from "lucide-react";
+import { Calculator, CalendarClock, FileText } from "lucide-react";
 import { fetchM2Curve, fetchM2Defaults, runM2 } from "@/lib/api";
 import type { Hotel, M2Curve, M2Params, M2Result } from "@/lib/types";
 import { formatDate, formatEuro, formatNumber } from "@/lib/format";
@@ -227,7 +227,7 @@ export function GroupQuote({ hotels }: { hotels: Hotel[] }) {
           <ResultWarnings warnings={result.warnings} />
           <QuoteAnswer result={result} />
           <QuoteNotes result={result} />
-          {curve && curve.points.length > 1 ? (
+          {!result.quiet_stay && curve && curve.points.length > 1 ? (
             <Card>
               <CardHeader>
                 <CardTitle>Lowest rate by group size</CardTitle>
@@ -246,7 +246,6 @@ export function GroupQuote({ hotels }: { hotels: Hotel[] }) {
               </CardContent>
             </Card>
           ) : null}
-          <ForAnalysts result={result} />
         </div>
       ) : null}
     </div>
@@ -258,28 +257,39 @@ function QuoteAnswer({ result }: { result: M2Result }) {
   return (
     <Card>
       <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
-            <p className={cap}>Lowest rate to quote</p>
-            <p className="mt-1 text-[30px] font-semibold tabular-nums text-primary-ink">
-              {formatEuro(result.floor_rate, { decimals: 2 })}
-            </p>
-            <p className="text-[12px] text-muted-foreground">
-              per room per night, {formatNumber(result.rooms)} rooms × {formatNumber(result.nights)}{" "}
-              {result.nights === 1 ? "night" : "nights"} from {formatDate(result.arrival_date)}
-            </p>
-          </div>
-          {result.quiet_stay ? (
-            <div className="rounded-xl border bg-muted/30 p-4">
-              <p className={cap}>Individual guests usually pay</p>
-              <p className="mt-1 text-[30px] font-semibold tabular-nums text-foreground">
+        {result.quiet_stay ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
+              <p className={cap}>Start the talk at</p>
+              <p className="mt-1 text-[30px] font-semibold tabular-nums text-primary-ink">
                 {formatEuro(result.reference_rate, { decimals: 2 })}
               </p>
               <p className="text-[12px] text-muted-foreground">
-                in these nights. The rooms would otherwise stay empty, so start the talk from here.
+                per room per night: what individual guests pay in these nights
               </p>
             </div>
-          ) : (
+            <div className="rounded-xl border bg-muted/30 p-4">
+              <p className={cap}>Lowest you can go</p>
+              <p className="mt-1 text-[20px] font-semibold leading-snug text-foreground">
+                {result.service_cost ? formatEuro(result.floor_rate, { decimals: 2 }) : "Your cost of servicing a room"}
+              </p>
+              <p className="text-[12px] text-muted-foreground">
+                These nights have plenty of empty rooms, so the group turns no individual guest away.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-4">
+              <p className={cap}>Lowest rate to quote</p>
+              <p className="mt-1 text-[30px] font-semibold tabular-nums text-primary-ink">
+                {formatEuro(result.floor_rate, { decimals: 2 })}
+              </p>
+              <p className="text-[12px] text-muted-foreground">
+                per room per night, {formatNumber(result.rooms)} rooms × {formatNumber(result.nights)}{" "}
+                {result.nights === 1 ? "night" : "nights"} from {formatDate(result.arrival_date)}
+              </p>
+            </div>
             <div className="rounded-xl border bg-muted/30 p-4">
               <p className={cap}>Biggest discount</p>
               <p className="mt-1 text-[30px] font-semibold tabular-nums text-foreground">
@@ -289,8 +299,8 @@ function QuoteAnswer({ result }: { result: M2Result }) {
                 below the {formatEuro(result.reference_rate, { decimals: 2 })} individual guests usually pay in these nights
               </p>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {result.p_L != null && fit != null ? (
           <div
@@ -316,15 +326,7 @@ function QuoteAnswer({ result }: { result: M2Result }) {
           </div>
         ) : null}
 
-        {result.quiet_stay ? (
-          <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2.5 text-[13px]">
-            <Info className="mt-0.5 size-4 shrink-0 text-primary-ink" aria-hidden="true" />
-            <p>
-              <b>These nights still have plenty of empty rooms.</b> Taking the group does not turn away
-              individual guests, so any rate above your cost of servicing the rooms adds to revenue.
-            </p>
-          </div>
-        ) : result.decisive_night && result.nights > 1 ? (
+        {!result.quiet_stay && result.decisive_night && result.nights > 1 ? (
           <div className="flex items-start gap-2 rounded-lg border bg-muted/30 px-3 py-2.5 text-[13px]">
             <CalendarClock className="mt-0.5 size-4 shrink-0 text-primary-ink" aria-hidden="true" />
             <p>
@@ -340,13 +342,8 @@ function QuoteAnswer({ result }: { result: M2Result }) {
 
 function QuoteNotes({ result }: { result: M2Result }) {
   const used = result.pickup_share;
-  const notIncluded = [
-    !result.extra_spend ? "What the group spends beyond the room (food, meeting rooms)" : null,
-    !result.service_cost ? "Your cost of servicing each room" : null,
-    "The terms of the contract (release date, penalties)",
-  ].filter(Boolean) as string[];
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div>
       <div className="rounded-xl border bg-card p-4 text-[13px] leading-relaxed">
         <p className="mb-1.5 flex items-center gap-2 font-semibold text-foreground">
           <FileText className="size-4 text-primary-ink" aria-hidden="true" />
@@ -364,54 +361,7 @@ function QuoteNotes({ result }: { result: M2Result }) {
           back before the release date can be sold to individual guests.
         </p>
       </div>
-      <div className="rounded-xl border bg-muted/30 p-4 text-[13px] leading-relaxed">
-        <p className="mb-1.5 font-semibold text-foreground">Not included in this rate</p>
-        <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
-          {notIncluded.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }
 
-function ForAnalysts({ result }: { result: M2Result }) {
-  return (
-    <details className="rounded-xl border bg-card px-4 py-3">
-      <summary className="cursor-pointer select-none text-[13px] font-medium text-foreground">
-        For analysts: night by night
-      </summary>
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[560px] text-[13px] tabular-nums">
-          <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th className="py-1.5 pr-3 font-medium">Night</th>
-              <th className="py-1.5 pr-3 text-right font-medium">Individual rooms expected</th>
-              <th className="py-1.5 pr-3 text-right font-medium">Individual rate</th>
-              <th className="py-1.5 pr-3 text-right font-medium">Individual rooms lost</th>
-              <th className="py-1.5 text-right font-medium">Lowest rate that night</th>
-            </tr>
-          </thead>
-          <tbody>
-            {result.nights_detail.map((n) => (
-              <tr key={n.date} className="border-t">
-                <td className="py-1.5 pr-3">{weekday(n.date)}</td>
-                <td className="py-1.5 pr-3 text-right">{formatNumber(n.forecast_rooms, 1)} of {formatNumber(result.capacity)}</td>
-                <td className="py-1.5 pr-3 text-right">{formatEuro(n.individual_rate, { decimals: 2 })}</td>
-                <td className="py-1.5 pr-3 text-right">{formatNumber(n.rooms_lost, 1)}</td>
-                <td className="py-1.5 text-right font-medium">{formatEuro(n.floor, { decimals: 2 })}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="mt-2 text-[12px] text-muted-foreground">
-          Rooms the group is expected to use: {formatNumber(result.expected_rooms_used, 1)} of{" "}
-          {formatNumber(result.rooms)} ({formatNumber(result.pickup_share * 100, 0)}%). Forecast method:{" "}
-          {result.forecast_method === "snaive7" ? "same night last week" : "Holt–Winters"}; demand spread
-          ±{formatNumber(result.sigma, 1)} rooms. The quote is the average of the nightly rates.
-        </p>
-      </div>
-    </details>
-  );
-}

@@ -610,3 +610,19 @@ export interface CubeRow {
 export interface CubeResponse {
   rows: CubeRow[];
 }
+
+export interface ComingNight {
+  date: string;
+  days_ahead: number;
+  rooms_expected: number;
+  limit: number;
+  over: number;
+  level: "busy" | "normal" | "quiet";
+}
+
+export interface ComingNights {
+  hotel: string;
+  capacity: number;
+  today: string;
+  nights: ComingNight[];
+}

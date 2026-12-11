@@ -40,7 +40,28 @@ import urllib.request
 API = os.environ.get("API_BASE", "http://localhost:8000")
 WEB = os.environ.get("WEB_BASE", "http://localhost:3000")
 
-ROUTES = ["/", "/forecast", "/olap", "/what-if", "/history", "/models"]
+ROUTES = ["/", "/forecast", "/olap", "/pricing", "/booking-limits", "/group-quote", "/groups-week"]
+ACCOUNTS = {"rm": ("linh", "linh123"), "res": ("minh", "minh123"), "fo": ("an", "an123")}
+MENUS = {
+    "rm": ["Overview", "Forecast", "Rate for a month", "Booking limits", "Group quote",
+           "Groups this week", "Reports"],
+    "res": ["Group quote", "Groups this week"],
+    "fo": [],
+}
+HOMES = {"rm": "/", "res": "/group-quote", "fo": "/nights"}
+
+
+def sign_in(page, role: str) -> None:
+    page.goto(WEB + "/login", wait_until="domcontentloaded")
+    page.evaluate("localStorage.removeItem('hotel-rm.user')")
+    page.goto(WEB + "/login", wait_until="domcontentloaded")
+    page.wait_for_selector("#username")
+    page.wait_for_timeout(800)
+    user, password = ACCOUNTS[role]
+    page.fill("#username", user)
+    page.fill("#password", password)
+    page.get_by_role("button", name="Sign in").click()
+    page.wait_for_selector("main", timeout=60_000)
 
 # The canonical published numbers (report + current verified API responses).
 CANONICAL = {
@@ -193,7 +214,17 @@ def verify_web(api_refs: dict) -> None:
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
         page.set_default_timeout(60_000)
 
-        # -- all six routes render ---------------------------------------
+        # -- signed out: every page sends you to sign-in ---------------------
+        page.goto(WEB + "/pricing", wait_until="domcontentloaded")
+        page.wait_for_url("**/login", timeout=30_000)
+        page.fill("#username", "linh")
+        page.fill("#password", "nope")
+        page.get_by_role("button", name="Sign in").click()
+        page.wait_for_selector("[role=alert]")
+        check("signed out goes to sign-in; a wrong password is refused", "/login" in page.url)
+
+        sign_in(page, "rm")
+        # -- the revenue manager's pages render ----------------------------
         for route in ROUTES:
             try:
                 resp = page.goto(WEB + route, wait_until="domcontentloaded")
@@ -227,27 +258,33 @@ def verify_web(api_refs: dict) -> None:
 
         # -- what-if M2: interface run agrees with the API ------------------
         m2 = api_refs["m2"]
-        page.goto(WEB + "/what-if?tab=m2", wait_until="domcontentloaded")
+        page.goto(WEB + "/group-quote", wait_until="domcontentloaded")
         # the screen opens on the worked example; it runs only on the button
         page.wait_for_selector("#gq-arrival")
         page.wait_for_timeout(2000)      # let the page hydrate before clicking
         page.get_by_role("button", name="Work out the quote").click()
-        page.wait_for_selector("text=Lowest rate to quote", timeout=120_000)
+        page.wait_for_selector("text=worth giving", timeout=120_000)
         page.wait_for_timeout(1500)
         text = page.inner_text("body")
-        expected_floor = f"€{m2['floor_rate']:.2f}"
+        # a quiet stay leads with what individual guests pay, a busy one with the floor
+        expected_floor = f"€{(m2['reference_rate'] if m2.get('quiet_stay') else m2['floor_rate']):.2f}"
         expected_rooms = f"all {m2['rooms']} rooms are worth giving"
         ok = expected_floor in text and expected_rooms in text
-        check("what-if group quote matches the API", ok,
+        check("group quote matches the API", ok,
               f"expect {expected_floor}, '{expected_rooms}'")
-        ok, detail = chart_sizes_ok(page)
-        check("what-if charts have non-zero size", ok, detail)
+        if m2.get("quiet_stay"):
+            # a quiet stay shows no size chart: any group size fits
+            n = page.locator("svg.recharts-surface").count()
+            check("quiet stay shows no group-size chart", n == 0, f"{n} charts")
+        else:
+            ok, detail = chart_sizes_ok(page)
+            check("group quote charts have non-zero size", ok, detail)
 
         # -- forecast: interface run agrees with the API ---------------------
         m1 = api_refs["m1"]
         page.goto(WEB + "/forecast", wait_until="domcontentloaded")
         # the forecast runs by itself when the page opens
-        page.wait_for_selector("text=Total room-nights", timeout=120_000)
+        page.wait_for_selector("text=Rooms sold in total", timeout=120_000)
         page.wait_for_selector(f"text={m1['total_rooms']:,.0f}", timeout=15_000)
         text = page.inner_text("body")
         expected_total = f"{m1['total_rooms']:,.0f}"              # 4,827
@@ -266,28 +303,28 @@ def verify_web(api_refs: dict) -> None:
             ok, detail = False, "no charts rendered"
         check("OLAP charts render non-zero", ok, detail)
 
-        # -- roles: each sees only its own questions ------------------------
-        role_tabs = {
-            "rm": ["What average rate do we need?", "How many bookings can we take each night?",
-                   "What should this group pay?", "Which groups fit this week?",
-                   "Will we have to move guests on this night?"],
-            "res": ["What should this group pay?", "Which groups fit this week?"],
-            "fo": ["Will we have to move guests on this night?"],
-        }
-        every = role_tabs["rm"]
-        for role, wanted in role_tabs.items():
-            page.evaluate(f"localStorage.setItem('hotel-rm.role','{role}')")
-            page.goto(WEB + "/what-if", wait_until="domcontentloaded")
-            page.wait_for_selector(f"text={wanted[0]}", timeout=60_000)
-            page.wait_for_timeout(800)
-            text = page.inner_text("main")
-            shown = [q for q in every if q in text]
-            check(f"role {role} sees its own questions", shown == wanted, f"shown={shown}")
-        page.evaluate("localStorage.setItem('hotel-rm.role','rm')")
-
         # -- EV4: no statistics words on the main screens --------------------
         hits = forbidden_hits(page)
         check("no forbidden words on main screens (EV4)", not hits, "; ".join(hits[:6]))
+
+        # -- each person gets their own menu and home; other pages are closed
+        for role in ("res", "fo", "rm"):
+            sign_in(page, role)
+            page.wait_for_url(WEB + HOMES[role], timeout=30_000)
+            page.wait_for_timeout(800)
+            menu = page.evaluate(
+                "Array.from(document.querySelectorAll('nav[aria-label=Primary] a'))"
+                ".map(a => a.textContent.trim())")
+            ok = menu == MENUS[role]
+            if role != "rm":
+                page.goto(WEB + "/pricing", wait_until="domcontentloaded")
+                page.wait_for_url(WEB + HOMES[role], timeout=30_000)
+                ok = ok and page.url.rstrip("/") == (WEB + HOMES[role]).rstrip("/")
+            check(f"{role}: own home, own menu, other pages closed", ok, f"menu={menu} url={page.url}")
+        sign_in(page, "fo")
+        page.wait_for_selector("text=Stop taking bookings at", timeout=120_000)
+        fo_hits = forbidden_hits(page, [("/nights", "text=Stop taking bookings at")])
+        check("front office screen has no forbidden words", not fo_hits, "; ".join(fo_hits[:6]))
 
         browser.close()
 
@@ -297,20 +334,21 @@ FORBIDDEN = ["probability", "likelihood", "distribution", "standard deviation", 
              "monte carlo", "draws", "wape", "mae", "rmse", "mape", "backtest", "elasticity",
              "coefficient", "littlewood", "holt-winters", "holt–winters", "linear program",
              "milp", "dual", "bid price", "newsvendor", "critical ratio", "binomial", "normal",
-             "show-up", "μ", "Δ", "delta", "accept", "reject"]
+             "show-up", "μ", "Δ", "delta", "accept", "reject", "analyst", "analysts", "model",
+             "models", "not included", "last day of data", "data connected", "warehouse",
+             "holt", "snaive", "method"]
 FORBIDDEN_CASE = ["M1", "M2", "M3", "M4", "M5", "LP", "mu"]
-MAIN_SCREENS = [("/", None), ("/forecast", "text=Missed by, on average"), ("/olap", None),
-                ("/history", None), ("/what-if?tab=m5", "text=To earn"),
-                ("/what-if?tab=m4", "text=bookings"), ("/what-if?tab=m2", "Work out the quote"),
-                ("/what-if?tab=m3", "Compare the groups"), ("/what-if?tab=night", "text=Stop taking")]
+MAIN_SCREENS = [("/", None), ("/forecast", "text=Rooms sold in total"), ("/olap", None),
+                ("/pricing", "text=To earn"), ("/booking-limits", "text=bookings"),
+                ("/group-quote", "Work out the quote"), ("/groups-week", "Compare the groups")]
 
 
-def forbidden_hits(page) -> list[str]:
+def forbidden_hits(page, screens=None) -> list[str]:
     """Visible text of every main screen (For analysts sections removed),
     checked against the list in EXECUTION_PROMPT section 8."""
     import re
     hits = []
-    for route, ready in MAIN_SCREENS:
+    for route, ready in screens or MAIN_SCREENS:
         page.goto(WEB + route, wait_until="domcontentloaded")
         page.wait_for_selector("main", timeout=60_000)
         page.wait_for_timeout(2500)

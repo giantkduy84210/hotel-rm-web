@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BedDouble, CalendarRange, Database, Gauge, LineChart, RefreshCw, SlidersHorizontal, Tag, Wallet, WifiOff } from "lucide-react";
+import { ArrowRight, BedDouble, CalendarRange, Gauge, RefreshCw, Tag, UsersRound, Wallet, WifiOff } from "lucide-react";
 import {
   API_BASE,
   fetchDashboard,
@@ -36,24 +36,9 @@ import { DayOfWeekChart } from "@/components/charts/day-of-week-chart";
 import { cn } from "cn";
 
 const DECIDE_NEXT = [
-  {
-    href: "/forecast",
-    icon: LineChart,
-    title: "Check demand ahead",
-    desc: "Forecast the coming weeks",
-  },
-  {
-    href: "/what-if",
-    icon: SlidersHorizontal,
-    title: "Test a decision",
-    desc: "Rates, overbooking, group offers",
-  },
-  {
-    href: "/olap",
-    icon: Database,
-    title: "Explore the data",
-    desc: "Revenue by month, segment and room type",
-  },
+  { href: "/group-quote", icon: UsersRound, title: "Quote a group", desc: "Lowest rate and rooms you can give" },
+  { href: "/booking-limits", icon: BedDouble, title: "Set booking limits", desc: "How many bookings to take each night" },
+  { href: "/pricing", icon: Tag, title: "Rate for a month", desc: "Average rate to reach a revenue goal" },
 ] as const;
 
 export function DashboardView() {
@@ -265,7 +250,7 @@ export function DashboardView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Dashboard" subtitle="How the hotel has done: revenue, rate, rooms sold and who books." />
+      <PageHeader title="Overview" subtitle="Revenue, rate, rooms sold and who books." />
 
       {allOffline ? (
         <Alert className="border-warn/40 bg-warn/[0.04]">
@@ -302,8 +287,8 @@ export function DashboardView() {
           <div
             key={kpiWindow}
             role="note"
-            aria-label={`KPI period: ${kpiPeriod.fullRange} — ${kpiPeriod.count}. Charts below keep the full data window.`}
-            title={`KPI strip: ${kpiPeriod.fullRange} (${kpiPeriod.count}). The charts and month-of-year tables below keep the full data window.`}
+            aria-label={`KPI period: ${kpiPeriod.fullRange} — ${kpiPeriod.count}.`}
+            title={`KPI strip: ${kpiPeriod.fullRange} (${kpiPeriod.count}).`}
             className="flex h-9 items-center gap-2 rounded-lg border border-input bg-background px-3 text-[13px] text-muted-foreground animate-in fade-in slide-in-from-left-2 duration-300"
           >
             <CalendarRange className="size-3.5 shrink-0 text-primary" />
@@ -323,7 +308,7 @@ export function DashboardView() {
           onClick={() => setRefreshKey((k) => k + 1)}
           disabled={refreshing}
           aria-label="Refresh data"
-          title="Refresh — re-query the warehouse now"
+          title="Refresh"
           className="group ml-auto flex size-9 shrink-0 items-center justify-center rounded-lg border border-input bg-background text-muted-foreground transition-all hover:border-primary/50 hover:text-primary active:scale-90 disabled:opacity-50"
         >
           <RefreshCw

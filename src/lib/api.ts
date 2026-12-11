@@ -3,6 +3,7 @@
  * Override with NEXT_PUBLIC_API_BASE_URL if the backend lives elsewhere.
  */
 import type {
+  ComingNights,
   BacktestResponse,
   CubeResponse,
   DashboardData,
@@ -87,6 +88,10 @@ export function fetchHealth(): Promise<{ status: string; models: number }> {
 
 export function fetchHotels(): Promise<Hotel[]> {
   return request<Hotel[]>("/api/hotels");
+}
+
+export function fetchComingNights(hotel: string, days = 14): Promise<ComingNights> {
+  return request<ComingNights>(`/api/nights/${hotel}?days=${days}`);
 }
 
 export function fetchDashboard(

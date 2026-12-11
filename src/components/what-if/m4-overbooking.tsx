@@ -5,13 +5,12 @@ import { CalendarDays, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 import { runM4 } from "@/lib/api";
 import type { Hotel, M4Params, M4Result } from "@/lib/types";
-import { formatEuro, formatNumber, formatPercent } from "@/lib/format";
+import { formatEuro, formatNumber } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { AdornedInput } from "@/components/adorned-input";
 import { ErrorNote } from "@/components/error-note";
 import { ResultWarnings } from "@/components/result-warnings";
 import { ChartSkeleton } from "@/components/loading";
-import { M4ProfitCurve } from "@/components/charts/m4-profit-curve";
 import { WalkCostField } from "@/components/what-if/walk-cost-field";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -134,42 +133,13 @@ export function M4Overbooking({ hotels }: { hotels: Hotel[] }) {
                     <Tile label="Cost of moving them" value={formatEuro(me.walk_fees)} sub="already taken off the extra revenue" />
                   </div>
                   <p className="text-[12px] text-muted-foreground">
-                    Estimates, assuming every night is booked up to the limit.
+                    On peak nights (events, holidays) check the night on its own.
                   </p>
                 </>
               )}
             </CardContent>
           </Card>
 
-          <div className="grid gap-3 lg:grid-cols-2">
-            <div className="rounded-xl border bg-card p-4 text-[13px] leading-relaxed">
-              <p className="mb-1.5 font-semibold text-foreground">How to use it</p>
-              <p>One limit for the whole month. On peak nights (events, holidays) look at the night on its own. Guests staying several nights are counted like one-night guests.</p>
-            </div>
-            <div className="rounded-xl border bg-muted/30 p-4 text-[13px] leading-relaxed">
-              <p className="mb-1.5 font-semibold text-foreground">Not included</p>
-              <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
-                <li>Limits by day or by room type</li>
-                {!result.service_cost ? <li>Your cost of servicing each room (enter it above)</li> : null}
-                <li>The real cost of moving a guest: 1.5 times the rate is our assumption</li>
-              </ul>
-            </div>
-          </div>
-
-          <details className="rounded-xl border bg-card px-4 py-3">
-            <summary className="cursor-pointer select-none text-[13px] font-medium text-foreground">For analysts: the numbers behind the limit</summary>
-            <div className="mt-3 space-y-3 text-[13px]">
-              <p className="text-muted-foreground">
-                Bookings still on the books {result.cutoff_days} days before arrival that finally arrived (not cancelled) in {result.month_name},
-                past years: {formatNumber(result.kept)} of {formatNumber(result.on_books)} ({formatPercent(result.showup_probability * 100, 2)}).
-                Room rate {formatEuro(result.adr, { decimals: 2 })}, walk cost {formatEuro(result.walk_cost, { decimals: 2 })}, critical ratio {formatNumber(result.critical_ratio, 4)}.
-                Per night: expected profit {formatEuro(result.expected_profit)}, probability of at least one walk {formatPercent(result.p_walk_at_least_one * 100, 1)},
-                expected walks {formatNumber(result.expected_walks, 2)}. Monte Carlo ({formatNumber(result.mc.reps)} nights): mean {formatEuro(result.mc.profit_mean)},
-                95% range {formatEuro(result.mc.profit_ci95[0])}–{formatEuro(result.mc.profit_ci95[1])}. Binomial newsvendor.
-              </p>
-              <M4ProfitCurve capacity={result.capacity} bStar={result.B_star} showupProbability={result.showup_probability} adr={result.adr - result.service_cost} walkCost={result.walk_cost} flagged={result.hit_scan_bound} />
-            </div>
-          </details>
         </div>
       ) : null}
     </div>

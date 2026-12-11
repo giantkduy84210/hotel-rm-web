@@ -1,76 +1,70 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ACCOUNTS, type Account, type Role } from "@/lib/accounts";
 
-export type Role = "rm" | "res" | "fo";
+export type { Role } from "@/lib/accounts";
 
-export const ROLES: { value: Role; label: string; hint: string }[] = [
-  { value: "rm", label: "Revenue manager", hint: "Plans the month and the week" },
-  { value: "res", label: "Reservations", hint: "Answers group requests" },
-  { value: "fo", label: "Front office", hint: "Runs the arrival nights" },
-];
+const USER_KEY = "hotel-rm.user";
+const ROLE_KEY = "hotel-rm.role";
+const CHANGE_EVENT = "hotel-rm:session";
 
-const STORAGE_KEY = "hotel-rm.role";
-const CHANGE_EVENT = "hotel-rm:role";
+const find = (u: string | null) => ACCOUNTS.find((a) => a.username === u) ?? null;
 
-const isRole = (v: unknown): v is Role => v === "rm" || v === "res" || v === "fo";
-/* The old two-role build stored "ops" (group quotes and arrival nights). */
-const fromStored = (v: string | null): Role | null =>
-  v === "ops" ? "res" : isRole(v) ? v : null;
-
-/**
- * The active role, shared by every screen and persisted to localStorage (same
- * pattern as the hotel selection). The role is a task view, not access
- * control: it changes what the Decision screen shows.
- */
-export function useRole(): {
-  role: Role;
-  setRole: (role: Role) => void;
+/** The signed-in person, kept in localStorage and shared by every screen. */
+export function useSession(): {
+  account: Account | null;
   hydrated: boolean;
+  signIn: (username: string, password: string) => Account | null;
+  signOut: () => void;
 } {
-  const [role, setRoleState] = useState<Role>("rm");
+  const [account, setAccount] = useState<Account | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   /* eslint-disable react-hooks/set-state-in-effect -- one-time hydration of
      persisted state; cannot read localStorage during SSR render */
   useEffect(() => {
     try {
-      const saved = fromStored(window.localStorage.getItem(STORAGE_KEY));
-      if (saved) setRoleState(saved);
+      setAccount(find(window.localStorage.getItem(USER_KEY)));
     } catch {
-      // storage unavailable; keep default
+      // storage unavailable: signed out
     }
     setHydrated(true);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
-    const onSameTab = (event: Event) => {
-      const value = (event as CustomEvent<Role>).detail;
-      if (isRole(value)) setRoleState(value);
-    };
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY && isRole(event.newValue)) {
-        setRoleState(event.newValue);
-      }
-    };
-    window.addEventListener(CHANGE_EVENT, onSameTab);
-    window.addEventListener("storage", onStorage);
+    const sync = () => setAccount(find(window.localStorage.getItem(USER_KEY)));
+    window.addEventListener(CHANGE_EVENT, sync);
+    window.addEventListener("storage", sync);
     return () => {
-      window.removeEventListener(CHANGE_EVENT, onSameTab);
-      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(CHANGE_EVENT, sync);
+      window.removeEventListener("storage", sync);
     };
   }, []);
 
-  const setRole = (next: Role) => {
-    setRoleState(next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // ignore persistence failures
-    }
-    window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: next }));
+  const signIn = (username: string, password: string) => {
+    const a = ACCOUNTS.find(
+      (x) => x.username === username.trim().toLowerCase() && x.password === password,
+    );
+    if (!a) return null;
+    window.localStorage.setItem(USER_KEY, a.username);
+    window.localStorage.setItem(ROLE_KEY, a.role);
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+    return a;
   };
 
-  return { role, setRole, hydrated };
+  const signOut = () => {
+    window.localStorage.removeItem(USER_KEY);
+    window.localStorage.removeItem(ROLE_KEY);
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  };
+
+  return { account, hydrated, signIn, signOut };
+}
+
+/** The role of the signed-in person (revenue manager when signed out). */
+export function useRole(): { role: Role; hydrated: boolean } {
+  const { account, hydrated } = useSession();
+  return { role: account?.role ?? "rm", hydrated };
 }

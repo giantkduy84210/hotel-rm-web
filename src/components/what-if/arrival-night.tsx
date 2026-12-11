@@ -18,29 +18,12 @@ import { ErrorNote } from "@/components/error-note";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { Card, CardContent } from "@/components/ui/card";
 
-/**
- * The operations desk applies the models with their default assumptions.
- * Each card is written as the sentence the person at the desk needs:
- * take it / quote this number / stop at this limit.
- */
-/** The decision, set apart: a small label, then the one line to act on. */
-function YourAnswer({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="rounded-xl border border-primary/30 bg-primary/[0.06] px-5 py-4">
-      <p className="text-xs font-medium uppercase tracking-[0.14em] text-primary-ink">
-        Your answer
-      </p>
-      <p className="mt-1 text-xl font-semibold leading-snug text-foreground">
-        {children}
-      </p>
-    </div>
-  );
-}
 
 /* ── 2. the arrival night: limit and walks ──────────────────── */
 
-export function ArrivalNightCard({ hotel }: { hotel: string }) {
-  const [arrival, setArrival] = useState(addIsoDays(DATA_TODAY, 7));
+export function ArrivalNightCard({ hotel, night }: { hotel: string; night?: string }) {
+  const [picked, setArrival] = useState(addIsoDays(DATA_TODAY, 7));
+  const arrival = night ?? picked;
   const { month, cutoff, valid: validArrival } = arrivalTiming(arrival);
   const [walkMultiple, setWalkMultiple] = useState(WALK_COST_DEFAULT);
   const monthly = useAnalytic(hotel, hotel !== "", fetchMonthlySummary);
@@ -65,7 +48,7 @@ export function ArrivalNightCard({ hotel }: { hotel: string }) {
     } catch (e) {
       if (mine !== requestId.current) return;
       setResult(null);
-      setError(e instanceof Error ? e.message : "The model call failed.");
+      setError(e instanceof Error ? e.message : "Could not get the answer. Try again.");
     } finally {
       if (mine === requestId.current) setLoading(false);
     }
@@ -83,19 +66,6 @@ export function ArrivalNightCard({ hotel }: { hotel: string }) {
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardContent className="space-y-3">
-          <ArrivalNightField id="ops-night" arrival={arrival} onChange={setArrival} />
-          <div className="rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
-            <WalkCostField
-              multiple={walkMultiple}
-              onChange={setWalkMultiple}
-              rate={monthRate}
-            />
-          </div>
-          {error ? <ErrorNote message={error} /> : null}
-        </CardContent>
-      </Card>
 
       <Card className={cn("transition-opacity duration-300", stale && result && "opacity-60")}>
         <CardContent>
@@ -113,9 +83,6 @@ export function ArrivalNightCard({ hotel }: { hotel: string }) {
                   {formatNumber(result.capacity)} rooms.
                 </p>
               </div>
-              <YourAnswer>
-                Sell up to {formatNumber(result.B_star)}, then stop.
-              </YourAnswer>
               <StatGrid cols={3}>
                 <StatCard
                   label="Nights a guest must be moved"
@@ -124,8 +91,8 @@ export function ArrivalNightCard({ hotel }: { hotel: string }) {
                 />
                 <StatCard
                   label="Guests to move"
-                  value={`about ${Math.max(0, Math.round(walks * 10))} per 10 nights`}
-                  sub="when every night is booked to the limit"
+                  value={`about ${Math.max(0, Math.round(walks * 10))} in 10 nights`}
+                  sub="if every night is booked to the limit"
                 />
                 <StatCard
                   label="Cost per moved guest"
@@ -139,6 +106,19 @@ export function ArrivalNightCard({ hotel }: { hotel: string }) {
               Pick the arrival night — the answer appears here.
             </p>
           )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="space-y-3">
+          {night ? null : <ArrivalNightField id="ops-night" arrival={arrival} onChange={setArrival} />}
+          <div className="rounded-xl border bg-muted/30 p-4 transition-colors focus-within:border-primary/50 focus-within:bg-card">
+            <WalkCostField
+              multiple={walkMultiple}
+              onChange={setWalkMultiple}
+              rate={monthRate}
+            />
+          </div>
+          {error ? <ErrorNote message={error} /> : null}
         </CardContent>
       </Card>
     </div>
