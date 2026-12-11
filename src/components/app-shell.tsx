@@ -5,11 +5,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { BedDouble, Building2, CalendarDays, LogOut, Menu, Moon, Settings, Sun, TreePalm, X } from "lucide-react";
+import { BedDouble, Building2, CalendarDays, LogOut, Menu, Moon, Sun, TreePalm, X } from "lucide-react";
 import { fetchHotels } from "@/lib/api";
 import type { Hotel } from "@/lib/types";
 import { TODAY } from "@/lib/today";
-import { ROLE_MENU, ROLE_TITLE, canOpen, homeOf } from "@/lib/accounts";
+import { ROLE_MENU, ROLE_TITLE, SETTINGS_ITEM, canOpen, hasSettings, homeOf } from "@/lib/accounts";
 import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useSession } from "@/hooks/use-role";
 import { HotelSelect } from "@/components/hotel-select";
@@ -72,8 +72,9 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   if (!account) return null;
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   return (
-    <nav aria-label="Primary" className="flex flex-col gap-1 px-3">
-      {ROLE_MENU[account.role].map((item) => {
+    <nav aria-label="Primary" className="flex flex-1 flex-col gap-1 px-3">
+      {[...ROLE_MENU[account.role], ...(hasSettings(account.role) ? [SETTINGS_ITEM] : [])].map((item) => {
+        const settings = item === SETTINGS_ITEM;
         const active = isActive(item.href);
         const Icon = item.icon;
         return (
@@ -84,6 +85,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             className={cn(
               "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+              settings && "mt-auto",
               active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
@@ -142,16 +144,6 @@ function UserMenu() {
             <p className="text-[13px] font-medium text-foreground">{account.name}</p>
             <p className="text-[11px] text-muted-foreground">{ROLE_TITLE[account.role]}</p>
           </div>
-          {account.role !== "res" ? (
-            <Link
-              href="/settings"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-foreground hover:bg-muted"
-            >
-              <Settings className="size-4" aria-hidden="true" /> Settings
-            </Link>
-          ) : null}
           <button
             type="button"
             role="menuitem"
@@ -214,7 +206,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const myHotels = hotels.filter((h) => account.hotels.includes(h.code));
   const selectedHotel = hotels.find((h) => h.code === hotel) ?? null;
-  const many = ROLE_MENU[account.role].length > 1;
+  const many = ROLE_MENU[account.role].length > 1 || hasSettings(account.role);
 
   return (
     <div className="min-h-full">

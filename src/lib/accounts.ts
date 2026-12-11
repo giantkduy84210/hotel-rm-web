@@ -8,6 +8,7 @@ import {
   CalendarRange,
   LayoutDashboard,
   LineChart,
+  Settings,
   Tag,
   Users,
   UsersRound,
@@ -62,6 +63,10 @@ export const ROLE_MENU: Record<Role, NavItem[]> = {
   ],
   fo: [{ href: "/nights", label: "Coming nights", icon: CalendarRange }],
 };
+
+/** Settings sits at the foot of the left menu, for the roles that read full and quiet nights. */
+export const SETTINGS_ITEM: NavItem = { href: "/settings", label: "Settings", icon: Settings };
+export const hasSettings = (role: Role) => role !== "res";
 
 /** Screens every role that reads full and quiet nights may open besides its menu. */
 const EXTRA: Record<Role, string[]> = { rm: ["/settings"], res: [], fo: ["/settings"] };
