@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { BedDouble, LogIn } from "lucide-react";
+import { BedDouble, Eye, EyeOff, LogIn } from "lucide-react";
 import { homeOf } from "@/lib/accounts";
 import { useSession } from "@/hooks/use-role";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ export default function LoginPage() {
   const { signIn } = useSession();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
@@ -34,7 +35,8 @@ export default function LoginPage() {
           </span>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">Hotel RM</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Sign in with your staff account</p>
+            <p className="mt-1 text-sm font-medium text-foreground/80">Hotel revenue management</p>
+            <p className="text-sm text-muted-foreground">Sign in with your staff account</p>
           </div>
         </div>
 
@@ -45,7 +47,7 @@ export default function LoginPage() {
               id="username"
               type="email"
               autoComplete="email"
-              placeholder="name@role.com"
+              placeholder="Your work email"
               autoFocus
               value={username}
               onChange={(e) => {
@@ -57,17 +59,27 @@ export default function LoginPage() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setError(null);
-              }}
-              className="h-10"
-            />
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setError(null);
+                }}
+                className="h-10 pr-10"
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((s) => !s)}
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+              >
+                {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+              </button>
+            </div>
           </div>
           {error ? (
             <p role="alert" className="text-[13px] font-medium text-red-600 dark:text-red-400">
@@ -81,6 +93,7 @@ export default function LoginPage() {
             <LogIn className="size-4" aria-hidden="true" /> Sign in
           </button>
         </form>
+        <p className="text-center text-[13px] text-muted-foreground">Forgot your password? Ask your manager.</p>
       </div>
     </div>
   );
