@@ -2,18 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { BedDouble, CalendarDays, Eye, EyeOff, LogIn, Tag, UsersRound } from "lucide-react";
+import { Building2, BedDouble, Eye, EyeOff, LogIn, TreePalm } from "lucide-react";
 import { homeOf } from "@/lib/accounts";
 import { useSession } from "@/hooks/use-role";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-/* What each person does here, in the words of the job. No account details. */
-const JOBS = [
-  { icon: Tag, who: "Revenue manager", what: "Sets the rate for the month, the booking limits and which groups to take." },
-  { icon: UsersRound, who: "Reservations", what: "Answers groups that ask for rooms with a rate worth quoting." },
-  { icon: CalendarDays, who: "Front office", what: "Sees each coming night and when to stop taking bookings." },
-] as const;
 
 const FIELD =
   "h-11 border-slate-300 bg-white text-[15px] text-slate-900 placeholder:text-slate-500 focus-visible:border-primary dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100";
@@ -46,25 +39,22 @@ export default function LoginPage() {
           </span>
           <span className="text-lg font-semibold text-white">Hotel RM</span>
         </div>
-        <div className="max-w-[460px] space-y-8">
+        <div className="max-w-[460px] space-y-6">
           <h2 className="text-[34px] font-semibold leading-tight tracking-tight text-white">
             Rates, groups and booking limits, decided with the numbers in front of you.
           </h2>
-          <ul className="space-y-5">
-            {JOBS.map(({ icon: Icon, who, what }) => (
-              <li key={who} className="flex gap-4">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/15">
-                  <Icon className="size-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="text-[15px] font-semibold text-white">{who}</p>
-                  <p className="text-[14px] leading-relaxed text-primary-foreground/85">{what}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <p className="text-[16px] leading-relaxed text-primary-foreground/85">
+            One place for the whole team to plan the coming months and answer each request.
+          </p>
         </div>
-        <p className="text-[13px] text-primary-foreground/75">Hotel revenue management for the resort and the city hotel.</p>
+        <ul className="space-y-2 text-[14px] text-primary-foreground/85">
+          <li className="flex items-center gap-2.5">
+            <TreePalm className="size-4" aria-hidden="true" /> Resort Hotel · Algarve
+          </li>
+          <li className="flex items-center gap-2.5">
+            <Building2 className="size-4" aria-hidden="true" /> City Hotel · Lisbon
+          </li>
+        </ul>
       </aside>
 
       {/* Right: the form */}
