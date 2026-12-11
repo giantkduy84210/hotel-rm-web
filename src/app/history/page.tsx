@@ -39,7 +39,7 @@ import { cn } from "cn";
 const MODEL_FILTERS = [
   { value: "all", label: "All tasks" },
   { value: "M1", label: "Demand forecast" },
-  { value: "M2", label: "Group decision" },
+  { value: "M2", label: "Group quote" },
   { value: "M3", label: "Allocation" },
   { value: "M4", label: "Overbooking" },
   { value: "M5", label: "Pricing" },
@@ -57,9 +57,9 @@ const PAGE_SIZES = [25, 50, 100, 200];
 const HEADLINE_LABELS: Record<string, string> = {
   M1: "Total room-nights",
   M2: "Expected revenue change",
-  M3: "Window revenue",
+  M3: "Revenue for the week",
   M4: "Booking limit",
-  M5: "Required ADR",
+  M5: "Average rate needed",
 };
 
 /** A recorded month-of-year parameter as a name, e.g. 8 -> "August". */
@@ -75,29 +75,28 @@ function paramFacts(modelId: string, p: Record<string, unknown>): string[] {
   switch (modelId) {
     case "M1":
       out.push(`${String(p.horizon ?? "?")} nights ahead`);
-      out.push(`${methodLabel(String(p.method ?? "auto"))} method`.replace("Auto (backtest winner) method", "Best method"));
+      out.push(`${methodLabel(String(p.method ?? "auto"))} method`);
       break;
     case "M2":
       out.push(formatDate(p.arrival_date as string));
       out.push(`${String(p.rooms)} rooms × ${String(p.nights)} nights`);
-      out.push(`${formatEuro(n(p.rate))} per night`);
+      if (p.rate != null) out.push(`${formatEuro(n(p.rate))} asked`);
       break;
     case "M3": {
       const offers = Array.isArray(p.offers) ? p.offers.length : 0;
       out.push(`${formatDate(p.start_date as string)} – ${formatDate(p.end_date as string)}`);
-      out.push(`${offers} offer${offers === 1 ? "" : "s"}`);
+      out.push(`${offers} group${offers === 1 ? "" : "s"}`);
       break;
     }
     case "M4":
-      out.push(monthParamLabel(p.month));
+      out.push(`${monthParamLabel(p.month)}${p.year != null ? ` ${String(p.year)}` : ""}`);
       out.push(`decided ${String(p.cutoff ?? 7)} days ahead`);
       out.push(`walk cost ×${String(p.walk_cost_multiple ?? 1.5)}`);
       if (p.showup_override != null)
-        out.push(`show-up ${(n(p.showup_override) * 100).toFixed(1)}%`);
+        out.push(`${(n(p.showup_override) * 100).toFixed(1)}% of bookings arrive (own figure)`);
       break;
     case "M5":
-      out.push(monthParamLabel(p.month));
-      out.push(`sensitivity ${String(p.elasticity ?? -0.8)}`);
+      out.push(`${monthParamLabel(p.month)}${p.year != null ? ` ${String(p.year)}` : ""}`);
       out.push(`target +${Math.round(n(p.target_uplift ?? 0.2) * 100)}%`);
       break;
   }
@@ -128,12 +127,24 @@ function Facts({ modelId, params }: { modelId: string; params: Record<string, un
 const HEADLINE_SUB: Record<string, string> = {
   M1: "room-nights forecast",
   M2: "vs keeping the rooms",
-  M3: "revenue from the window",
-  M4: "bookings to accept",
+  M3: "revenue for the week",
+  M4: "bookings to take",
   M5: "needed to hit the target",
 };
 
-function Headline({ modelId, value }: { modelId: string; value: number | null }) {
+/** Version 1.1 of the group quote records the lowest rate, not a revenue change. */
+const isRateQuote = (modelId: string, version?: string | null) =>
+  modelId === "M2" && version != null && version !== "1.0";
+
+function Headline({ modelId, value, version }: { modelId: string; value: number | null; version?: string | null }) {
+  if (isRateQuote(modelId, version) && value != null) {
+    return (
+      <div className="text-right">
+        <span className="text-[15px] font-semibold tabular-nums text-foreground">{formatEuro(value, { decimals: 2 })}</span>
+        <span className="block text-[11px] text-muted-foreground">lowest rate per room a night</span>
+      </div>
+    );
+  }
   if (value == null) {
     return (
       <div className="text-right">
@@ -184,7 +195,7 @@ function formatHeadline(modelId: string, value: number | null): string {
     case "M4":
       return `Booking limit ${formatNumber(value)}`;
     case "M5":
-      return `${formatEuro(value, { decimals: 2 })} ADR`;    default:
+      return `${formatEuro(value, { decimals: 2 })} average rate`;    default:
       return formatNumber(value);
   }
 }
@@ -196,21 +207,26 @@ const PARAM_LABELS: Record<string, string> = {
   arrival_date: "Arrival date",
   nights: "Nights",
   rooms: "Rooms",
-  rate: "Group rate (€)",
+  rate: "Rate the group asked (€)",
+  year: "Year",
+  extra_spend: "Group extra spend per room (€)",
+  service_cost: "Cost of servicing a room (€)",
+  pickup_override: "Share of group rooms used (own figure)",
+  baseline: "Compared with",
   p_L: "Group rate (€)",
   p_H: "Non-group rate (€)",
   mu: "Forecast demand (rooms)",
   sigma: "Forecast swing (rooms)",
   cutoff: "Days ahead of arrival",
   walk_cost_multiple: "Walk-cost multiple",
-  showup_override: "Show-up override",
+  showup_override: "Share of bookings that arrive (own figure)",
   elasticity: "Price sensitivity",
   target_uplift: "Revenue target uplift",
-  horizon: "Horizon (nights)",
+  horizon: "Nights ahead",
   method: "Method",
   start_date: "Start date",
   end_date: "End date",
-  offers: "Offers",
+  offers: "Groups",
 };
 
 function formatParamValue(key: string, value: unknown): string {
@@ -550,11 +566,9 @@ export default function HistoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Run history"
-        subtitle={
-          total > 0
-            ? `${total.toLocaleString()} runs`
-            : undefined
-        }
+        subtitle={`Every answer the app has given, with the inputs used: look one up or compare two.${
+          total > 0 ? ` ${total.toLocaleString()} so far.` : ""
+        }`}
         actions={
           <>
             <Select
@@ -705,7 +719,7 @@ export default function HistoryPage() {
                           <FactLine modelId={run.model_id} params={run.params} />
                         </div>
                         <div className="order-2 lg:order-none">
-                          <Headline modelId={run.model_id} value={run.headline_kpi} />
+                          <Headline modelId={run.model_id} value={run.headline_kpi} version={run.model_version} />
                         </div>
                       </div>
                     );
@@ -831,7 +845,7 @@ export default function HistoryPage() {
                   </tr>
                   <tr className="border-b bg-muted/60">
                     <th scope="row" className="py-3 pr-4 text-left text-xs font-medium text-muted-foreground">
-                      Headline KPI
+                      Main result
                     </th>
                     {selectedRuns.map((run, i) => (
                       <td
@@ -839,10 +853,12 @@ export default function HistoryPage() {
                         className="border-l px-4 py-3"
                       >
                         <span className="block text-xs text-muted-foreground">
-                          {HEADLINE_LABELS[run.model_id] ?? "Headline KPI"}
+                          {isRateQuote(run.model_id, run.model_version) ? "Lowest rate to quote" : HEADLINE_LABELS[run.model_id] ?? "Main result"}
                         </span>
                         <span className="mt-1 block text-[19px] font-semibold tracking-tight tabular-nums text-foreground">
-                          {formatHeadline(run.model_id, run.headline_kpi)}
+                          {isRateQuote(run.model_id, run.model_version) && run.headline_kpi != null
+                            ? formatEuro(run.headline_kpi, { decimals: 2 })
+                            : formatHeadline(run.model_id, run.headline_kpi)}
                         </span>
                       </td>
                     ))}

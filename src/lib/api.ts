@@ -249,6 +249,18 @@ export function fetchModelCatalog(): Promise<ModelCatalogEntry[]> {
   return request<ModelCatalogEntry[]>("/api/models");
 }
 
+export interface ModelVersion {
+  model_id: string;
+  version: string;
+  released: string;
+  change: string;
+}
+
+/** Every released version of every model, oldest first. */
+export function fetchModelHistory(): Promise<ModelVersion[]> {
+  return request<{ rows: ModelVersion[] }>("/api/models/history").then((d) => d.rows);
+}
+
 async function runModel<TParams, TResult>(
   modelId: string,
   params: TParams,

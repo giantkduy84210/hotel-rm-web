@@ -119,13 +119,13 @@ export function formatDateTime(value: string | null | undefined): string {
 export function methodLabel(method: string | null | undefined): string {
   switch (method) {
     case "holt_winters":
-      return "Holt-Winters";
+      return "Seasonal pattern";
     case "snaive7":
       return "Repeat last week";
     case "yoy_snaive364":
-      return "Same week last year (364)";
+      return "Same week last year";
     case "auto":
-      return "Auto (backtest winner)";
+      return "Best method";
     default:
       return method ?? "—";
   }

@@ -23,12 +23,6 @@ import {
 import { Label } from "@/components/ui/label";
 import { ToggleGroup } from "@/components/olap/toggle-group";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
   Table,
   TableBody,
   TableCell,
@@ -51,8 +45,8 @@ const METHODS: {
   desc: string;
   recommended?: boolean;
 }[] = [
-  { value: "auto", name: "Recommended", desc: "Best scorer on this hotel's history", recommended: true },
-  { value: "holt_winters", name: "Holt-Winters", desc: "Level, trend and weekly pattern" },
+  { value: "auto", name: "Recommended", desc: "The method that came closest on this hotel's past seasons", recommended: true },
+  { value: "holt_winters", name: "Seasonal pattern", desc: "Follows the level, the trend and the weekly pattern" },
   { value: "snaive7", name: "Repeat last week", desc: "Copies the same weekday pattern from the previous week" },
   { value: "yoy_snaive364", name: "Same week last year", desc: "Repeats last year's matching week" },
 ];
@@ -122,7 +116,7 @@ export default function ForecastPage() {
       } catch (err: unknown) {
         if (cancelled) return;
         setBacktestError(
-          err instanceof Error ? err.message : "Failed to load backtest results.",
+          err instanceof Error ? err.message : "Could not load the past comparison.",
         );
         setBacktestLoading(false);
       }
@@ -371,7 +365,7 @@ export default function ForecastPage() {
                 label="Method used"
                 accent="amber"
                 value={methodLabel(result.method).split(" (")[0].replace("-", "\u2011")}
-                sub={lastRunParams?.method === "auto" ? "Selected by backtest" : "Your selection"}
+                sub={lastRunParams?.method === "auto" ? "Came closest on past seasons" : "Your selection"}
               />
               <StatCard
                 label="Average per night"
@@ -424,69 +418,11 @@ export default function ForecastPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-1.5">
-                Backtest comparison
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <button
-                          type="button"
-                          className="inline-flex size-4 cursor-help items-center justify-center rounded-full border border-border text-[10px] font-medium leading-none text-muted-foreground"
-                          aria-label="How the backtest is evaluated"
-                        >
-                          i
-                        </button>
-                      }
-                    />
-                    <TooltipContent
-                      side="top"
-                      className="block max-w-[460px] px-4 py-3 text-[13px] leading-relaxed"
-                    >
-                      <p className="text-[13px] font-semibold text-background">
-                        How the backtest is scored
-                      </p>
-                      <p className="mt-1 text-background/80">
-                        At each of {backtest?.n_cutoffs ?? "several"} monthly
-                        cut-offs, every method forecasts the next 28 nights
-                        using only the nights before that cut-off. Lower is
-                        better on every metric.
-                      </p>
-                      <dl className="mt-2.5 space-y-1.5">
-                        <div>
-                          <dt className="inline font-semibold text-background">MAE</dt>
-                          <dd className="ml-1.5 inline text-background/80">
-                            average absolute miss per night, in rooms.
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="inline font-semibold text-background">RMSE</dt>
-                          <dd className="ml-1.5 inline text-background/80">
-                            square root of the mean squared miss; penalises
-                            large misses more than MAE.
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="inline font-semibold text-background">WAPE</dt>
-                          <dd className="ml-1.5 inline text-background/80">
-                            total absolute error ÷ total rooms demanded — a
-                            scale-free percentage.
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="inline font-semibold text-background">
-                            Error spread
-                          </dt>
-                          <dd className="ml-1.5 inline text-background/80">
-                            pooled standard deviation of the errors — the σ
-                            handed to the group and overbooking models.
-                          </dd>
-                        </div>
-                      </dl>
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              </CardTitle>
+              <CardTitle>How close each method came before</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Each method forecast the next four weeks from {backtest?.n_cutoffs ?? "several"} points in the past, using only
+                what was known then. The smaller the miss, the better.
+              </p>
             </CardHeader>
             <CardContent>
               {backtestError ? (
@@ -495,67 +431,62 @@ export default function ForecastPage() {
                 <TableSkeleton rows={3} />
               ) : backtest?.metrics?.length ? (
                 <>
-                  <BacktestChart
-                    data={backtest.metrics}
-                    winner={backtest.winner}
-                  />
-                  <div className="mt-5">
-                    <Table scrollLabel="Backtest WAPE table">
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Method</TableHead>
-                          <TableHead className="text-right">WAPE</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {backtest.metrics.map((row) => {
-                          const isWinner = row.method === backtest.winner;
-                          return (
-                            <TableRow key={row.method} className="transition-colors hover:bg-muted/50">
-                              <TableCell>
-                                <span className="flex items-center gap-2">
-                                  <span
-                                    className={cn(
-                                      "font-medium",
-                                      isWinner && "text-foreground",
-                                    )}
-                                  >
-                                    {methodLabel(row.method)}
-                                  </span>
-                                  {isWinner ? (
-                                    <Badge variant="success">BEST</Badge>
-                                  ) : null}
+                  <Table scrollLabel="How close each method came">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Method</TableHead>
+                        <TableHead className="text-right">Missed by, on average</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {backtest.metrics.map((row) => {
+                        const isWinner = row.method === backtest.winner;
+                        return (
+                          <TableRow key={row.method} className="transition-colors hover:bg-muted/50">
+                            <TableCell>
+                              <span className="flex items-center gap-2">
+                                <span className={cn("font-medium", isWinner && "text-foreground")}>
+                                  {methodLabel(row.method)}
                                 </span>
-                              </TableCell>
-                              <TableCell
-                                className={cn(
-                                  "text-right tabular-nums",
-                                  isWinner && "font-semibold",
-                                )}
-                              >
-                                <span className="flex items-center justify-end gap-2">
-                                  <span
-                                    aria-hidden="true"
-                                    className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-muted"
-                                  >
-                                    <ProgressFill
-                                      pct={Math.max(4, (row.WAPE / backtestMaxWape) * 100)}
-                                      className={isWinner ? "bg-primary" : "bg-muted-foreground/50"}
-                                    />
-                                  </span>
-                                  <span>{(row.WAPE * 100).toFixed(1)}%</span>
+                                {isWinner ? <Badge variant="success">Closest</Badge> : null}
+                              </span>
+                            </TableCell>
+                            <TableCell className={cn("text-right tabular-nums", isWinner && "font-semibold")}>
+                              <span className="flex items-center justify-end gap-2">
+                                <span aria-hidden="true" className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-muted">
+                                  <ProgressFill
+                                    pct={Math.max(4, (row.WAPE / backtestMaxWape) * 100)}
+                                    className={isWinner ? "bg-primary" : "bg-muted-foreground/50"}
+                                  />
                                 </span>
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
+                                <span>
+                                  {formatNumber(row.MAE, 0)} rooms a night ({(row.WAPE * 100).toFixed(0)}%)
+                                </span>
+                              </span>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                  <details className="mt-4 rounded-xl border bg-card px-4 py-3">
+                    <summary className="cursor-pointer select-none text-[13px] font-medium text-foreground">
+                      For analysts: backtest metrics
+                    </summary>
+                    <div className="mt-3 space-y-3 text-[13px] text-muted-foreground">
+                      <p>
+                        Rolling-origin backtest, {backtest.n_cutoffs} monthly cut-offs, 28-night horizon. MAE = mean absolute
+                        error (rooms); RMSE = root mean squared error; WAPE = Σ|error| ÷ Σ actual; error spread = pooled
+                        standard deviation of the errors, the σ passed to the group, allocation and overbooking models.
+                        Seasonal pattern = Holt–Winters (additive, weekly season).
+                      </p>
+                      <BacktestChart data={backtest.metrics} winner={backtest.winner} />
+                    </div>
+                  </details>
                 </>
               ) : (
                 <p className="py-8 text-center text-sm text-muted-foreground">
-                  No stored backtest for this hotel.
+                  No past comparison stored for this hotel.
                 </p>
               )}
             </CardContent>

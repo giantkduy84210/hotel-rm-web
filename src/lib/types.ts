@@ -490,6 +490,8 @@ export interface RunRecord {
   params: Record<string, unknown>;
   headline_kpi: number | null;
   result_keys: string[];
+  /** Version of the model code that ran (null for the oldest runs). */
+  model_version?: string | null;
 }
 
 export interface ModelCatalogEntry {

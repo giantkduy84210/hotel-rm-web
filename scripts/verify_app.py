@@ -227,7 +227,7 @@ def verify_web(api_refs: dict) -> None:
 
         # -- what-if M2: interface run agrees with the API ------------------
         m2 = api_refs["m2"]
-        page.goto(WEB + "/what-if", wait_until="domcontentloaded")
+        page.goto(WEB + "/what-if?tab=m2", wait_until="domcontentloaded")
         # the screen opens on the worked example; it runs only on the button
         page.wait_for_selector("#gq-arrival")
         page.wait_for_timeout(2000)      # let the page hydrate before clicking
@@ -266,7 +266,70 @@ def verify_web(api_refs: dict) -> None:
             ok, detail = False, "no charts rendered"
         check("OLAP charts render non-zero", ok, detail)
 
+        # -- roles: each sees only its own questions ------------------------
+        role_tabs = {
+            "rm": ["What average rate do we need?", "How many bookings can we take each night?",
+                   "What should this group pay?", "Which groups fit this week?",
+                   "Will we have to move guests on this night?"],
+            "res": ["What should this group pay?", "Which groups fit this week?"],
+            "fo": ["Will we have to move guests on this night?"],
+        }
+        every = role_tabs["rm"]
+        for role, wanted in role_tabs.items():
+            page.evaluate(f"localStorage.setItem('hotel-rm.role','{role}')")
+            page.goto(WEB + "/what-if", wait_until="domcontentloaded")
+            page.wait_for_selector(f"text={wanted[0]}", timeout=60_000)
+            page.wait_for_timeout(800)
+            text = page.inner_text("main")
+            shown = [q for q in every if q in text]
+            check(f"role {role} sees its own questions", shown == wanted, f"shown={shown}")
+        page.evaluate("localStorage.setItem('hotel-rm.role','rm')")
+
+        # -- EV4: no statistics words on the main screens --------------------
+        hits = forbidden_hits(page)
+        check("no forbidden words on main screens (EV4)", not hits, "; ".join(hits[:6]))
+
         browser.close()
+
+
+FORBIDDEN = ["probability", "likelihood", "distribution", "standard deviation", "σ", "sigma",
+             "variance", "confidence", "interval", "percentile", "quantile", "simulation",
+             "monte carlo", "draws", "wape", "mae", "rmse", "mape", "backtest", "elasticity",
+             "coefficient", "littlewood", "holt-winters", "holt–winters", "linear program",
+             "milp", "dual", "bid price", "newsvendor", "critical ratio", "binomial", "normal",
+             "show-up", "μ", "Δ", "delta", "accept", "reject"]
+FORBIDDEN_CASE = ["M1", "M2", "M3", "M4", "M5", "LP", "mu"]
+MAIN_SCREENS = [("/", None), ("/forecast", "text=Missed by, on average"), ("/olap", None),
+                ("/history", None), ("/what-if?tab=m5", "text=To earn"),
+                ("/what-if?tab=m4", "text=bookings"), ("/what-if?tab=m2", "Work out the quote"),
+                ("/what-if?tab=m3", "Compare the groups"), ("/what-if?tab=night", "text=Stop taking")]
+
+
+def forbidden_hits(page) -> list[str]:
+    """Visible text of every main screen (For analysts sections removed),
+    checked against the list in EXECUTION_PROMPT section 8."""
+    import re
+    hits = []
+    for route, ready in MAIN_SCREENS:
+        page.goto(WEB + route, wait_until="domcontentloaded")
+        page.wait_for_selector("main", timeout=60_000)
+        page.wait_for_timeout(2500)
+        if ready and not ready.startswith("text="):
+            page.get_by_role("button", name=ready).click()
+            page.wait_for_timeout(4000)
+        elif ready:
+            try:
+                page.wait_for_selector(ready, timeout=30_000)
+            except Exception:  # noqa: BLE001
+                hits.append(f"{route}: '{ready[5:]}' never appeared")
+        text = page.evaluate("""() => { const m = document.querySelector('main').cloneNode(true);
+            m.querySelectorAll('details').forEach(d => {
+              if (/analysts/i.test(d.querySelector('summary')?.textContent || '')) d.remove(); });
+            return m.innerText; }""")
+        low = text.lower()
+        hits += [f"{route}: {w}" for w in FORBIDDEN if re.search(r"\b" + re.escape(w.lower()), low)]
+        hits += [f"{route}: {w}" for w in FORBIDDEN_CASE if re.search(r"\b" + w + r"\b", text)]
+    return hits
 
 
 def main() -> int:

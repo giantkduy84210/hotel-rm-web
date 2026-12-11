@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { fetchModelCatalog } from "@/lib/api";
+import { fetchModelCatalog, fetchModelHistory, type ModelVersion } from "@/lib/api";
 import { tidyModelText } from "@/lib/format";
 import type { ModelCatalogEntry } from "@/lib/types";
 import { ErrorNote } from "@/components/error-note";
@@ -37,7 +37,7 @@ function parseAssumptions(raw: string): Array<[string, string]> {
 /** Where each model can be tried in the app. */
 const TRY_IT: Record<string, { href: string; label: string }> = {
   M1: { href: "/forecast", label: "Open Forecast" },
-  M2: { href: "/what-if?tab=m2", label: "Try Group decision" },
+  M2: { href: "/what-if?tab=m2", label: "Try the group quote" },
   M3: { href: "/what-if?tab=m3", label: "Try Allocation" },
   M4: { href: "/what-if?tab=m4", label: "Try Overbooking" },
   M5: { href: "/what-if?tab=m5", label: "Try Pricing" },
@@ -68,7 +68,7 @@ function lastRunLabel(model: ModelCatalogEntry): string {
 }
 
 /** The chosen model: what it answers, how it works, where it stops. */
-function ModelDetail({ model }: { model: ModelCatalogEntry }) {
+function ModelDetail({ model, versions }: { model: ModelCatalogEntry; versions: ModelVersion[] }) {
   const tryIt = TRY_IT[model.model_id];
   const assumptions = parseAssumptions(model.assumptions);
   const tags = [
@@ -185,6 +185,34 @@ function ModelDetail({ model }: { model: ModelCatalogEntry }) {
             </p>
           </div>
         </details>
+        <section className="space-y-2.5 border-t pt-5">
+          <h3 className="text-sm font-semibold text-foreground">Version history</h3>
+          {versions.length ? (
+            <ol className="space-y-2">
+              {[...versions].reverse().map((v) => (
+                <li key={v.version} className="flex gap-3 rounded-lg border bg-muted/20 px-3 py-2.5">
+                  <span
+                    className={cn(
+                      "inline-flex h-6 shrink-0 items-center rounded-md px-1.5 font-mono text-[11px] font-semibold",
+                      v.version === model.version ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    v{v.version}
+                  </span>
+                  <span className="min-w-0 text-[13px] leading-relaxed text-foreground/85">
+                    <span className="mr-1.5 text-xs tabular-nums text-muted-foreground">{v.released}</span>
+                    {v.version === model.version ? (
+                      <span className="mr-1.5 text-[11px] font-medium text-primary-ink">in use</span>
+                    ) : null}
+                    {v.change}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-[13px] text-muted-foreground">No history recorded.</p>
+          )}
+        </section>
       </CardContent>
     </Card>
   );
@@ -220,10 +248,14 @@ export default function ModelsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [history, setHistory] = useState<ModelVersion[]>([]);
   const current = models.find((m) => m.model_id === selected) ?? models[0];
 
   useEffect(() => {
     let cancelled = false;
+    fetchModelHistory()
+      .then((rows) => !cancelled && setHistory(rows))
+      .catch(() => undefined);
     fetchModelCatalog()
       .then((data) => {
         if (cancelled) return;
@@ -246,10 +278,12 @@ export default function ModelsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Model catalog"
-        subtitle="The registry behind every run — what each model answers, how it works, and where it stops"
+        subtitle="What each calculation answers, how it works, where it stops, and how it has changed"
       />
 
       {error ? <ErrorNote message={error} /> : null}
+
+      <ModelMap />
 
       {loading ? (
         <CatalogSkeleton cards={2} />
@@ -295,11 +329,66 @@ export default function ModelsPage() {
               );
             })}
           </nav>
-          {current ? <ModelDetail model={current} /> : null}
+          {current ? (
+            <ModelDetail model={current} versions={history.filter((v) => v.model_id === current.model_id)} />
+          ) : null}
         </div>
       )}
 
       <MbmsPanel models={models} />
     </div>
+  );
+}
+
+/** Which model takes data from which: all read the warehouse; the forecast
+    feeds the group quote and the week allocation, which share one sum. */
+function ModelMap() {
+  const box = (x: number, y: number, code: string, name: string, sub: string, main = false) => (
+    <g key={code}>
+      <rect x={x} y={y} width={170} height={54} rx={10} className={main ? "fill-primary/10 stroke-primary/50" : "fill-card stroke-border"} strokeWidth={1.2} />
+      <text x={x + 12} y={y + 22} className="fill-foreground text-[13px] font-semibold">
+        {code ? <tspan className="fill-primary-ink font-mono text-[11px]">{code} </tspan> : null}
+        {name}
+      </text>
+      <text x={x + 12} y={y + 41} className="fill-muted-foreground text-[11px]">{sub}</text>
+    </g>
+  );
+  const arrow = (d: string, key: string) => (
+    <path key={key} d={d} className="stroke-muted-foreground/70" strokeWidth={1.4} fill="none" markerEnd="url(#mm-arrow)" />
+  );
+  return (
+    <Card>
+      <CardContent className="space-y-3">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">How the models fit together</h2>
+          <p className="text-[13px] text-muted-foreground">
+            Every model reads the same data warehouse. The forecast feeds the group quote and the week allocation; the
+            week allocation works out each group&apos;s value with the same per-night sum as the group quote.
+          </p>
+        </div>
+        <div className="overflow-x-auto">
+          <svg viewBox="0 0 760 290" role="img" aria-label="Model relations: warehouse to all models; forecast to group quote and week allocation" className="mx-auto block min-w-[640px] max-w-[860px]">
+            <defs>
+              <marker id="mm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0,0 L10,5 L0,10 z" className="fill-muted-foreground/70" />
+              </marker>
+            </defs>
+            {arrow("M380,64 C380,90 125,92 125,122", "w1")}
+            {arrow("M380,64 L380,122", "w4")}
+            {arrow("M380,64 C380,90 635,92 635,122", "w5")}
+            {arrow("M125,176 L125,222", "f2")}
+            {arrow("M180,176 C230,200 330,196 370,222", "f3")}
+            {arrow("M210,249 L292,249", "23")}
+            <text x={251} y={240} textAnchor="middle" className="fill-muted-foreground text-[10px]">same sum</text>
+            {box(295, 10, "", "Data warehouse", "bookings, nights, rates", true)}
+            {box(40, 122, "M1", "Demand forecast", "rooms each night")}
+            {box(295, 122, "M4", "Booking limit", "per night, by month")}
+            {box(550, 122, "M5", "Rate needed", "for a revenue goal")}
+            {box(40, 222, "M2", "Group quote", "lowest rate, max rooms")}
+            {box(295, 222, "M3", "Week allocation", "which groups first")}
+          </svg>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

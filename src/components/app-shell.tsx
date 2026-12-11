@@ -9,6 +9,7 @@ import { useTheme } from "next-themes";
 import {
   BedDouble,
   BookOpen,
+  CalendarCheck,
   Boxes,
   Check,
   ConciergeBell,
@@ -68,9 +69,9 @@ function ApiStatus() {
 
   const label =
     status === "online"
-      ? "API online"
+      ? "Data connected"
       : status === "offline"
-        ? "API offline"
+        ? "Data not reachable"
         : "Checking";
 
   return (
@@ -128,11 +129,15 @@ const ROLE_VIEW: Record<
 > = {
   rm: {
     icon: UserCog,
-    screens: ["Group quote", "Allocation", "Overbooking", "Pricing"],
+    screens: ["Rate needed", "Booking limit", "Group quote", "Groups this week", "Arrival night"],
   },
-  ops: {
+  res: {
+    icon: CalendarCheck,
+    screens: ["Group quote", "Groups this week"],
+  },
+  fo: {
     icon: ConciergeBell,
-    screens: ["Group quote", "Arrival night"],
+    screens: ["Arrival night"],
   },
 };
 
@@ -192,7 +197,7 @@ function Brand() {
       if (e.key === "Escape") {
         e.stopPropagation();
         setOpen(false);
-      } else if (e.key === "1" || e.key === "2") {
+      } else if (e.key === "1" || e.key === "2" || e.key === "3") {
         choose(ROLES[Number(e.key) - 1].value);
       }
     };
@@ -235,7 +240,7 @@ function Brand() {
                 role="dialog"
                 aria-modal="true"
                 aria-label="Choose your role"
-                className="w-full max-w-xl rounded-2xl border bg-card p-6 shadow-pop animate-in fade-in zoom-in-90 slide-in-from-bottom-4 duration-300 ease-out"
+                className="w-full max-w-3xl rounded-2xl border bg-card p-6 shadow-pop animate-in fade-in zoom-in-90 slide-in-from-bottom-4 duration-300 ease-out"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -252,7 +257,7 @@ function Brand() {
                     <X className="size-4" aria-hidden="true" />
                   </button>
                 </div>
-                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {ROLES.map((r, idx) => {
                     const view = ROLE_VIEW[r.value];
                     const Icon = view.icon;
@@ -482,7 +487,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* ── Main column ───────────────────────────────────────── */}
       <div className="flex min-h-screen flex-col lg:pl-52">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-card px-4 md:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-3 sm:gap-3 sm:px-4 md:px-6">
           <button
             type="button"
             aria-label="Open menu"
@@ -510,12 +515,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           {selectedHotel ? (
             <RoomsChip key={selectedHotel.code} capacity={selectedHotel.capacity} />
           ) : null}
-          <div className="ml-auto flex items-center gap-2.5">
+          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-2.5">
             <span
               title="The app plans from the last day in the hotel's records."
-              className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border bg-card px-2 py-1 text-[11px] font-medium text-muted-foreground sm:gap-1.5 sm:px-2.5 sm:text-xs"
             >
-              Today: <b className="font-semibold text-foreground">{new Date(`${TODAY}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b>
+              Today<span className="hidden sm:inline">:</span>{" "}
+              <b className="font-semibold text-foreground">
+                {new Date(`${TODAY}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                <span className="hidden sm:inline">{` ${TODAY.slice(0, 4)}`}</span>
+              </b>
               <span className="hidden md:inline">(last day of data)</span>
             </span>
             <ApiStatus />

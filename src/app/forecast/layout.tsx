@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Forecast",
   description:
-    "Demand forecast with forecast length, method selection and rolling backtest comparison.",
+    "Rooms expected each night, and how close each method came before.",
 };
 
 export default function ForecastLayout({ children }: LayoutProps<"/forecast">) {

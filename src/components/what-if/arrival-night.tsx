@@ -3,51 +3,26 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrivalNightField, DATA_TODAY, addIsoDays, arrivalTiming } from "@/components/what-if/arrival-night-field";
 import { WalkCostField, WALK_COST_DEFAULT } from "@/components/what-if/walk-cost-field";
-import { GroupQuote } from "@/components/what-if/group-quote";
 import { cn } from "cn";
 import {
   fetchMonthlySummary,
   runM4,
 } from "@/lib/api";
-import type {
-  Hotel,
-  M4Result,
-} from "@/lib/types";
+import type { M4Result } from "@/lib/types";
 import {
   formatEuro,
   formatNumber,
 } from "@/lib/format";
-import { useSelectedHotel } from "@/hooks/use-hotel";
 import { useAnalytic } from "@/hooks/use-analytic";
 import { ErrorNote } from "@/components/error-note";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /**
  * The operations desk applies the models with their default assumptions.
  * Each card is written as the sentence the person at the desk needs:
  * take it / quote this number / stop at this limit.
  */
-export function OperationsDesk({ hotels }: { hotels: Hotel[] }) {
-  const { hotel } = useSelectedHotel();
-
-  return (
-    <Tabs defaultValue="group">
-      <TabsList className="max-w-full overflow-x-auto">
-        <TabsTrigger value="group">Group quote</TabsTrigger>
-        <TabsTrigger value="arrival">Arrival night</TabsTrigger>
-      </TabsList>
-      <TabsContent value="group" className="mt-4">
-        <GroupQuote hotels={hotels} />
-      </TabsContent>
-      <TabsContent value="arrival" className="mt-4">
-        <ArrivalNightCard hotel={hotel} />
-      </TabsContent>
-    </Tabs>
-  );
-}
-
 /** The decision, set apart: a small label, then the one line to act on. */
 function YourAnswer({ children }: { children: React.ReactNode }) {
   return (
@@ -64,7 +39,7 @@ function YourAnswer({ children }: { children: React.ReactNode }) {
 
 /* ── 2. the arrival night: limit and walks ──────────────────── */
 
-function ArrivalNightCard({ hotel }: { hotel: string }) {
+export function ArrivalNightCard({ hotel }: { hotel: string }) {
   const [arrival, setArrival] = useState(addIsoDays(DATA_TODAY, 7));
   const { month, cutoff, valid: validArrival } = arrivalTiming(arrival);
   const [walkMultiple, setWalkMultiple] = useState(WALK_COST_DEFAULT);

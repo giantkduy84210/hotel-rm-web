@@ -265,7 +265,7 @@ export function DashboardView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Dashboard" />
+      <PageHeader title="Dashboard" subtitle="How the hotel has done: revenue, rate, rooms sold and who books." />
 
       {allOffline ? (
         <Alert className="border-warn/40 bg-warn/[0.04]">
