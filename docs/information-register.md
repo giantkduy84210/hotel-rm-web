@@ -18,12 +18,15 @@ Every piece of information on a screen, the decision it supports and why it is t
 ### Overview
 | Shown | Decision / purpose | Basis | Strength |
 |---|---|---|---|
-| Last month against the same month a year earlier: revenue per room, average rate, rooms sold, revenue, and a sentence on rate or rooms | Is the strategy working; was the change from price or volume | Same-period comparison is how revenue managers read performance | Actual |
-| Coming four weeks: full, busy, quiet nights and a 28-night calendar | Which nights to protect, where to check the booking limit | Pace and demand calendar in the weekly revenue meeting | Expected rooms (average view) |
-| Months ahead: last year's revenue per room, rate, rooms sold, full nights, share of revenue from groups | Starting point for the month's rate; whether groups are welcome | Prior-year comparison for the booking window | Last year's actual |
-| Arrive per 100 booked | The cancellation allowance behind the booking limit | Show-up rate of bookings held a week ahead | Typical for the month, several years |
-| Revenue per room by month, this year beside last | Where a coming month stands against last year; opens its rate | Year-on-year view | Actual |
-| Recent decisions | Shared record of what was decided, by whom, when | Revenue meetings keep decision records | Saved work |
+| Last month against the same month a year earlier: revenue per room (RevPAR), average rate (ADR), rooms sold (occupancy), room revenue; each with ▲/▼ and "was …", green up, red down, grey when about the same; a sentence on rate or rooms | Is the strategy working; was the change from price or volume | Same-period comparison is how revenue managers read performance | Actual; revenue shown to two decimals in millions so the comparison is readable |
+| Coming four weeks: full, busy, quiet nights and a 28-night calendar with month labels | Which nights to protect, where to check the booking limit | Pace and demand calendar in the weekly revenue meeting | Expected rooms (average view) |
+| What counts as full or quiet (default 95% and 70%, set by the user, kept in the browser) | Each hotel reads "full" its own way; no industry standard | The cut-offs are the app's default, not a standard; Overview, Forecast and Coming nights follow the setting | Setting |
+| Booking-limits link opens the month of the first full night, else next month | Go straight to where the limit matters | | |
+| Recent decisions (shown above the months ahead) | Shared record of what was decided, by whom, when | Revenue meetings keep decision records | Saved work |
+| Months ahead: last year's revenue per room, rate, rooms sold, full nights, share of revenue from groups; each card says which month of last year the figures are from | Starting point for the month's rate; whether groups are welcome | Prior-year comparison for the booking window | Last year's actual |
+| Chip: often full (a third of the nights or more), rarely full (a tenth or fewer), else some full nights | Hold the rate, welcome groups, or check each night | Rule of thumb of this app, from the full-night count and the user's "full" setting; not an industry standard | Last year's nights |
+| Show up (of bookings held a week ahead) | The cancellation allowance behind the booking limit | Show-up rate of bookings held a week ahead | Typical for the month, several years |
+| Revenue per room by month, this year beside last; coming months shaded and clickable; a sentence "above last year in N of M months" | Where a coming month stands against last year; opens its rate | Year-on-year view | Actual |
 
 ### Forecast
 | Shown | Decision / purpose | Basis | Strength |

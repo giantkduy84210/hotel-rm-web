@@ -5,7 +5,7 @@
   "task": "A group asks for 25 rooms for 3 nights from 12 October 2017 and offers EUR 70. What is the lowest rate to quote, and how many rooms can it have at EUR 70?",
   "finished": true,
   "steps": 8,
-  "seconds": 5.5,
+  "seconds": 5.4,
   "answer_matches": true,
   "missing": [],
   "reference": {

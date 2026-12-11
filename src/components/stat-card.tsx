@@ -110,7 +110,7 @@ export function ProgressFill({ pct, className }: { pct: number; className: strin
 
 export interface StatCardProps {
   /** Label above the value. */
-  label: string;
+  label: ReactNode;
   /** Pre-formatted figure. */
   value: string;
   /** Short context line under the value. */

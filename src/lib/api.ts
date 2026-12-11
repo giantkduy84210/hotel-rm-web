@@ -99,8 +99,8 @@ export function fetchHotels(): Promise<Hotel[]> {
   return request<Hotel[]>("/api/hotels");
 }
 
-export function fetchOverview(hotel: string): Promise<OverviewData> {
-  return request<OverviewData>(`/api/overview/${hotel}`);
+export function fetchOverview(hotel: string, fullFrom = 95): Promise<OverviewData> {
+  return request<OverviewData>(`/api/overview/${hotel}?full_from=${fullFrom}`);
 }
 
 export function fetchArrivalsCheck(hotel: string, month: number, walkCostMultiple = 1.5): Promise<ArrivalsCheck> {

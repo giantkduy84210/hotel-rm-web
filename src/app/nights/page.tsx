@@ -6,6 +6,8 @@ import type { ComingNights } from "@/lib/types";
 import { formatNumber } from "@/lib/format";
 import { useAnalytic } from "@/hooks/use-analytic";
 import { useSelectedHotel } from "@/hooks/use-hotel";
+import { levelOf, useNightLevels } from "@/hooks/use-night-levels";
+import { NightLevelsSetting } from "@/components/night-levels-setting";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
 import { ArrivalNightCard } from "@/components/what-if/arrival-night";
@@ -14,8 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
 
 const LEVEL = {
-  busy: { label: "Full", className: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-200" },
-  normal: { label: "Busy", className: "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-100" },
+  full: { label: "Full", className: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-200" },
+  busy: { label: "Busy", className: "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-100" },
   quiet: { label: "Quiet", className: "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-100" },
 } as const;
 
@@ -26,6 +28,7 @@ const fetch14 = (hotel: string) => fetchComingNights(hotel, 14);
 
 export default function ComingNightsPage() {
   const { hotel, hydrated } = useSelectedHotel();
+  const { levels } = useNightLevels();
   const { data, error } = useAnalytic<ComingNights>(hotel, hydrated, fetch14);
   const [picked, setPicked] = useState<string | null>(null);
   const choose = (d: string) => {
@@ -87,8 +90,8 @@ export default function ComingNightsPage() {
                         </td>
                         <td className="px-2 py-2.5 text-right font-semibold text-foreground">{formatNumber(n.limit)}</td>
                         <td className="px-4 py-2.5 text-right">
-                          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", LEVEL[n.level].className)}>
-                            {LEVEL[n.level].label}
+                          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", LEVEL[levelOf(n.rooms_expected, data.capacity, levels)].className)}>
+                            {LEVEL[levelOf(n.rooms_expected, data.capacity, levels)].label}
                           </span>
                         </td>
                       </tr>
@@ -98,6 +101,9 @@ export default function ComingNightsPage() {
               </table>
             )}
           </CardContent>
+          <div className="border-t px-4 py-3">
+              <NightLevelsSetting />
+            </div>
         </Card>
 
         {night ? (

@@ -255,7 +255,7 @@ def verify_web(api_refs: dict) -> None:
         first = ov["months_ahead"][0]
         ok = (f"€{now['adr']:.2f}" in text and f"{now['occupancy_pct']:.1f}%" in text
               and f"{ov['coming']['full']} full nights" in text
-              and f"{first['arrive_per_100']} in 100" in text)
+              and f"{first['arrive_per_100']} of 100" in text)
         check("overview matches the API (last month, coming weeks, months ahead)", ok,
               f"expect €{now['revpar']:.2f}, €{now['adr']:.2f}, {ov['coming']['full']} full nights")
         ok, detail = chart_sizes_ok(page)

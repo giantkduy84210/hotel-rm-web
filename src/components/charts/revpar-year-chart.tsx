@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Legend, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useChartTheme } from "@/lib/charts";
 import { formatEuro } from "@/lib/format";
 import { ChartTooltip, type RechartsTooltipProps } from "@/components/charts/chart-tooltip";
@@ -43,6 +43,9 @@ export function RevparYearChart({
   onPickMonth?: (month: number) => void;
 }) {
   const chart = useChartTheme();
+  const top = Math.max(50, Math.ceil(Math.max(0, ...data.flatMap((r) => [r.this_year ?? 0, r.last_year ?? 0])) / 50) * 50);
+  const ticks = Array.from({ length: top / 50 + 1 }, (_, i) => i * 50);
+  const coming = data.filter((r) => r.this_year == null).map((r) => r.month);
   return (
     <div className="h-[280px] w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -50,6 +53,7 @@ export function RevparYearChart({
           data={data}
           margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
           barGap={2}
+          style={{ cursor: onPickMonth && coming.length ? "pointer" : undefined }}
           onClick={(st) => {
             const i = Number(st?.activeTooltipIndex);
             if (Number.isFinite(i) && onPickMonth) onPickMonth(data[i].month);
@@ -63,8 +67,12 @@ export function RevparYearChart({
             tickLine={false}
             axisLine={{ stroke: chart.grid }}
           />
+          {coming.length ? (
+            <ReferenceArea x1={coming[0]} x2={coming[coming.length - 1]} fill={chart.primary} fillOpacity={0.07} stroke="none" ifOverflow="visible" />
+          ) : null}
           <YAxis
-            tickCount={4}
+            domain={[0, top]}
+            ticks={ticks}
             tickFormatter={(v: number) => `€${v}`}
             tick={{ fill: chart.axis, fontSize: 11 }}
             tickLine={false}

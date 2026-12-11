@@ -6,6 +6,7 @@ import { fetchDashboard, fetchHotels, runM1 } from "@/lib/api";
 import type { Hotel, M1Params, M1Result } from "@/lib/types";
 import { formatDate, formatNumber } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
+import { useNightLevels } from "@/hooks/use-night-levels";
 import { StatCard, StatGrid } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { ErrorNote } from "@/components/error-note";
@@ -41,6 +42,7 @@ function addDays(iso: string, days: number): string {
 
 export default function ForecastPage() {
   const { hotel, hydrated } = useSelectedHotel();
+  const { levels } = useNightLevels();
 
   const [hotels, setHotels] = useState<Hotel[]>([]);
   // Free-form horizon: presets write it, the days input edits it, runs clamp it.
@@ -252,10 +254,10 @@ export default function ForecastPage() {
               <StatCard
                 label="Nights nearly full"
                 accent="blue"
-                value={capacity ? `${result.forecast.filter((p) => p.rooms >= 0.95 * capacity).length} of ${result.horizon}` : "—"}
+                value={capacity ? `${result.forecast.filter((p) => p.rooms >= (levels.full / 100) * capacity).length} of ${result.horizon}` : "—"}
                 dominant
                 highlight
-                sub="95% of rooms or more. These are expected rooms, an average view: a night can still fill up when this says busy."
+                sub={`${levels.full}% of rooms or more. These are expected rooms, an average view: a night can still fill up when this says busy.`}
               />
               <StatCard
                 label="Rooms sold per night"
