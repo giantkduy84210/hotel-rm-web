@@ -241,21 +241,36 @@ export interface M3Offer {
   arrival: string;
   nights: number;
   rooms: number;
-  room_type: string;
+  room_type?: string;
   rate: number;
 }
 
 export interface M3OfferResult {
   offer: M3Offer;
+  /** Put first: part of the best set of groups for the week. */
   accepted: boolean;
+  /** Expected group revenue (rate x rooms really used x nights). */
   revenue: number;
-  /** Lowest per-night rate at which the whole offer is worth taking; null = impossible. */
-  min_rate?: number | null;
+  expected_rooms_used: number;
+  pickup_share: number;
+  /** Lowest rate worth taking this group, given the other chosen groups;
+   *  null = it does not fit alongside them. */
+  min_rate: number | null;
+  fits_with_chosen: boolean;
+}
+
+export interface M3Night {
+  date: string;
+  /** What one more room is worth this night, given the chosen groups. */
+  room_value: number;
+  forecast_rooms: number;
+  individual_rate: number;
+  group_rooms: number;
+  quiet: boolean;
 }
 
 export interface M3BidPrice {
   date: string;
-  room_type: string;
   bid_price: number;
 }
 
@@ -263,13 +278,18 @@ export interface M3Result {
   model_id: "M3";
   hotel: string;
   window: [string, string];
+  /** Expected revenue of the week: chosen groups + individual guests. */
   optimal_revenue: number;
+  group_revenue: number;
+  individual_revenue: number;
   offers: M3OfferResult[];
   accepted_ids: number[];
+  nights_detail: M3Night[];
   bid_prices: M3BidPrice[];
-  /** The KPI fact_scenario_run logs (optimal revenue). */
+  capacity: number;
+  forecast_method: string;
+  /** The KPI fact_scenario_run logs (expected week revenue). */
   headline_kpi: number;
-  /** Non-fatal notices, e.g. a room type priced by the fallback rate. */
   warnings: string[];
 }
 
@@ -283,13 +303,12 @@ export interface M3Params {
 export interface M3ContextType {
   type: string;
   capacity: number;
-  share: number;
-  rates: { month: number; rate: number | null }[];
 }
 
 export interface M3ContextNight {
   date: string;
-  demand_bound: number;
+  forecast_rooms: number;
+  individual_rate: number;
 }
 
 export interface M3Context {

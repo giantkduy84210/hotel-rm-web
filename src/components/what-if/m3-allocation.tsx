@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Loader2, RefreshCw, Trash2, X } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Scale, Trash2 } from "lucide-react";
 import { MiniStepper } from "@/components/what-if/fields";
 import { cn } from "cn";
 import { fetchM3Context, runM3 } from "@/lib/api";
@@ -16,58 +16,35 @@ import { ResultWarnings } from "@/components/result-warnings";
 import { StatGridSkeleton } from "@/components/loading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-/* Default offers: a mid-September week, when each hotel is busy enough that
-   the offers compete (bid prices are positive on four nights) but not full.
-   A and D have observed capacity at both hotels (H1 K_A=141, K_D=64; H2
-   K_A=217, K_D=63), so the demo is decided by price, not by an impossible room
-   type. The rates sit around each hotel's September non-group rates (H1 A 85,
-   D 90; H2 A 109, D 131): the two high offers win, the two low ones lose. The
-   window is derived from these offers. */
-const DEFAULT_START = "2016-09-12";
-const LAST_NIGHT = "2017-08-31";
+/* Default week: H1 / H2, 9-15 October 2017 (after today, 31 Aug 2017).
+   Sizes and rates follow the groups each hotel had in October of past years;
+   types A, D, E exist at both hotels. */
+const FIRST_ARRIVAL = "2017-09-01";
+const LAST_ARRIVAL = "2017-12-29";
 
 const DEFAULT_OFFERS: Record<string, M3Offer[]> = {
   H1: [
-    { arrival: "2016-09-12", nights: 5, rooms: 12, room_type: "A", rate: 95 },
-    { arrival: "2016-09-15", nights: 3, rooms: 15, room_type: "A", rate: 70 },
-    { arrival: "2016-09-14", nights: 4, rooms: 25, room_type: "D", rate: 105 },
-    { arrival: "2016-09-12", nights: 6, rooms: 40, room_type: "D", rate: 65 },
+    { arrival: "2017-10-09", nights: 4, rooms: 40, room_type: "A", rate: 60 },
+    { arrival: "2017-10-10", nights: 3, rooms: 30, room_type: "A", rate: 45 },
+    { arrival: "2017-10-11", nights: 3, rooms: 50, room_type: "D", rate: 55 },
+    { arrival: "2017-10-09", nights: 2, rooms: 25, room_type: "E", rate: 20 },
   ],
   H2: [
-    { arrival: "2016-09-12", nights: 5, rooms: 12, room_type: "A", rate: 120 },
-    { arrival: "2016-09-15", nights: 3, rooms: 15, room_type: "A", rate: 85 },
-    { arrival: "2016-09-14", nights: 4, rooms: 25, room_type: "D", rate: 155 },
-    { arrival: "2016-09-12", nights: 6, rooms: 40, room_type: "D", rate: 100 },
+    { arrival: "2017-10-09", nights: 4, rooms: 40, room_type: "A", rate: 85 },
+    { arrival: "2017-10-10", nights: 3, rooms: 30, room_type: "A", rate: 60 },
+    { arrival: "2017-10-11", nights: 3, rooms: 50, room_type: "D", rate: 75 },
+    { arrival: "2017-10-09", nights: 2, rooms: 12, room_type: "E", rate: 30 },
   ],
 };
 
-function newOffer(start: string, type = "A"): M3Offer {
-  return { arrival: start, nights: 2, rooms: 10, room_type: type, rate: 45 };
-}
-
-/** Add whole days to a YYYY-MM-DD string without timezone drift. */
 function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
   const dt = new Date(y, m - 1, d + days);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(
-    dt.getDate(),
-  ).padStart(2, "0")}`;
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
 }
 
 function nightsBetween(start: string, end: string): number {
@@ -76,321 +53,169 @@ function nightsBetween(start: string, end: string): number {
   return Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
 }
 
-/** Compact window label: "9–14 Jan 2017". */
 function windowLabel(start: string, end: string): string | null {
   const s = isoToDate(start);
   const e = isoToDate(end);
   if (!s || !e) return null;
   const month = new Intl.DateTimeFormat("en", { month: "short" });
   const day = new Intl.DateTimeFormat("en", { day: "numeric" });
-  const year = new Intl.DateTimeFormat("en", { year: "numeric" });
   if (s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) {
-    return `${day.format(s)}–${day.format(e)} ${month.format(e)} ${year.format(e)}`;
+    return `${day.format(s)}–${day.format(e)} ${month.format(e)} ${e.getFullYear()}`;
   }
   return `${formatDateShort(start)} – ${formatDateShort(end)}`;
 }
 
+function weekdayShort(iso: string): { wd: string; day: string } {
+  const d = new Date(`${iso}T00:00:00`);
+  return {
+    wd: d.toLocaleDateString("en-GB", { weekday: "short" }),
+    day: d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+  };
+}
+
+function listGroups(ids: number[]): string {
+  const names = ids.map((i) => String(i + 1));
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
 export function M3Allocation() {
   const { hotel, hydrated } = useSelectedHotel();
-
-  /* null = the manager has not edited the offers: show the selected hotel's
-     preset (the hotel is read from storage after the first render, so the
-     preset must follow it instead of being frozen at mount). */
   const [edited, setEdited] = useState<M3Offer[] | null>(null);
   const offers = edited ?? DEFAULT_OFFERS[hotel] ?? DEFAULT_OFFERS.H1;
-  const setOffers = (update: (prev: M3Offer[]) => M3Offer[]) =>
-    setEdited(update(offers));
+  const setOffers = (update: (prev: M3Offer[]) => M3Offer[]) => setEdited(update(offers));
 
-  const [lastRun, setLastRun] = useState<M3Result | null>(null);
-  const [lastRunParams, setLastRunParams] = useState<M3Params | null>(null);
-
-  // Keep the old result visible when an input changes, but mark it stale.
-  const result = lastRun;
+  const [result, setResult] = useState<M3Result | null>(null);
+  const [answeredKey, setAnsweredKey] = useState("");
   const [running, setRunning] = useState(false);
-  /* bumps on every finished run so the verdict badges replay their pop-in */
-  const [runSeq, setRunSeq] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  /* The LP window is not an independent input: every offer must fit inside
-     it, and nights with no offer only add constant non-group revenue. Derive
-     it from the offers instead of asking the manager for two dates. */
-  const windowStart = useMemo(
-    () => (offers.length ? [...offers.map((o) => o.arrival)].sort()[0] : null),
-    [offers],
-  );
+  /* The week is set by the groups: first arrival to last night. */
+  const windowStart = useMemo(() => (offers.length ? [...offers.map((o) => o.arrival)].sort()[0] : null), [offers]);
   const windowEnd = useMemo(
-    () =>
-      offers.length
-        ? offers
-            .map((o) => addDays(o.arrival, o.nights - 1))
-            .sort()
-            .at(-1) ?? null
-        : null,
+    () => (offers.length ? offers.map((o) => addDays(o.arrival, o.nights - 1)).sort().at(-1) ?? null : null),
     [offers],
   );
+  const params: M3Params = { hotel, start_date: windowStart ?? "", end_date: windowEnd ?? "", offers };
+  const key = JSON.stringify(params);
+  const stale = result != null && answeredKey !== key;
 
-  const currentParams = useMemo<M3Params>(
-    () => ({
-      hotel,
-      start_date: windowStart ?? "",
-      end_date: windowEnd ?? "",
-      offers,
-    }),
-    [hotel, windowStart, windowEnd, offers],
-  );
-
-  const inputsDirty =
-    lastRunParams != null &&
-    JSON.stringify(lastRunParams) !== JSON.stringify(currentParams);
-
-  /* Warehouse inputs the model will use for the derived window. */
   const contextFetcher = useCallback(
-    (h: string) =>
-      windowStart && windowEnd
-        ? fetchM3Context(h, windowStart, windowEnd)
-        : Promise.resolve(null),
+    (h: string) => (windowStart && windowEnd ? fetchM3Context(h, windowStart, windowEnd) : Promise.resolve(null)),
     [windowStart, windowEnd],
   );
-  const contextState = useAnalytic<M3Context | null>(
-    hotel,
-    hydrated,
-    contextFetcher,
-  );
-  const context = contextState.data;
-  const contextLoading = contextState.loading;
-  const contextError = contextState.error;
+  const context = useAnalytic<M3Context | null>(hotel, hydrated, contextFetcher).data;
+  const types = context?.room_types ?? [];
+  const typeCap = (t?: string) => types.find((x) => x.type === t)?.capacity ?? null;
+  const maxRooms = (t?: string) => Math.max(1, Math.min((context?.capacity ?? 187) - 1, typeCap(t) ?? 226));
 
-  const availableTypes = context?.room_types ?? [];
-  const typeCapacity = (type: string) =>
-    availableTypes.find((t) => t.type === type)?.capacity ?? null;
-  const maxRoomsFor = (type: string) =>
-    Math.max(1, Math.min(context?.capacity ?? 226, typeCapacity(type) ?? 226));
-  const maxNightsFor = (arrival: string) =>
-    Math.max(1, Math.min(30, nightsBetween(arrival, LAST_NIGHT)));
+  const update = (i: number, patch: Partial<M3Offer>) =>
+    setOffers((prev) => prev.map((o, j) => (j === i ? { ...o, ...patch } : o)));
 
-  const updateOffer = (index: number, patch: Partial<M3Offer>) => {
-    setOffers((prev) =>
-      prev.map((offer, i) => (i === index ? { ...offer, ...patch } : offer)),
-    );
-  };
+  const validWeek =
+    offers.length > 0 &&
+    offers.every((o) => o.arrival >= FIRST_ARRIVAL && o.arrival <= LAST_ARRIVAL && o.nights >= 1) &&
+    windowStart != null &&
+    windowEnd != null &&
+    nightsBetween(windowStart, windowEnd) <= 14;
 
-  /* Keep every edit inside the derived window and the type's capacity. */
-  const changeArrival = (index: number, value: string) => {
-    const arrival = value > LAST_NIGHT || !value ? LAST_NIGHT : value;
-    setOffers((prev) =>
-      prev.map((offer, i) =>
-        i === index
-          ? {
-              ...offer,
-              arrival,
-              nights: Math.min(offer.nights, maxNightsFor(arrival)),
-            }
-          : offer,
-      ),
-    );
-  };
-  const changeType = (index: number, type: string) => {
-    setOffers((prev) =>
-      prev.map((offer, i) =>
-        i === index
-          ? {
-              ...offer,
-              room_type: type,
-              rooms: Math.min(offer.rooms, maxRoomsFor(type)),
-            }
-          : offer,
-      ),
-    );
-  };
-
-  /* Period chip above the offers — nights, live from the derived window. */
-  const windowInfo = useMemo(() => {
-    if (!windowStart || !windowEnd) return null;
-    return {
-      label: windowLabel(windowStart, windowEnd),
-      nights: nightsBetween(windowStart, windowEnd),
-    };
-  }, [windowStart, windowEnd]);
-
-  const requestId = useRef(0);
-  const run = () => {
-    if (!windowStart || !windowEnd) {
-      setError("Add at least one offer before comparing them.");
-      return;
-    }
+  async function compare() {
+    if (!validWeek) return;
     setRunning(true);
     setError(null);
-    const mine = ++requestId.current;
-    const params = currentParams;
-    runM3(params)
-      .then((data) => {
-        if (mine !== requestId.current) return;
-        setLastRun(data);
-        setLastRunParams(params);
-        setRunSeq((n) => n + 1);
-        setRunning(false);
-      })
-      .catch((err: unknown) => {
-        if (mine !== requestId.current) return;
-        setError(err instanceof Error ? err.message : "Model run failed.");
-        setLastRun(null);
-        setLastRunParams(null);
-        setRunning(false);
-      });
-  };
+    try {
+      const res = await runM3(params);
+      setResult(res);
+      setAnsweredKey(key);
+    } catch (e) {
+      setResult(null);
+      setError(e instanceof Error ? e.message : "The groups could not be compared.");
+    } finally {
+      setRunning(false);
+    }
+  }
 
-  const validWindow =
-    offers.length > 0 &&
-    offers.every(
-      (o) =>
-        o.nights >= 1 &&
-        o.arrival <= LAST_NIGHT &&
-        addDays(o.arrival, o.nights - 1) <= LAST_NIGHT,
-    );
-
-  /* The LP objective is the whole window's revenue: forecast non-group
-     revenue plus the offers it accepts. Split it so the headline cannot be
-     mistaken for the accepted offers alone. */
-  const acceptedRevenue =
-    result?.offers
-      .filter((o) => o.accepted)
-      .reduce((sum, o) => sum + o.revenue, 0) ?? 0;
-  const transientRevenue = result
-    ? result.optimal_revenue - acceptedRevenue
-    : 0;
-
-
-
-  /* The best mix follows every edit (short delay so typing a rate does not
-     fire a run per keystroke). */
-  useEffect(() => {
-    if (!hydrated || !validWindow) return;
-    const timer = setTimeout(run, 600);
-    return () => clearTimeout(timer);
-    // run only reads currentParams
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, validWindow, currentParams]);
-
-  const typeList = (availableTypes.length ? availableTypes.map((t) => t.type) : ["A", "D"]);
-  const stale = running || inputsDirty;
-  const COLS =
-    "lg:grid-cols-[minmax(150px,1.3fr)_120px_120px_92px_120px_minmax(96px,1fr)_104px_32px]";
+  const typeList = types.length ? types.map((t) => t.type) : ["A", "D", "E"];
+  const COLS = "lg:grid-cols-[minmax(150px,1.3fr)_120px_120px_96px_120px_minmax(150px,1.2fr)_32px]";
+  const chosen = result?.accepted_ids ?? [];
+  const others = result ? result.offers.map((_, i) => i).filter((i) => !chosen.includes(i)) : [];
 
   return (
     <div className="space-y-4">
-      {/* ── Offers: edit here, the decision sits on the same row ── */}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <CardTitle>
-                Offers
-                <span className="ml-1.5 font-normal text-muted-foreground">
-                  ({offers.length})
-                </span>
+                Groups asking for the same week
+                <span className="ml-1.5 font-normal text-muted-foreground">({offers.length})</span>
               </CardTitle>
               <CardDescription className="max-w-xl">
-                Which offers should we take? Lowest rate is the least per
-                room-night at which the whole offer is still worth taking.
+                Not all of them may fit. Enter each group, then compare: the screen says which groups to put
+                first and what the others would need to pay.
               </CardDescription>
             </div>
             <div className="flex items-center gap-3">
-              {windowInfo && windowInfo.label ? (
-                <p
-                  className="rounded-md border bg-muted/40 px-3 py-1.5 text-[13px] tabular-nums text-foreground"
-                  title="Set automatically from the offers' arrival and check-out dates."
-                >
-                  <span className="text-muted-foreground">Window </span>
-                  <b className="font-semibold">{windowInfo.label}</b>
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {formatNumber(windowInfo.nights)} nights
-                  </span>
+              {windowStart && windowEnd ? (
+                <p className="rounded-md border bg-muted/40 px-3 py-1.5 text-[13px] tabular-nums">
+                  <span className="text-muted-foreground">Week </span>
+                  <b className="font-semibold">{windowLabel(windowStart, windowEnd)}</b>
+                  <span className="text-muted-foreground"> · {nightsBetween(windowStart, windowEnd)} nights</span>
                 </p>
               ) : null}
               <Button
                 variant="outline"
-                onClick={() => {
-                  const seed = windowStart ?? DEFAULT_START;
-                  const type = availableTypes[0]?.type ?? "A";
+                onClick={() =>
                   setOffers((prev) => [
                     ...prev,
-                    {
-                      ...newOffer(seed, type),
-                      nights: Math.min(2, maxNightsFor(seed)),
-                      rooms: Math.min(10, maxRoomsFor(type)),
-                    },
-                  ]);
-                }}
+                    { arrival: windowStart ?? "2017-10-09", nights: 2, rooms: 10, room_type: typeList[0], rate: 45 },
+                  ])
+                }
               >
-                + Add offer
+                + Add group
               </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-1">
-          <div
-            className={cn(
-              "hidden gap-x-3 px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground lg:grid",
-              COLS,
-            )}
-          >
+          <div className={cn("hidden gap-x-3 px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground lg:grid", COLS)}>
             <span>Arrival</span>
             <span>Nights</span>
             <span>Rooms</span>
             <span>Type</span>
-            <span>Rate per night</span>
-            <span className="text-right">Lowest rate</span>
-            <span className="text-right">Decision</span>
+            <span>Rate asked</span>
+            <span className="text-right">Answer</span>
             <span />
           </div>
-
-          {offers.map((offer, i) => {
-            const row = result?.offers[i];
-            const decided = row && !(inputsDirty && result.offers.length !== offers.length);
+          {offers.map((o, i) => {
+            const row = !stale ? result?.offers[i] : undefined;
             return (
               <div
                 key={i}
                 data-testid={`offer-${i}`}
                 className={cn(
                   "rounded-xl border p-3 transition-colors",
-                  decided && !stale
-                    ? row.accepted
-                      ? "border-up/30 bg-up/[0.04]"
-                      : "border-down/30 bg-down/[0.03]"
-                    : "bg-muted/20",
+                  row ? (row.accepted ? "border-up/30 bg-up/[0.04]" : "border-amber-300/60 bg-amber-500/[0.04]") : "bg-muted/20",
                 )}
               >
                 <div className={cn("grid grid-cols-2 items-center gap-x-3 gap-y-2", COLS)}>
                   <Input
-                    aria-label={`Arrival offer ${i + 1}`}
+                    aria-label={`Arrival group ${i + 1}`}
                     type="date"
-                    value={offer.arrival}
-                    min="2015-10-01"
-                    max={LAST_NIGHT}
-                    onChange={(e) => changeArrival(i, e.target.value)}
+                    value={o.arrival}
+                    min={FIRST_ARRIVAL}
+                    max={LAST_ARRIVAL}
+                    onChange={(e) => update(i, { arrival: e.target.value || FIRST_ARRIVAL })}
                     className="h-9 bg-background"
                   />
-                  <MiniStepper
-                    label={`Nights offer ${i + 1}`}
-                    value={offer.nights}
-                    min={1}
-                    max={maxNightsFor(offer.arrival)}
-                    onChange={(n) => updateOffer(i, { nights: n })}
-                  />
-                  <MiniStepper
-                    label={`Rooms offer ${i + 1}`}
-                    value={offer.rooms}
-                    min={1}
-                    max={maxRoomsFor(offer.room_type)}
-                    onChange={(n) => updateOffer(i, { rooms: n })}
-                  />
+                  <MiniStepper label={`Nights group ${i + 1}`} value={o.nights} min={1} max={7} onChange={(n) => update(i, { nights: n })} />
+                  <MiniStepper label={`Rooms group ${i + 1}`} value={o.rooms} min={1} max={maxRooms(o.room_type)} onChange={(n) => update(i, { rooms: n })} />
                   <Select
-                    value={offer.room_type}
+                    value={o.room_type ?? typeList[0]}
                     items={Object.fromEntries(typeList.map((t) => [t, `Type ${t}`]))}
-                    onValueChange={(v) => changeType(i, String(v))}
+                    onValueChange={(v) => update(i, { room_type: String(v), rooms: Math.min(o.rooms, maxRooms(String(v))) })}
                   >
-                    <SelectTrigger className="w-full bg-background" size="sm" aria-label={`Room type offer ${i + 1}`}>
+                    <SelectTrigger className="w-full bg-background" size="sm" aria-label={`Room type group ${i + 1}`}>
                       <SelectValue placeholder="Type" />
                     </SelectTrigger>
                     <SelectContent>
@@ -402,57 +227,26 @@ export function M3Allocation() {
                     </SelectContent>
                   </Select>
                   <AdornedInput
-                    aria-label={`Rate offer ${i + 1}`}
+                    aria-label={`Rate group ${i + 1}`}
                     adornment="€"
                     type="number"
                     min={1}
                     max={1000}
-                    value={offer.rate}
-                    onChange={(e) =>
-                      updateOffer(i, {
-                        rate: Math.min(1000, Math.max(1, Number(e.target.value) || 1)),
-                      })
-                    }
+                    value={o.rate}
+                    onChange={(e) => update(i, { rate: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) })}
                     className="[&_input]:h-9 [&_input]:bg-background [&_input]:font-semibold"
                   />
-                  {running ? (
-                    <span className="ml-auto h-5 w-16 animate-pulse rounded bg-muted" />
-                  ) : (
-                    <p
-                      key={`rate-${runSeq}-${i}`}
-                      style={{ animationDelay: `${i * 90}ms`, animationFillMode: "backwards" }}
-                      className={cn(
-                        "animate-in fade-in text-right text-[15px] font-semibold tabular-nums transition-opacity duration-300",
-                        stale && "opacity-40",
-                      )}
-                    >
-                      {row
-                        ? row.min_rate == null
-                          ? "Not possible"
-                          : formatEuro(row.min_rate, { decimals: 2 })
-                        : "—"}
-                    </p>
-                  )}
-                  <div className={cn("text-right transition-opacity", stale && !running && "opacity-40")}>
-                    {running ? (
-                      <Badge variant="outline" className="gap-1.5 px-3 text-muted-foreground">
-                        <Loader2 className="size-3 animate-spin" />
-                        Deciding…
-                      </Badge>
-                    ) : row ? (
-                      <Badge
-                        key={`badge-${runSeq}-${i}`}
-                        style={{ animationDelay: `${i * 120}ms`, animationFillMode: "backwards" }}
-                        variant={row.accepted ? "success" : "destructive"}
-                        className="animate-in zoom-in-50 fade-in gap-1 px-3 duration-300"
-                      >
-                        {row.accepted ? (
-                          <Check className="size-3" />
-                        ) : (
-                          <X className="size-3" />
-                        )}
-                        {row.accepted ? "Accepted" : "Rejected"}
-                      </Badge>
+                  <div className="text-right">
+                    {row ? (
+                      row.accepted ? (
+                        <Badge variant="success" className="px-3">Put first</Badge>
+                      ) : row.min_rate == null ? (
+                        <Badge variant="outline" className="px-3">Does not fit</Badge>
+                      ) : (
+                        <span className="text-[13px] font-semibold tabular-nums text-warn-ink">
+                          Needs at least {formatEuro(row.min_rate, { decimals: 2 })}
+                        </span>
+                      )
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
@@ -460,7 +254,7 @@ export function M3Allocation() {
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={`Remove offer ${i + 1}`}
+                    aria-label={`Remove group ${i + 1}`}
                     className="justify-self-end"
                     onClick={() => setOffers((prev) => prev.filter((_, j) => j !== i))}
                   >
@@ -468,200 +262,135 @@ export function M3Allocation() {
                   </Button>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {formatNumber(offer.rooms)} rooms × {formatNumber(offer.nights)} nights ={" "}
-                  <b className="font-semibold tabular-nums text-foreground">
-                    {formatNumber(offer.rooms * offer.nights)} room-nights
-                  </b>{" "}
-                  ·{" "}
-                  <b className="font-semibold tabular-nums text-foreground">
-                    {formatEuro(offer.rooms * offer.nights * offer.rate)}
-                  </b>{" "}
-                  total
+                  Group {i + 1}: {formatNumber(o.rooms)} rooms × {formatNumber(o.nights)} nights at{" "}
+                  {formatEuro(o.rate, { decimals: 0 })}
+                  {row ? ` · expected to use ${formatNumber(row.expected_rooms_used, 0)} rooms` : ""}
                 </p>
               </div>
             );
           })}
-
-          {offers.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Add at least one offer that fits inside the data window.
+          {!validWeek && offers.length ? (
+            <p className="px-1 pt-1 text-xs font-medium text-warn-ink">
+              Arrivals must be between {formatDateShort(FIRST_ARRIVAL)} and {formatDateShort(LAST_ARRIVAL)}, all within two weeks.
             </p>
           ) : null}
+          <div className="flex flex-wrap items-center gap-3 pt-3">
+            <Button onClick={compare} disabled={running || !hydrated || !validWeek} className="gap-2">
+              <Scale className="size-4" aria-hidden="true" />
+              {running ? "Comparing…" : "Compare the groups"}
+            </Button>
+            {stale ? (
+              <span className="text-[13px] text-muted-foreground">The groups changed. Press the button to update the answer.</span>
+            ) : null}
+          </div>
           {error ? <ErrorNote message={error} /> : null}
         </CardContent>
       </Card>
 
-      {/* ── The mix ─────────────────────────────────────────────── */}
-      <div className="space-y-4">
-        {running && !result ? <StatGridSkeleton cells={3} /> : null}
-        {result ? <ResultWarnings warnings={result.warnings} /> : null}
-
-        {result ? (
-          <div className={cn("transition-opacity duration-300", running && "opacity-60")}>
-            <StatGrid cols={3}>
-              <StatCard
-                label="Window"
-                value={`${formatDateShort(result.window[0])} – ${formatDateShort(result.window[1])}`}
-                sub={`${formatNumber(
-                  nightsBetween(result.window[0], result.window[1]),
-                )} nights`}
-              />
-              <StatCard
-                label="Offers accepted"
-                value={`${result.offers.filter((o) => o.accepted).length} of ${result.offers.length}`}
-                sub="Best combination of your offers"
-              />
-              <StatCard
-                label="Revenue"
-                value={formatEuro(result.optimal_revenue)}
-                dominant
-                highlight
-                sub={
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-4">
-                      <span>Non-group guests</span>
-                      <span className="font-medium tabular-nums text-foreground">
-                        {formatEuro(transientRevenue)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-4">
-                      <span>Accepted offers</span>
-                      <span className="font-medium tabular-nums text-foreground">
-                        {formatEuro(acceptedRevenue)}
-                      </span>
-                    </div>
-                  </div>
-                }
-              />
-            </StatGrid>
-          </div>
-        ) : null}
-
-        <Card>
-          <CardContent>
-          {/* Read-only warehouse inputs for the derived window. */}
-          <details className="group space-y-3 pt-0">
-            <summary className="flex cursor-pointer select-none list-none items-center justify-between gap-2 rounded-lg border bg-muted/50 px-3 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted [&::-webkit-details-marker]:hidden">
-              <span className="flex flex-col">
-                <span>Model inputs</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  Capacity, non-group rates and forecast demand — click to
-                  show
-                </span>
-              </span>
-              <span className="flex items-center gap-2">
-                {contextLoading ? (
-                  <RefreshCw className="size-3.5 animate-spin text-muted-foreground" />
-                ) : null}
-                <ChevronDown className="size-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
-              </span>
-            </summary>
-            {contextError ? (
-              <p className="text-xs font-medium text-warn-ink">
-                Model inputs unavailable — the run still computes them on the
-                server.
+      {running && !result ? <StatGridSkeleton cells={3} /> : null}
+      {result ? (
+        <div className={cn("space-y-4 transition-opacity duration-300", (stale || running) && "opacity-60")}>
+          <ResultWarnings warnings={result.warnings} />
+          <Card>
+            <CardContent className="space-y-2">
+              <p className="text-[17px] font-semibold leading-snug text-foreground">
+                {chosen.length === 0
+                  ? "None of these groups pays for the rooms it takes this week."
+                  : `Put ${chosen.length === 1 ? "group" : "groups"} ${listGroups(chosen)} first: together they bring the most money for the week.`}
               </p>
-            ) : context ? (
-              <>
-                <div className="grid gap-4 lg:grid-cols-[auto_1fr_1fr] lg:items-start">
-                  <div className="rounded-lg border bg-muted/40 px-4 py-2.5">
-                    <p className="text-[11px] font-medium text-muted-foreground">
-                      Capacity
-                    </p>
-                    <p className="text-lg font-semibold tabular-nums text-foreground">
-                      {formatNumber(context.capacity)}
-                      <span className="ml-1 text-xs font-normal text-muted-foreground">
-                        rooms
-                      </span>
-                    </p>
-                  </div>
+              {others.map((i) => {
+                const r = result.offers[i];
+                return (
+                  <p key={i} className="text-[14px] text-foreground/85">
+                    {r.min_rate == null
+                      ? `Group ${i + 1} does not fit alongside them (not enough rooms of its type or in the hotel).`
+                      : `Group ${i + 1}: to take it as well, it needs to pay at least ${formatEuro(r.min_rate, { decimals: 2 })} per room per night (it offers ${formatEuro(r.offer.rate, { decimals: 0 })}).`}
+                  </p>
+                );
+              })}
+            </CardContent>
+          </Card>
 
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] font-medium text-muted-foreground">
-                      Non-group rate per night
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                      {context.room_types.map((t) => {
-                        const vals = t.rates
-                          .map((r) => r.rate)
-                          .filter((v): v is number => v != null);
-                        const rateLabel =
-                          vals.length === 0
-                            ? "—"
-                            : vals.length === 1
-                              ? formatEuro(vals[0], { decimals: 2 })
-                              : `${formatEuro(Math.min(...vals), {
-                                  decimals: 2,
-                                })}–${formatEuro(Math.max(...vals), {
-                                  decimals: 2,
-                                })}`;
-                        return (
-                          <div
-                            key={t.type}
-                            className="flex items-baseline justify-between gap-2 rounded-md border bg-card px-2.5 py-1.5"
-                          >
-                            <span className="text-xs font-semibold text-muted-foreground">
-                              {t.type}
-                            </span>
-                            <span className="text-[13px] font-semibold tabular-nums text-foreground">
-                              {rateLabel}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] font-medium text-muted-foreground">
-                      Forecast demand (rooms per night)
-                    </p>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {context.nights.map((n) => {
-                        const over = n.demand_bound > context.capacity;
-                        return (
-                          <div
-                            key={n.date}
-                            title={over ? "Above hotel capacity" : undefined}
-                            className={cn(
-                              "rounded-md border px-2.5 py-1.5",
-                              over
-                                ? "border-amber-400/60 bg-amber-500/10"
-                                : "bg-card",
-                            )}
-                          >
-                            <p className="text-[11px] text-muted-foreground">
-                              {formatDateShort(n.date)}
-                            </p>
-                            <p
-                              className={cn(
-                                "text-[15px] font-semibold tabular-nums",
-                                over ? "text-warn-ink" : "text-foreground",
-                              )}
-                            >
-                              {formatNumber(n.demand_bound)}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {context.nights.some(
-                      (n) => n.demand_bound > context.capacity,
-                    ) ? (
-                      <p className="text-[11px] text-muted-foreground">
-                        Amber = demand above capacity.
+          <Card>
+            <CardHeader>
+              <CardTitle>One room this night is worth at least</CardTitle>
+              <CardDescription>With the groups above in the hotel. Quote no night below its number.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                {result.nights_detail.map((n) => {
+                  const { wd, day } = weekdayShort(n.date);
+                  return (
+                    <div key={n.date} className={cn("rounded-lg border p-3", n.quiet ? "bg-muted/30" : "border-primary/25 bg-primary/[0.05]")}>
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                        {wd} {day}
                       </p>
-                    ) : null}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <p className="text-xs text-muted-foreground">Loading…</p>
-            )}
+                      {n.quiet ? (
+                        <p className="mt-1 text-[12px] leading-snug text-muted-foreground">Plenty of rooms: any rate pays</p>
+                      ) : (
+                        <p className="mt-1 text-[20px] font-semibold tabular-nums text-primary-ink">{formatEuro(n.room_value, { decimals: 0 })}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <StatGrid cols={3}>
+            <StatCard label="Expected revenue for the week" value={formatEuro(result.optimal_revenue)} dominant highlight sub="groups put first and individual guests" />
+            <StatCard label="From the groups" value={formatEuro(result.group_revenue)} sub="rooms they are expected to use" />
+            <StatCard label="From individual guests" value={formatEuro(result.individual_revenue)} sub="expected, in the rooms left" />
+          </StatGrid>
+
+          <div className="rounded-xl border bg-muted/30 p-4 text-[13px] leading-relaxed">
+            <p className="mb-1.5 font-semibold text-foreground">Not included</p>
+            <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
+              <li>Room numbers per type are the most rooms of that type the hotel ever sold in one night, not its room list.</li>
+              <li>No limit on group rooms per night, no room-holding contracts, no minimum stay.</li>
+              <li>What groups spend beyond the room, and the cost of servicing rooms.</li>
+            </ul>
+          </div>
+
+          <details className="rounded-xl border bg-card px-4 py-3">
+            <summary className="cursor-pointer select-none text-[13px] font-medium text-foreground">For analysts: night by night</summary>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[560px] text-[13px] tabular-nums">
+                <thead className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <tr>
+                    <th className="py-1.5 pr-3 font-medium">Night</th>
+                    <th className="py-1.5 pr-3 text-right font-medium">Individual rooms expected</th>
+                    <th className="py-1.5 pr-3 text-right font-medium">Individual rate</th>
+                    <th className="py-1.5 pr-3 text-right font-medium">Group rooms used</th>
+                    <th className="py-1.5 text-right font-medium">Value of one room</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.nights_detail.map((n) => (
+                    <tr key={n.date} className="border-t">
+                      <td className="py-1.5 pr-3">{formatDateShort(n.date)}</td>
+                      <td className="py-1.5 pr-3 text-right">{formatNumber(n.forecast_rooms, 1)} of {formatNumber(result.capacity)}</td>
+                      <td className="py-1.5 pr-3 text-right">{formatEuro(n.individual_rate, { decimals: 2 })}</td>
+                      <td className="py-1.5 pr-3 text-right">{formatNumber(n.group_rooms, 1)}</td>
+                      <td className="py-1.5 text-right font-medium">{formatEuro(n.room_value, { decimals: 2 })}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-[12px] text-muted-foreground">
+                Mixed-integer program over the groups; each night valued like the group quote (expected individual
+                sales around the {result.forecast_method === "snaive7" ? "same-night-last-week" : "Holt–Winters"} forecast).
+                A room&apos;s value is the night&apos;s individual rate times the chance the night would fill (the bid price).
+                Room-type caps: {types.map((t) => `${t.type} ${t.capacity}`).join(", ")}.
+              </p>
+            </div>
           </details>
-          </CardContent>
-        </Card>
-      </div>
+        </div>
+      ) : !running && !error ? (
+        <div className="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground">
+          Enter the groups and press <b className="text-foreground">Compare the groups</b>.
+        </div>
+      ) : null}
     </div>
   );
 }
