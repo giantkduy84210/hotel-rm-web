@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BedDouble, CalendarDays, Gauge, Tag, Wallet } from "lucide-react";
-import { fetchDecisions, fetchOverview } from "@/lib/api";
+import { deleteDecision, fetchDecisions, fetchOverview } from "@/lib/api";
 import type { MonthAhead, MonthKpi, OverviewData, SavedDecision } from "@/lib/types";
 import { formatEuro } from "@/lib/format";
 import { useSelectedHotel } from "@/hooks/use-hotel";
@@ -318,8 +318,22 @@ export function DashboardView() {
                   <span className="mr-2 rounded-md bg-muted px-1.5 py-0.5 text-[12px] font-medium text-muted-foreground">{d.screen}</span>
                   {d.summary}
                 </p>
-                <p className="shrink-0 text-[12px] text-muted-foreground">
-                  {d.saved_by ?? "—"} · {new Date(d.saved_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                <p className="flex shrink-0 items-center gap-3 text-[12px] text-muted-foreground">
+                  <span>
+                    {d.saved_by ?? "—"} · {new Date(d.saved_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Remove decision: ${d.summary}`}
+                    onClick={() =>
+                      deleteDecision(d.id)
+                        .then(() => setDecisions((cur) => cur?.filter((x) => x.id !== d.id) ?? cur))
+                        .catch(() => {})
+                    }
+                    className="font-medium text-primary-ink hover:underline"
+                  >
+                    Remove
+                  </button>
                 </p>
               </div>
             ))}

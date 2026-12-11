@@ -123,6 +123,10 @@ export function fetchDecisions(hotel: string, limit = 20): Promise<{ decisions: 
   return request(`/api/decisions/${hotel}?limit=${limit}`);
 }
 
+export function deleteDecision(id: number): Promise<{ deleted: number }> {
+  return request(`/api/decisions/${id}`, { method: "DELETE" });
+}
+
 export function saveDecision(d: Omit<SavedDecision, "id" | "saved_at">): Promise<SavedDecision> {
   return request<SavedDecision>("/api/decisions", { method: "POST", body: JSON.stringify(d) });
 }
