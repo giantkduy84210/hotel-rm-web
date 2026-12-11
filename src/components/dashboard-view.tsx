@@ -151,11 +151,11 @@ export function DashboardView() {
 
   const firstMonth = data?.coming.strip[0]?.date.slice(0, 7);
   const lastYearThen = data?.months_ahead.find((m) => m.month === firstMonth);
+  /* Only when last year's month filled more nights than the forecast shows, which is when the average view misleads. */
   const averageNote =
-    "Expected rooms are an average view: more nights can fill than shown" +
-    (lastYearThen && lastYearThen.full_nights_last_year > 0
-      ? ` (last ${MONTH_NAMES[Number(firstMonth!.slice(5, 7)) - 1]}, ${lastYearThen.full_nights_last_year} of ${lastYearThen.days} did).`
-      : ".");
+    lastYearThen && lastYearThen.full_nights_last_year > count("full")
+      ? `Expected rooms are an average, so more nights can fill than shown: last ${MONTH_NAMES[Number(firstMonth!.slice(5, 7)) - 1]}, ${lastYearThen.full_nights_last_year} of ${lastYearThen.days} did.`
+      : null;
 
   const yearRows = data?.by_month ?? [];
   const both = yearRows.filter((r) => r.this_year != null && r.last_year != null);
@@ -246,7 +246,7 @@ export function DashboardView() {
                     </div>
                   ))}
                 </div>
-                <p className="text-[13px] text-muted-foreground">{averageNote}</p>
+                {averageNote ? <p className="text-[13px] text-muted-foreground">{averageNote}</p> : null}
                 <p className="text-[14px] text-foreground/80">
                   {firstFull
                     ? `First full night: ${nightLabel(firstFull)}.`
