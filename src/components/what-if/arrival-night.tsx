@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrivalNightField, DATA_TODAY, addIsoDays, arrivalTiming } from "@/components/what-if/arrival-night-field";
 import { useWalkCost } from "@/hooks/use-booking-costs";
+import { useSession } from "@/hooks/use-role";
 import { useNightLevels, levelOf } from "@/hooks/use-night-levels";
 import { Answer, Facts, Waiting } from "@/components/decision/kit";
 import { runM4 } from "@/lib/api";
@@ -17,6 +18,8 @@ import { ErrorNote } from "@/components/error-note";
 /* ── 2. the arrival night: limit and walks ──────────────────── */
 
 export function ArrivalNightCard({ hotel, night, expected, capacity }: { hotel: string; night?: string; expected?: number; capacity?: number }) {
+  const { account } = useSession();
+  const whoSets = account?.role === "rm" ? "you set it in Settings" : "the revenue manager sets it in Settings";
   const [picked, setArrival] = useState(addIsoDays(DATA_TODAY, 7));
   const arrival = night ?? picked;
   const { month, cutoff, valid: validArrival } = arrivalTiming(arrival);
@@ -98,7 +101,7 @@ export function ArrivalNightCard({ hotel, night, expected, capacity }: { hotel: 
             rows={[
               { label: "Nights like this when a guest has to be moved", value: `about ${tenths} in 10`, tone: tenths >= 4 ? "warn" : undefined },
               { label: "If someone has to be moved", hint: "guests to place in another hotel", value: `usually about ${Math.max(1, Math.round(result.p_walk_at_least_one > 0 ? walks / result.p_walk_at_least_one : 0))}` },
-              { label: "Cost per moved guest", hint: "room elsewhere, transport, goodwill; the revenue manager sets it in Settings", value: formatEuro(result.walk_cost, { decimals: 0 }) },
+              { label: "Cost per moved guest", hint: `room elsewhere, transport, goodwill; ${whoSets}`, value: formatEuro(result.walk_cost, { decimals: 0 }) },
             ]}
           />
         </>
