@@ -1,11 +1,11 @@
 [
  {
   "id": "T1",
-  "role": "res",
+  "role": "dr",
   "task": "A group asks for 25 rooms for 3 nights from 12 October 2017 and offers EUR 70. What is the lowest rate to quote, and how many rooms can it have at EUR 70?",
   "finished": true,
-  "steps": 8,
-  "seconds": 4.7,
+  "steps": 9,
+  "seconds": 6.2,
   "answer_matches": true,
   "missing": [],
   "reference": {
@@ -40,12 +40,12 @@
   "task": "How many bookings should we take each night in September 2017, and what does that bring in over the month?",
   "finished": true,
   "steps": 5,
-  "seconds": 6.6,
+  "seconds": 7.1,
   "answer_matches": true,
   "missing": [],
   "reference": {
    "limit": 192,
-   "extra_revenue": 9221.0
+   "extra_revenue_on_full_nights": 7992
   }
  },
  {
@@ -68,11 +68,11 @@
  },
  {
   "id": "T5",
-  "role": "fo",
+  "role": "dr",
   "task": "For the night of 7 September 2017: when do we stop taking bookings?",
   "finished": true,
-  "steps": 4,
-  "seconds": 5.3,
+  "steps": 5,
+  "seconds": 6.8,
   "answer_matches": true,
   "missing": [],
   "reference": {
