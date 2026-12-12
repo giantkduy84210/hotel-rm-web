@@ -10,7 +10,7 @@ Every piece of information on a screen, the decision it supports and why it is t
 ## Header (all roles)
 | Shown | Decision / purpose | Basis | Strength |
 |---|---|---|---|
-| Hotel (selector for the revenue manager, a fixed name for the others) | Which property the numbers are for | A revenue manager may cover a cluster; reservations and front office belong to one property | Fixed per account |
+| Hotel (selector for the revenue manager, a fixed name for the director of rooms) | Which property the numbers are for | A revenue manager may cover a cluster; the director of rooms belongs to one property | Fixed per account |
 | Rooms (e.g. 187) | Scale of every "full" and "limit" | Property capacity | Estimate from the busiest nights; the tooltip says so |
 | Today (31 Aug 2017) | Everything plans from the next day | Last night in the records | Fixed because the data is an extract |
 
