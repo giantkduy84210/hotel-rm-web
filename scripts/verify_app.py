@@ -45,9 +45,9 @@ ACCOUNTS = {"rm": ("linh@rm.com", "linh123"), "dr": ("hoa@rooms.com", "hoa123")}
 MENUS = {
     "rm": ["Overview", "Forecast", "Rate for a month", "Booking limits", "Group quote",
            "Groups this week", "Coming nights", "Reports", "Settings"],
-    "dr": ["Group quote", "Groups this week", "Coming nights", "Settings"],
+    "dr": ["Today", "Group quote", "Groups this week", "Coming nights", "Settings"],
 }
-HOMES = {"rm": "/", "dr": "/group-quote"}
+HOMES = {"rm": "/", "dr": "/today"}
 
 
 def sign_in(page, role: str) -> None:
@@ -344,7 +344,7 @@ def verify_web(api_refs: dict) -> None:
         sign_in(page, "dr")
         page.goto(WEB + "/nights", wait_until="domcontentloaded")
         page.wait_for_selector("text=Stop taking bookings at", timeout=120_000)
-        dr_hits = forbidden_hits(page, [("/nights", "text=Stop taking bookings at")])
+        dr_hits = forbidden_hits(page, [("/today", "text=The next three nights"), ("/nights", "text=Stop taking bookings at")])
         check("director of rooms: Coming nights has no forbidden words", not dr_hits, "; ".join(dr_hits[:6]))
 
         browser.close()

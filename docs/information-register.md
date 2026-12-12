@@ -98,11 +98,21 @@ See Director of rooms below.
 | Figures table with "Against a year ago" for days and months (not for quarters or years, where the first and last periods are partial) | Exact numbers and the change on last year | Same | Actual |
 
 ## Director of rooms
-One account (Hoa Pham, `hoa@rooms.com`) with Group quote, Groups this week, Coming nights and Settings, for the one property the person works at. The revenue manager has all eight screens and both properties.
+One account (Hoa Pham, `hoa@rooms.com`) with Today, Group quote, Groups this week, Coming nights and Settings, for the one property the person works at. The revenue manager has all eight screens and both properties.
 
 **Why one role for reservations and the front office.** In hotel organisation texts the rooms division covers the front office and reservations; the director of rooms (also called rooms division manager) runs the division, and the front office manager and the reservations manager answer to that post, whose title varies by hotel (OpenTextBC, *Introduction to Tourism*, ch. 3; OpenWA, *Introduction to Hospitality*, 5.2). Job descriptions for the post add that it works with revenue management on rate strategy, inventory and group displacement (Zippia, "what a rooms director does": a job-description summary, weak evidence). The project's own domain report found "operations director" imprecise and kept reservations and front office apart; this role replaces both on one rule: the person who owns the rooms division answers the group requests and watches the coming nights. The screens are the same ones the revenue manager has: the app does not give this person anything the data cannot support.
 
 **What this role would have in a real hotel and the app does not.** Arrivals, in-house and overbooked nights for today (Cloudbeds, *PMS Daily Operations Guide*); block pickup, cut-off dates and rooming lists (Oracle Opera, *Group Pickup* and *Blocks by Cutoff Date* reports). The extract holds past bookings only: no bookings on the books for future nights, no contracted blocks, no rooming lists. None of this is shown, so no figure is invented; it needs the hotel's own property management system.
+
+### Today
+The director of rooms' home. Chosen from how PMS home screens are split by role: a front-desk view of the day against a manager view of the numbers (Stayntouch and Cloudbeds help pages, vendor documentation).
+| Shown | Decision / purpose | Basis | Strength |
+|---|---|---|---|
+| The next three nights: rooms expected, stop-at limit, Full/Busy/Quiet | Which night to watch this morning | Start-of-day check of arrivals and overbooked nights (Cloudbeds); the app has no arrival list, so it shows the expected rooms and the limit | Expected value; limit is an estimate |
+| Suggestion box: whether one of the three nights is expected full, and the limit; next step (check the bookings, line up a nearby hotel) or nothing to close | Act this morning or not | Same | Read from the figures |
+| Group requests kept: name, first night, nights, rooms, rate offered; each opens its quote filled in | Which request to answer | Group enquiries awaiting a rate; the requests are what the person kept in the app | Entered |
+| Suggestion box: requests falling in the same week to compare together, or the one arriving soonest | Order of answering | Competing groups share the same rooms | Read from the figures |
+| Recent decisions (removable) | What was already decided | Team record | Saved work |
 
 ### Group quote, Groups this week
 As above. The person who answers a group request needs the floor rate, the rooms worth giving and the week's allocation; reservations create and hold the block, sales negotiate, and the revenue manager supplies the floor (Cloudbeds group-rate guide, as read in the project's domain report, not opened again; Noone and Hultberg 2011, abstract only: sales and revenue management share rate setting, group acceptance and forecasting).

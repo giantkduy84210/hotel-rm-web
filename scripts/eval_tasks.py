@@ -116,7 +116,7 @@ def start(page, role: str, menu: str | None = None) -> Session:
 
 def t1(page, task):
     ref = api_run("M2", task["params"])
-    s = start(page, task["role"])
+    s = start(page, task["role"], "Group quote")
     p = task["params"]
     s.type(page.locator("#gq-arrival"), p["arrival_date"])
     s.type(page.get_by_label("Nights", exact=True), str(p["nights"]))

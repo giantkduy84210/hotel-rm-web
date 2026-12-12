@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LineChart,
   Settings,
+  Sunrise,
   Tag,
   Users,
   UsersRound,
@@ -56,6 +57,7 @@ export const ROLE_MENU: Record<Role, NavItem[]> = {
     { href: "/olap", label: "Reports", icon: BarChart3 },
   ],
   dr: [
+    { href: "/today", label: "Today", icon: Sunrise },
     { href: "/group-quote", label: "Group quote", icon: UsersRound },
     { href: "/groups-week", label: "Groups this week", icon: Users },
     { href: "/nights", label: "Coming nights", icon: CalendarRange },
