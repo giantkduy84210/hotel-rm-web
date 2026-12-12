@@ -28,7 +28,7 @@ Every piece of information on a screen, the decision it supports and why it is t
 | Months ahead: last year's revenue per room, rate, rooms sold, full nights, share of revenue from groups; each card says which month of last year the figures are from | Starting point for the month's rate; whether groups are welcome | Prior-year comparison for the booking window | Last year's actual |
 | The recommended button in each month card is filled (Set rate when often full, Booking limit when some nights fill, Quote a group when rarely full) | From "welcome groups" straight to a quote | Same rule as the chip | |
 | Sentence on each month card, with last year's numbers in it ("26 of 30 nights were full last year: demand beat the rooms, so hold the rate"): often full (a third or more), rarely full (a tenth or fewer), else some | Hold the rate, welcome groups, or check each night | Rule of thumb of this app, from the full-night count and the user's "full" setting; not an industry standard | Last year's nights |
-| Show up (of bookings held a week ahead) | The cancellation allowance behind the booking limit | Show-up rate of bookings held a week ahead | Typical for the month, several years |
+| Arrive (of bookings held a week ahead) | The cancellation allowance behind the booking limit | Arrival rate of bookings held a week ahead | Typical for the month, several years |
 | Revenue per room by month, this year beside last; coming months shaded and clickable; a sentence "above last year in N of M months" | Where a coming month stands against last year; opens its rate | Year-on-year view | Actual |
 
 ### Forecast

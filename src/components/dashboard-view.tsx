@@ -361,7 +361,7 @@ export function DashboardView() {
                 { k: "Rooms sold", v: ly ? `${ly.occupancy_pct.toFixed(0)}%` : "—" },
                 { k: "Full nights", v: `${m.full_nights_last_year} of ${m.days}` },
                 { k: "Revenue from groups", v: m.group_pct != null ? `${m.group_pct.toFixed(0)}%` : "—" },
-                { k: "Show up", hint: "of bookings held a week ahead", v: `${m.arrive_per_100} of 100` },
+                { k: "Arrive", hint: "of bookings held a week ahead", v: `${m.arrive_per_100} of 100` },
               ];
               return (
                 <div key={m.month} className="flex flex-col rounded-2xl border bg-card shadow-card">
