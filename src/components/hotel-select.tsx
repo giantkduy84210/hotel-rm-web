@@ -53,7 +53,7 @@ export function HotelSelect({
     <div ref={ref} className={cn("relative", className)}>
       <button
         type="button"
-        aria-label="Select hotel"
+        aria-label="Select property"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -78,7 +78,7 @@ export function HotelSelect({
               <span className="font-semibold">{hotelLabel(current)}</span>
             )
           ) : (
-            "Hotel"
+            "Property"
           )}
         </span>
         <ChevronDown
@@ -93,7 +93,7 @@ export function HotelSelect({
       {open ? (
         <ul
           role="listbox"
-          aria-label="Hotels"
+          aria-label="Properties"
           className="absolute left-0 top-full z-50 mt-2 w-[min(320px,calc(100vw-2rem))] space-y-1.5 rounded-xl border bg-card p-1.5 shadow-pop animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200"
         >
           {hotels.map((hotel, i) => {

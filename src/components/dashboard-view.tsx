@@ -46,7 +46,7 @@ function lastMonthReading(now: MonthKpi, before: MonthKpi) {
   const dir = rp >= 0 ? "rose" : "fell";
   const why =
     Math.abs(occ) < 1
-      ? `${rate >= 0 ? "a higher" : "a lower"} average rate, with the hotel as full as a year before`
+      ? `${rate >= 0 ? "a higher" : "a lower"} average rate, with the property as full as a year before`
       : Math.abs(rate) < 1
         ? `${occ >= 0 ? "more" : "fewer"} rooms sold at about the same rate`
         : `${rate >= 0 ? "a higher" : "a lower"} rate and ${occ >= 0 ? "more" : "fewer"} rooms sold`;

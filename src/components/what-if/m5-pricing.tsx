@@ -156,9 +156,9 @@ export function M5Pricing({ hotels }: { hotels: Hotel[] }) {
     : reached
       ? {
           why: `To earn ${formatEuro(result.target_revpar, { decimals: 2 })} per room you would set ${formatEuro(s.required_adr!, { decimals: 2 })}, ${formatNumber(s.adr_increase_pct ?? 0, 0)}% above ${monthOnly} ${baseYear}'s ${formatEuro(result.baseline.ADR_0, { decimals: 2 })}. ${big != null ? `The hotel has raised this rate by up to about ${formatNumber(big, 0)}% in a year before. ` : ""}The price is rooms: about ${occNow} of rooms would sell instead of ${occThen}.`,
-          means: beyond ? "That is more than the hotel has done before, so the goal may be too high." : "The higher rate more than makes up for the rooms lost, and it is a rise the hotel has made before.",
+          means: beyond ? "That is more than the property has done before, so the goal may be too high." : "The higher rate more than makes up for the rooms lost, and it is a rise the hotel has made before.",
           text: beyond
-            ? "Try a lower goal until the rate stays within what the hotel has done."
+            ? "Try a lower goal until the rate stays within what the property has done."
             : fullLastYear > 0
               ? `${monthOnly} had ${fullLastYear} full ${fullLastYear === 1 ? "night" : "nights"} last year. Set this rate, then look at how many bookings to take on nights like that.`
               : "Set this rate.",

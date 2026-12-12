@@ -448,7 +448,7 @@ export function M3Allocation() {
                 return (
                   <p key={i} className="text-[14px] text-foreground/85">
                     {r.min_rate == null
-                      ? `${label(i)} does not fit alongside them (not enough rooms of its type or in the hotel).`
+                      ? `${label(i)} does not fit alongside them (not enough rooms of its type or in the property).`
                       : `${label(i)}: to take it as well, it needs to pay at least ${formatEuro(r.min_rate, { decimals: 2 })} per room per night (it offers ${formatEuro(r.offer.rate, { decimals: 0 })}).`}
                   </p>
                 );
@@ -476,7 +476,7 @@ export function M3Allocation() {
           <Card>
             <CardHeader>
               <CardTitle>Do not quote a night below</CardTitle>
-              <CardDescription>With the groups above in the hotel, a room on this night earns at least this much from other guests. Quote nothing lower.</CardDescription>
+              <CardDescription>With the groups above in the property, a room on this night earns at least this much from other guests. Quote nothing lower.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">

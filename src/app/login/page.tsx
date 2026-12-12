@@ -59,7 +59,7 @@ export default function LoginPage() {
               <BedDouble className="size-5" aria-hidden="true" />
             </span>
             <h1 className="text-[28px] font-semibold tracking-tight text-foreground">Sign in</h1>
-            <p className="text-[15px] text-foreground/75">Use your hotel work account.</p>
+            <p className="text-[15px] text-foreground/75">Use your work account.</p>
           </div>
 
           <form onSubmit={submit} className="space-y-5">

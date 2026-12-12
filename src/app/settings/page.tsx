@@ -29,7 +29,7 @@ const SECTIONS: { id: string; title: string; about: string; body: ReactNode; rol
   {
     id: "costs",
     title: "Moving a guest",
-    about: "Booking limits weigh the rooms a limit fills against the cost of moving guests when everyone arrives. Say what Low, Usual and High mean for your hotel.",
+    about: "Booking limits weigh the rooms a limit fills against the cost of moving guests when everyone arrives. Say what Low, Usual and High mean for your property.",
     body: <BookingCostsForm />,
     roles: ["rm"],
   },
@@ -45,7 +45,7 @@ export default function SettingsPage() {
           <ArrowLeft className="size-3.5" aria-hidden="true" /> Back
         </Link>
       ) : null}
-      <PageHeader title="Settings" subtitle="How this app reads your hotel. Saved for you, on this computer." />
+      <PageHeader title="Settings" subtitle="How this app reads your property. Saved for you, on this computer." />
       {sections.length > 2 ? (
         <nav aria-label="Settings sections" className="flex flex-wrap gap-2">
           {sections.map((s) => (
